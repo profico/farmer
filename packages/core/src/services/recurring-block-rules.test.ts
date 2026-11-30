@@ -13,6 +13,7 @@
 
 import {
 	afterAll,
+	afterEach,
 	beforeAll,
 	beforeEach,
 	describe,
@@ -34,6 +35,7 @@ import {
 	timeEntry,
 } from "../db/schema/domain";
 import { timeEntryGithubCommit } from "../db/schema/github";
+import { disabledHoliday } from "../db/schema/schedule";
 import { MAX_DAY_SECONDS } from "../lib/working-day";
 import {
 	createRecurringBlockRuleInput,
@@ -41,6 +43,7 @@ import {
 } from "../schema/recurring-block-rules";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { AccessError } from "./access.service";
+import { holidaysService } from "./holidays.service";
 import { recurringBlockRulesService } from "./recurring-block-rules.service";
 import { tasksService } from "./tasks.service";
 import type { Ctx } from "./types";
@@ -417,6 +420,85 @@ describe("a day off gets no recurring block", () => {
 		const wednesday = await entriesOn(WEDNESDAY);
 		expect(wednesday).toHaveLength(1);
 		expect(wednesday[0]?.taskId).toBe(breakTaskId);
+	});
+});
+
+describe("a public holiday gets no recurring block", () => {
+	// Martin Luther King Jr. Day: a US public holiday on a Monday.
+	const HOLIDAY = "2026-01-19";
+	const HOLIDAY_WEEK_END = "2026-01-23";
+
+	// The ctx memoizes the holiday calendar, so each test builds its own.
+	const freshCtx = (): Ctx => ({ ...ctx });
+
+	const holidayName = async () =>
+		present(
+			(
+				await holidaysService.holidaySetForRange(
+					freshCtx(),
+					HOLIDAY,
+					HOLIDAY_WEEK_END,
+				)
+			).get(HOLIDAY),
+			"the holiday name",
+		);
+
+	afterEach(async () => {
+		await db.delete(disabledHoliday);
+	});
+
+	test("a holiday is skipped and the other weekdays keep the block", async () => {
+		const rule = await breakRuleFrom();
+		await switchedOnAt(rule.id, HOLIDAY);
+
+		await recurringBlockRulesService.materializeRange(
+			freshCtx(),
+			HOLIDAY,
+			HOLIDAY_WEEK_END,
+		);
+
+		expect(await entriesOn(HOLIDAY)).toHaveLength(0);
+		expect(await entriesOn("2026-01-20")).toHaveLength(1);
+	});
+
+	test("a block already on a holiday is taken back", async () => {
+		const rule = await breakRuleFrom();
+		await switchedOnAt(rule.id, HOLIDAY);
+		// The holiday is disabled, so the first pass writes its block.
+		await db
+			.insert(disabledHoliday)
+			.values({ organizationId: ORG_ID, name: await holidayName() });
+		await recurringBlockRulesService.materializeRange(
+			freshCtx(),
+			HOLIDAY,
+			HOLIDAY_WEEK_END,
+		);
+		expect(await entriesOn(HOLIDAY)).toHaveLength(1);
+
+		await db.delete(disabledHoliday);
+		await recurringBlockRulesService.materializeRange(
+			freshCtx(),
+			HOLIDAY,
+			HOLIDAY_WEEK_END,
+		);
+
+		expect(await entriesOn(HOLIDAY)).toHaveLength(0);
+	});
+
+	test("a disabled holiday is a working day and gets its block", async () => {
+		const rule = await breakRuleFrom();
+		await switchedOnAt(rule.id, HOLIDAY);
+		await db
+			.insert(disabledHoliday)
+			.values({ organizationId: ORG_ID, name: await holidayName() });
+
+		await recurringBlockRulesService.materializeRange(
+			freshCtx(),
+			HOLIDAY,
+			HOLIDAY_WEEK_END,
+		);
+
+		expect(await entriesOn(HOLIDAY)).toHaveLength(1);
 	});
 });
 
