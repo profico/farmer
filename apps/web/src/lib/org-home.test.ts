@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
+import { at } from "@farmer/core/test/harness";
+
 import {
 	buildWeekChart,
-	dayFigure,
 	dayVerdict,
 	githubSummary,
 	greetingForHour,
-	PLOT_H,
+	groupByProject,
+	paceGeometry,
 	resolveSelectedDay,
 	summarizeAutoTracked,
 	type WeekDay,
@@ -23,20 +25,17 @@ const day = (over: Partial<WeekDay>): WeekDay => ({
 	...over,
 });
 
-describe("dayVerdict and dayFigure", () => {
+describe("dayVerdict", () => {
 	test("a holiday is warn and reads hol.", () => {
 		const d = day({ holiday: "Day off", mark: "done" });
 		expect(dayVerdict(d)).toBe("warn");
-		expect(dayFigure(d)).toBe("hol.");
 	});
 	test("a short day with no time is bad and shows a dash", () => {
 		const d = day({ mark: "short" });
 		expect(dayVerdict(d)).toBe("bad");
-		expect(dayFigure(d)).toBe("—");
 	});
 	test("a day with no mark is not judged", () => {
 		expect(dayVerdict(day({}))).toBe("none");
-		expect(dayFigure(day({}))).toBe(" ");
 	});
 });
 
@@ -58,8 +57,8 @@ test("resolveSelectedDay drops a pick outside the week", () => {
 	).toBe("2026-10-07");
 });
 
-test("buildWeekChart orders the week and scales to the target", () => {
-	const { perDay, maxDaySeconds, targetPx } = buildWeekChart({
+test("buildWeekChart orders the week", () => {
+	const { perDay } = buildWeekChart({
 		entries: [{ date: "2026-10-05", durationSeconds: 3600 }],
 		weekStart: "2026-10-05",
 		weekStartsOn: 1,
@@ -72,8 +71,6 @@ test("buildWeekChart orders the week and scales to the target", () => {
 	expect(perDay[1]?.holiday).toBe("Holiday");
 	expect(perDay[2]?.isToday).toBe(true);
 	expect(perDay[5]?.isWeekend).toBe(true);
-	expect(maxDaySeconds).toBe(28800);
-	expect(targetPx).toBe(PLOT_H);
 });
 
 test("summarizeAutoTracked counts meetings and GitHub work", () => {
@@ -92,4 +89,34 @@ test("summarizeAutoTracked counts meetings and GitHub work", () => {
 	});
 	expect(githubSummary(2, 1)).toBe("2 commits and 1 PR event");
 	expect(githubSummary(1, 0)).toBe("1 commit");
+});
+
+describe("groupByProject", () => {
+	const p = (name: string, code: string | null) => ({ name, code });
+	test("groups by project, most time first, and sums the rest apart", () => {
+		const { groups, noProjectSeconds } = groupByProject([
+			{ projectId: "a", durationSeconds: 100, project: p("Alpha", null) },
+			{ projectId: "b", durationSeconds: 300, project: p("Beta", "BT") },
+			{ projectId: "a", durationSeconds: 50, project: p("Alpha", null) },
+			{ projectId: null, durationSeconds: 70, project: null },
+		]);
+		expect(groups).toEqual([
+			{ projectId: "b", label: "BT", seconds: 300 },
+			{ projectId: "a", label: "Alpha", seconds: 150 },
+		]);
+		expect(noProjectSeconds).toBe(70);
+	});
+});
+
+describe("paceGeometry", () => {
+	test("one point sits on the zero line", () => {
+		const { zeroY, points } = paceGeometry([-1800], 44);
+		expect(points).toEqual([{ x: 50, y: zeroY }]);
+	});
+
+	test("above zero is higher on the box", () => {
+		const { zeroY, points } = paceGeometry([0, 7200, -3600], 44);
+		expect(at(points, 1).y).toBeLessThan(zeroY);
+		expect(at(points, 2).y).toBeGreaterThan(zeroY);
+	});
 });

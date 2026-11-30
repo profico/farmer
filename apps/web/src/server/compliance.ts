@@ -30,6 +30,15 @@ export const getMyTargets = createServerFn({ method: "GET" })
 		return complianceService.myTargets(context.ctx);
 	});
 
+// The caller's month as pace against the fund, plus their hours by project,
+// for the home page. Their own figures only.
+export const getMyMonthPace = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.handler(async ({ context }) => {
+		const { complianceService } = await import("@farmer/core/services");
+		return complianceService.myMonthPace(context.ctx);
+	});
+
 // Who the caller may ping on Slack from the Tracking report, and when each was
 // last pinged. Scoped by the service to the people the caller sees there.
 export const getPingStates = createServerFn({ method: "GET" })

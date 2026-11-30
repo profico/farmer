@@ -85,6 +85,7 @@ export function StatTile({
 	 *  no meter, for a figure that is not a fraction of anything. */
 	percent,
 	tone = "neutral",
+	visual,
 	className,
 }: {
 	label: ReactNode;
@@ -94,6 +95,8 @@ export function StatTile({
 	caption?: ReactNode;
 	percent?: number | null;
 	tone?: Tone;
+	/** A 44px picture between the figure and the caption. Replaces the meter. */
+	visual?: ReactNode;
 	className?: string;
 }) {
 	// Three answers, not two: a figure with a target draws a fill, a figure whose
@@ -127,12 +130,13 @@ export function StatTile({
 			>
 				{value}
 			</div>
+			{visual != null && <div className="mt-3 h-11 min-w-0">{visual}</div>}
 			{/* One fixed row whether or not there is a caption, so the cells in a
 			    row are the same height and their meters land on one line. */}
 			<div className="mt-2 h-[17px] truncate text-xs text-muted-foreground">
 				{caption}
 			</div>
-			{percent !== undefined && (
+			{visual == null && percent !== undefined && (
 				<div className="mt-3 h-[3px] overflow-hidden rounded-full bg-line2">
 					{shown != null && (
 						<span

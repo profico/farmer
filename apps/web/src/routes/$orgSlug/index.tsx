@@ -1,4 +1,3 @@
-import { formatReportHours } from "@farmer/core/lib/report-format";
 import {
 	formatDayKey,
 	startOfWeekKey,
@@ -15,8 +14,9 @@ import { AutoTrackNag } from "#/components/auto-track-nag.tsx";
 import { GithubReconnectBanner } from "#/components/github-reconnect-banner.tsx";
 import { AutoTrackedList } from "#/components/org-home/auto-tracked.tsx";
 import { SelectedDayEntries } from "#/components/org-home/day-entries.tsx";
+import { MonthProjects } from "#/components/org-home/month-projects.tsx";
 import { OrgHomeStatBand } from "#/components/org-home/stat-band.tsx";
-import { WeekChart } from "#/components/org-home/week-chart.tsx";
+import { WeekTrack } from "#/components/org-home/stat-visuals.tsx";
 import { DashboardLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import { AddBlockDialog } from "#/components/time/add-block-dialog.tsx";
 import { AssembleDayDialog } from "#/components/time/assemble-day-dialog.tsx";
@@ -28,11 +28,12 @@ import { useToday } from "#/hooks/use-today.ts";
 import {
 	buildWeekChart,
 	greetingForHour,
+	groupByProject,
 	resolveSelectedDay,
 	sumSeconds,
 	summarizeAutoTracked,
 } from "#/lib/org-home.ts";
-import { myTargetsQuery } from "#/queries/compliance.ts";
+import { myMonthPaceQuery, myTargetsQuery } from "#/queries/compliance.ts";
 import { holidaysForRangeQuery } from "#/queries/holidays.ts";
 import { myProjectsQuery } from "#/queries/projects.ts";
 import {
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/$orgSlug/")({
 			),
 			context.queryClient.ensureQueryData(myProjectsQuery(orgSlug)),
 			context.queryClient.ensureQueryData(myTargetsQuery(orgSlug, today)),
+			context.queryClient.ensureQueryData(myMonthPaceQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(
 				holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 			),
@@ -96,14 +98,15 @@ function OrgHome() {
 	// The two yardsticks are the fund rule, read for this person: the week and
 	// the month, each with where they should be by today.
 	const { data: targets } = useSuspenseQuery(myTargetsQuery(orgSlug, today));
+	const { data: pace } = useSuspenseQuery(myMonthPaceQuery(orgSlug, today));
 	const { data: holidayEntries } = useSuspenseQuery(
 		holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 	);
 	const holidays = new Map(holidayEntries);
 	const timedEntryId = useTimedEntryId(orgSlug);
 
-	// The "by day" bars are clickable; the day the user picks drives the entry
-	// list beside them. Null means today, so a pick-less page follows the day. A
+	// The week track is clickable; the day the user picks drives the entry
+	// list. Null means today, so a pick-less page follows the day. A
 	// pick outside the week on screen (the week moved on at midnight) is dropped.
 	const [pickedDay, setSelectedDay] = useState<string | null>(null);
 	const selectedDay = resolveSelectedDay(pickedDay, weekStart, weekEnd, today);
@@ -117,9 +120,9 @@ function OrgHome() {
 	const selectedTotal = sumSeconds(selectedEntries);
 	const weekTotal = sumSeconds(weekEntries);
 
-	// Per-weekday totals, in the org's week order, for the bars — derived from
+	// Per-weekday totals, in the org's week order, for the week track — derived from
 	// the same week query, so it costs no extra fetch.
-	const { perDay, maxDaySeconds, targetPx } = buildWeekChart({
+	const { perDay } = buildWeekChart({
 		entries: weekEntries,
 		weekStart,
 		weekStartsOn: organization.weekStartsOn,
@@ -128,6 +131,11 @@ function OrgHome() {
 		holidays,
 	});
 
+	const todayGroups = groupByProject(todayEntries).groups;
+	const monthName = new Intl.DateTimeFormat("en", {
+		month: "long",
+		timeZone: "UTC",
+	}).format(new Date(`${today}T00:00:00Z`));
 	const autoTracked = summarizeAutoTracked(todayEntries);
 	const firstName = session.user.name.split(" ")[0];
 	// The org's hour, not the machine's: the server renders this text first,
@@ -189,46 +197,25 @@ function OrgHome() {
 				week={targets.week}
 				month={targets.month}
 				todayTotal={todayTotal}
-				todayEntryCount={todayEntries.length}
+				todayEntries={todayEntries}
 				weekTotal={weekTotal}
+				weekTrack={
+					<WeekTrack
+						perDay={perDay}
+						selectedDay={selectedDay}
+						daySeconds={targets.daySeconds}
+						today={today}
+						onSelect={setSelectedDay}
+					/>
+				}
+				monthDeltas={pace.points.map((p) => p.deltaSeconds)}
 			/>
 
-			{/* What you logged, and how the week is shaped. Side by side once the
-			    PAGE is wide enough (`@4xl/page`, the container declared on
-			    `SidebarInset`): the day bars drive the list beside them, so cause
-			    and effect are on one screen. Below that they stack, entries first —
-			    on a phone the list is what you came for.
-
-			    The threshold is the page's width rather than the window's because
-			    the nav column is not on the page. Split at `lg` on the viewport, a
-			    1024px window gave the chart a 250px third column — seven weekday
-			    labels drawn over each other — and the list beside it a width where
-			    a project name truncated to its code. 896px of PAGE is where the
-			    third column reaches 256px, which is what the labels need.
-
-			    **Three columns, matching the band.** The list takes the first two
-			    and the chart the third, so the split under the band falls on the
-			    band's own division rather than at some width of its own — the week
-			    chart sits under "This month", which is the figure it explains.
-
-			    The gutter is twice `--island-px`, because that is the width at which
-			    the two grids agree. `StatTiles` bleeds p each side and pads each cell
-			    p, so its third cell's text starts at `2W/3 + 4p/3` from the
-			    content edge; a three-column grid with gutter g starts its third
-			    column at `2W/3 + 2g/3`. Those are equal at g = 2p, at every
-			    width — so "This week by day" sits exactly under "This month"
-			    rather than near it. Change the tiles' padding and this number
-			    changes with it.
-
-			    **One vertical rule divides them, and it is the band's own rule
-			    turned a corner.** It hangs from the hairline that closes the band
-			    (`@4xl/page:-mt-7 @4xl/page:pt-7`) and runs to the island's bottom edge
-			    (`@4xl/page:-mb-(--island-py)`, the island's own bottom padding), so the two halves of
-			    the screen are separated for their whole height rather than for as
-			    far as the shorter one happens to reach. `@4xl/page:-mr-(--island-px)` widens the left
-			    column by half the gutter, which is what puts the rule at the
-			    gutter's centre; `@4xl/page:pr-(--island-px)` pads the text back off it. The chart's
-			    baseline and its target rule are axes, not page furniture. */}
+			{/* The entries and where the month went. Split at the PAGE width
+			    (`@4xl/page`), not the viewport, because the nav column is not on
+			    the page. Three columns match the band, and a gutter of twice
+			    `--island-px` puts the third column exactly under "This month".
+			    The negative margins stretch the divider over the island height. */}
 			<div className="mt-7 grid gap-x-[calc(2*var(--island-px))] gap-y-8 @4xl/page:flex-1 @4xl/page:grid-cols-3">
 				<div className="min-w-0 @4xl/page:col-span-2 @4xl/page:-mt-7 @4xl/page:-mr-(--island-px) @4xl/page:-mb-(--island-py) @4xl/page:border-r @4xl/page:border-line2 @4xl/page:pt-7 @4xl/page:pr-(--island-px) @4xl/page:pb-(--island-py)">
 					<SelectedDayEntries
@@ -242,29 +229,10 @@ function OrgHome() {
 				</div>
 
 				<div className="min-w-0">
-					<div className="section-head">
-						<h2 className="eyebrow">This week by day</h2>
-						<span className="text-sm text-muted-foreground">
-							{formatReportHours(weekTotal)}
-						</span>
-					</div>
-					{/* One baseline under the columns and ONE continuous target rule
-					    across the whole week, rather than seven per-column stubs. The
-					    rule is what turns seven bars into a chart: a column either
-					    reaches it or it does not.
-
-					    **The whole column is the button**, bar included. The plot used
-					    to be an `aria-hidden` block with the buttons under it, so only
-					    the label and the figure took a click and the tall, obvious
-					    target did nothing. The two rules are one absolutely-positioned
-					    layer over the grid, and `pointer-events-none` is what keeps
-					    them out of the way of the buttons underneath. */}
-					<WeekChart
-						perDay={perDay}
-						selectedDay={selectedDay}
-						maxDaySeconds={maxDaySeconds}
-						targetPx={targetPx}
-						onSelect={setSelectedDay}
+					<MonthProjects
+						monthName={monthName}
+						projects={pace.projects}
+						todayGroups={todayGroups}
 					/>
 
 					<AutoTrackedList summary={autoTracked} />

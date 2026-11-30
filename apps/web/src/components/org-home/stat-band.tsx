@@ -1,39 +1,54 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import type { PeriodTarget } from "@farmer/core/services";
+import type { ReactNode } from "react";
 
 import { StatusPill } from "#/components/status-pill.tsx";
-import {
-	TARGET_STATUS,
-	TARGET_TONE,
-	OvertimeOf,
-	TargetGap,
-} from "#/components/targets.tsx";
+import { TARGET_STATUS, OvertimeOf, TargetGap } from "#/components/targets.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
+import { groupByProject } from "#/lib/org-home.ts";
+
+import { MonthPace, TodayBar, TodayLegend } from "./stat-visuals.tsx";
+
+type GroupableEntry = Parameters<typeof groupByProject>[0][number];
 
 function TodayTile({
 	daySeconds,
 	todayTotal,
-	entryCount,
+	entries,
 }: {
 	daySeconds: number;
 	todayTotal: number;
-	entryCount: number;
+	entries: readonly GroupableEntry[];
 }) {
+	const { groups, noProjectSeconds } = groupByProject(entries);
 	return (
 		<StatTile
 			label="Today"
-			percent={daySeconds > 0 ? (todayTotal / daySeconds) * 100 : null}
-			tone={todayTotal >= daySeconds ? "ok" : "neutral"}
+			aside={
+				daySeconds > 0 &&
+				(todayTotal < daySeconds ? (
+					<StatusPill tone="accent">
+						{formatReportHours(daySeconds - todayTotal)} to go
+					</StatusPill>
+				) : (
+					<StatusPill tone="positive">Reached</StatusPill>
+				))
+			}
 			value={
 				<>
 					{formatReportHours(todayTotal)}
 					{daySeconds > 0 && <Of>/ {formatReportHours(daySeconds)}</Of>}
 				</>
 			}
+			visual={
+				<TodayBar
+					groups={groups}
+					noProjectSeconds={noProjectSeconds}
+					daySeconds={daySeconds}
+				/>
+			}
 			caption={
-				daySeconds > todayTotal
-					? `${formatReportHours(daySeconds - todayTotal)} to go`
-					: `${entryCount} ${entryCount === 1 ? "entry" : "entries"}`
+				<TodayLegend groups={groups} noProjectSeconds={noProjectSeconds} />
 			}
 		/>
 	);
@@ -42,14 +57,17 @@ function TodayTile({
 function WeekTile({
 	week,
 	weekTotal,
+	weekTrack,
 }: {
 	week: PeriodTarget;
 	weekTotal: number;
+	weekTrack: ReactNode;
 }) {
 	const weekStatus = week.status;
 	return (
 		<StatTile
 			label="This week"
+			visual={weekTrack}
 			aside={
 				weekStatus && (
 					<StatusPill tone={TARGET_STATUS[weekStatus].tone}>
@@ -57,10 +75,6 @@ function WeekTile({
 					</StatusPill>
 				)
 			}
-			percent={
-				week.targetSeconds ? (weekTotal / week.targetSeconds) * 100 : null
-			}
-			tone={weekStatus ? TARGET_TONE[weekStatus] : "neutral"}
 			value={
 				<>
 					{formatReportHours(weekTotal)}
@@ -75,7 +89,13 @@ function WeekTile({
 	);
 }
 
-function MonthTile({ month }: { month: PeriodTarget }) {
+function MonthTile({
+	month,
+	deltas,
+}: {
+	month: PeriodTarget;
+	deltas: readonly number[];
+}) {
 	const monthStatus = month.status;
 	return (
 		<StatTile
@@ -87,12 +107,7 @@ function MonthTile({ month }: { month: PeriodTarget }) {
 					</StatusPill>
 				)
 			}
-			percent={
-				month.targetSeconds
-					? (month.totalSeconds / month.targetSeconds) * 100
-					: null
-			}
-			tone={monthStatus ? TARGET_TONE[monthStatus] : "neutral"}
+			visual={<MonthPace deltas={deltas} />}
 			value={
 				<>
 					{formatReportHours(month.totalSeconds)}
@@ -119,25 +134,29 @@ export function OrgHomeStatBand({
 	week,
 	month,
 	todayTotal,
-	todayEntryCount,
+	todayEntries,
 	weekTotal,
+	weekTrack,
+	monthDeltas,
 }: {
 	daySeconds: number;
 	week: PeriodTarget;
 	month: PeriodTarget;
 	todayTotal: number;
-	todayEntryCount: number;
+	todayEntries: readonly GroupableEntry[];
 	weekTotal: number;
+	weekTrack: ReactNode;
+	monthDeltas: readonly number[];
 }) {
 	return (
 		<StatTiles columns={3}>
 			<TodayTile
 				daySeconds={daySeconds}
 				todayTotal={todayTotal}
-				entryCount={todayEntryCount}
+				entries={todayEntries}
 			/>
-			<WeekTile week={week} weekTotal={weekTotal} />
-			<MonthTile month={month} />
+			<WeekTile week={week} weekTotal={weekTotal} weekTrack={weekTrack} />
+			<MonthTile month={month} deltas={monthDeltas} />
 		</StatTiles>
 	);
 }

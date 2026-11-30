@@ -1,12 +1,7 @@
 import { type DayMark, weekDayMarks } from "@farmer/core/lib/day-marks";
-import { formatReportHours } from "@farmer/core/lib/report-format";
 import { addDaysToKey, type WeekStartsOn } from "@farmer/core/lib/time";
 
 import { orderedWeekdays } from "#/lib/weekdays.ts";
-
-/** The week chart's plot height in px. The columns, the target rule and the
- *  maximum are all measured against it, so the chart is one number to re-tune. */
-export const PLOT_H = 76;
 
 export type WeekDay = {
 	label: string;
@@ -21,7 +16,7 @@ export type WeekDay = {
 export type DayVerdict = "none" | "ok" | "covered" | "bad" | "warn";
 
 /** A covered day is grey, not amber: the week has made up for it, and a bar
- *  still in the week's colours would be the alarm the timesheet strip no
+ *  still in the week's colors would be the alarm the timesheet strip no
  *  longer raises. A holiday is "warn" and is drawn on its own. */
 export function dayVerdict(d: WeekDay): DayVerdict {
 	if (d.holiday) return "warn";
@@ -29,13 +24,6 @@ export function dayVerdict(d: WeekDay): DayVerdict {
 	if (d.mark === "done") return "ok";
 	if (d.mark === "covered") return "covered";
 	return d.seconds === 0 ? "bad" : "warn";
-}
-
-/** The small figure under a bar: "hol.", the hours, a dash or nothing. */
-export function dayFigure(d: WeekDay): string {
-	if (d.holiday) return "hol.";
-	if (d.seconds > 0) return formatReportHours(d.seconds);
-	return d.mark != null ? "—" : " ";
 }
 
 export function greetingForHour(hour: number): string {
@@ -63,11 +51,7 @@ export function resolveSelectedDay(
 		: today;
 }
 
-export type WeekChartData = {
-	perDay: WeekDay[];
-	maxDaySeconds: number;
-	targetPx: number;
-};
+export type WeekChartData = { perDay: WeekDay[] };
 
 /** Everything the week chart draws, from the week's entries. */
 export function buildWeekChart({
@@ -122,14 +106,7 @@ export function buildWeekChart({
 		holiday: holidays.get(key),
 		mark: marks?.get(key),
 	}));
-	const maxDaySeconds = Math.max(
-		...perDay.map((d) => d.seconds),
-		daySeconds,
-		1,
-	);
-	// Where the dashed "a day's worth" rule sits, in the plot's own pixels.
-	const targetPx = Math.round((daySeconds / maxDaySeconds) * PLOT_H);
-	return { perDay, maxDaySeconds, targetPx };
+	return { perDay };
 }
 
 type AutoTrackedEntry = TimedEntry & {
@@ -182,4 +159,81 @@ export function githubSummary(commitTotal: number, pullRequestTotal: number) {
 	]
 		.filter(Boolean)
 		.join(" and ");
+}
+
+/** Series colors for projects, in rank order. `--chart-1` is the accent and
+ *  `--chart-3` the warning tone, so they come last. */
+const PROJECT_COLORS = [5, 2, 4, 1, 3].map((n) => `var(--chart-${n})`);
+
+export const projectColor = (rank: number): string =>
+	PROJECT_COLORS[rank % PROJECT_COLORS.length] ?? "var(--chart-5)";
+
+type ProjectedEntry = {
+	projectId?: string | null;
+	durationSeconds: number;
+	project?: { name: string; code: string | null } | null;
+};
+
+export type ProjectGroup = {
+	projectId: string;
+	/** The code when there is one, else the name. */
+	label: string;
+	seconds: number;
+};
+
+/** One day's entries by project, most time first. Time with no project
+ *  (meetings, time off, breaks) is summed apart. */
+export type ProjectGroups = {
+	groups: ProjectGroup[];
+	noProjectSeconds: number;
+};
+
+export function groupByProject(
+	entries: readonly ProjectedEntry[],
+): ProjectGroups {
+	const byId = new Map<string, ProjectGroup>();
+	let noProjectSeconds = 0;
+	for (const e of entries) {
+		if (!e.projectId || !e.project) {
+			noProjectSeconds += e.durationSeconds;
+			continue;
+		}
+		const group = byId.get(e.projectId) ?? {
+			projectId: e.projectId,
+			label: e.project.code || e.project.name,
+			seconds: 0,
+		};
+		group.seconds += e.durationSeconds;
+		byId.set(e.projectId, group);
+	}
+	return {
+		groups: [...byId.values()].sort((a, b) => b.seconds - a.seconds),
+		noProjectSeconds,
+	};
+}
+
+export type PaceGeometry = {
+	zeroY: number;
+	points: { x: number; y: number }[];
+};
+
+/** The pace chart's drawing, in a 100 by `height` box: where each point and
+ *  the zero line sit. Y runs from the lowest delta (or -1h) to the highest
+ *  (or +2h), so a small wobble never fills the box. */
+export function paceGeometry(
+	deltas: readonly number[],
+	height: number,
+	pad = 3,
+): PaceGeometry {
+	const lo = Math.min(...deltas, -3600);
+	const hi = Math.max(...deltas, 7200);
+	const y = (v: number) => pad + ((hi - v) / (hi - lo)) * (height - 2 * pad);
+	const last = deltas.length - 1;
+	return {
+		zeroY: y(0),
+		// One point has no slope: it sits mid-width, on the zero line.
+		points: deltas.map((d, i) =>
+			last === 0 ? { x: 50, y: y(0) } : { x: 2 + (i / last) * 96, y: y(d) },
+		),
+	};
 }

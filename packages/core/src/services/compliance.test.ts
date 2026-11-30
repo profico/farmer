@@ -30,7 +30,7 @@ import {
 } from "../db/schema/domain";
 import { memberProfile, memberTypeHistory } from "../db/schema/people";
 import { monthlyHourFund, orgSettings } from "../db/schema/settings";
-import { createTestDb, type TestDb } from "../test/harness";
+import { at, createTestDb, present, type TestDb } from "../test/harness";
 import { accessService } from "./access.service";
 import { findTool } from "./assistant-tools";
 import { complianceService } from "./compliance.service";
@@ -1039,5 +1039,55 @@ describe("the goal through today", () => {
 		const mine = await mineAt("2026-04-13T12:00:00Z");
 		expect(mine.week.targetThroughTodaySeconds).toBe(8 * H);
 		expect(mine.week.totalSoFarSeconds).toBe(5 * H);
+	});
+});
+
+describe("my month pace", () => {
+	const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
+
+	test("the last point is the gap the month tile shows", async () => {
+		await setFund(176 * H);
+		await logEntry(DILIGENT, "2026-04-01", devTaskId, 8 * H);
+		await logEntry(DILIGENT, "2026-04-02", devTaskId, 6 * H);
+		await logEntry(DILIGENT, "2026-04-03", vacationTaskId, 8 * H, false);
+		// 2026-04-06 is a working day with nothing logged.
+		await logEntry(DILIGENT, "2026-04-07", devTaskId, 9 * H);
+		// Booked ahead: not in the pace.
+		await logEntry(DILIGENT, "2026-04-17", vacationTaskId, 8 * H, false);
+
+		const mine = await complianceService.myTargets(ctxOf(DILIGENT), AT);
+		const pace = await complianceService.myMonthPace(ctxOf(DILIGENT), AT);
+		expect(pace.points).toHaveLength(16);
+		const last = present(pace.points.at(-1), "the last point");
+		expect(last.date).toBe(today);
+		expect(last.deltaSeconds).toBe(
+			mine.month.totalSoFarSeconds -
+				present(mine.month.targetThroughTodaySeconds, "the goal"),
+		);
+		expect(pace.targetThroughTodaySeconds).toBe(
+			mine.month.targetThroughTodaySeconds,
+		);
+		// 1 April: 8h logged, one 8h day due.
+		expect(at(pace.points, 0).deltaSeconds).toBe(0);
+		// 2 April: 6h more, 8h more due.
+		expect(at(pace.points, 1).deltaSeconds).toBe(-2 * H);
+		expect(pace.projects.map((p) => p.seconds)).toEqual([23 * H]);
+	});
+
+	test("the first day of the month is one point", async () => {
+		await setFund(176 * H);
+		await logEntry(DILIGENT, "2026-04-01", devTaskId, 5 * H);
+		const pace = await complianceService.myMonthPace(ctxOf(DILIGENT), {
+			now: new Date("2026-04-01T12:00:00Z"),
+		});
+		expect(pace.points).toEqual([{ date: "2026-04-01", deltaSeconds: -3 * H }]);
+	});
+
+	test("no fund, no points", async () => {
+		await logEntry(CONTRACTOR, "2026-04-01", devTaskId, 5 * H);
+		const pace = await complianceService.myMonthPace(ctxOf(CONTRACTOR), AT);
+		expect(pace.points).toEqual([]);
+		expect(pace.targetThroughTodaySeconds).toBeNull();
+		expect(pace.projects.map((p) => p.seconds)).toEqual([5 * H]);
 	});
 });

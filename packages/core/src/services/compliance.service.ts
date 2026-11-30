@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
+import { project } from "../db/schema/domain";
 import {
 	addDaysToKey,
 	datesBetween,
@@ -17,7 +18,7 @@ import { shownEmail, shownName } from "./claim-name";
 import { ctxAccess, ctxTimezone, ctxWeekStartsOn } from "./context";
 import { holidaysService } from "./holidays.service";
 import { hourFundService, WORKING_DAY_SECONDS } from "./hour-fund.service";
-import { ledgerByUser } from "./ledger";
+import { ledgerByDay, ledgerByProject, ledgerByUser } from "./ledger";
 import { membersService, type ResolvedMemberType } from "./members.service";
 import { orgSettingsService } from "./org-settings.service";
 import type { Ctx } from "./types";
@@ -350,6 +351,47 @@ export type MyTargets = {
 	month: PeriodTarget;
 };
 
+export type MonthPace = {
+	/** Logged (work plus time off) minus the target, at the end of each day of
+	 *  the month through today. Empty when the person has no month target. */
+	points: { date: string; deltaSeconds: number }[];
+	targetThroughTodaySeconds: number | null;
+	/** The person's month so far by project, most hours first. */
+	projects: {
+		projectId: string;
+		name: string;
+		code: string | null;
+		seconds: number;
+	}[];
+};
+
+const cumulativeBy = (days: Map<string, number>, upTo: string) => {
+	let sum = 0;
+	for (const [date, seconds] of days) if (date <= upTo) sum += seconds;
+	return sum;
+};
+
+const projectNames = async (ctx: Ctx, byProject: Map<string, number>) => {
+	if (byProject.size === 0) return [];
+	const rows = await db
+		.select({ id: project.id, name: project.name, code: project.code })
+		.from(project)
+		.where(
+			and(
+				eq(project.organizationId, ctx.organizationId),
+				inArray(project.id, [...byProject.keys()]),
+			),
+		);
+	return rows
+		.map((p) => ({
+			projectId: p.id,
+			name: p.name,
+			code: p.code,
+			seconds: byProject.get(p.id) ?? 0,
+		}))
+		.sort((a, b) => b.seconds - a.seconds);
+};
+
 const sumOf = (map: Map<string, number>, userId: string) =>
 	map.get(userId) ?? 0;
 
@@ -527,6 +569,56 @@ export const complianceService = {
 								report.tolerancePct,
 							),
 			},
+		};
+	},
+
+	/** The caller's month as a line: logged minus due, day by day through
+	 *  today, for the home page's pace chart. The last point equals
+	 *  `myTargets().month.totalSoFarSeconds - targetThroughTodaySeconds`. Also
+	 *  the caller's hours by project. Read-only. */
+	myMonthPace: async (
+		ctx: Ctx,
+		opts: Pick<ComplianceOpts, "now"> = {},
+	): Promise<MonthPace> => {
+		const tz = await ctxTimezone(ctx);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const year = Number(today.slice(0, 4));
+		const month = Number(today.slice(5, 7));
+		const report = await computeTracking(
+			ctx,
+			{ year, month },
+			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
+		);
+		const monthTarget = report.rows[0]?.monthTargetSeconds ?? null;
+		const { from, to } = monthBounds(year, month);
+		const range = { from, to: today };
+		const filter = { userIds: [ctx.userId] };
+		const [holidays, work, off, byProject] = await Promise.all([
+			holidaysService.holidaySetForRange(ctx, from, to),
+			ledgerByDay(ctx, range, "worked", filter),
+			ledgerByDay(ctx, range, "absence", filter),
+			ledgerByProject(ctx, range, "project", filter),
+		]);
+		const due = (through: string) =>
+			monthTarget == null
+				? 0
+				: prorateFund(
+						monthTarget,
+						workingDaysIn(from, through, holidays),
+						report.workingDaysInMonth,
+					);
+		const points =
+			monthTarget == null
+				? []
+				: datesBetween(from, today).map((date) => ({
+						date,
+						deltaSeconds:
+							cumulativeBy(work, date) + cumulativeBy(off, date) - due(date),
+					}));
+		return {
+			points,
+			targetThroughTodaySeconds: monthTarget == null ? null : due(today),
+			projects: await projectNames(ctx, byProject),
 		};
 	},
 

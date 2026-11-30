@@ -13,6 +13,7 @@ const TONES = {
 	warning: "bg-warn/12 text-warn",
 	negative: "bg-bad/12 text-bad",
 	neutral: "bg-muted text-muted-foreground",
+	accent: "bg-primary/12 text-primary",
 } as const;
 
 export function StatusPill({
