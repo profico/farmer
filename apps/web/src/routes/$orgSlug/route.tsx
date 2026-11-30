@@ -1,6 +1,11 @@
 import { usePostHog } from "@posthog/react";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { isServer, useQuery } from "@tanstack/react-query";
+import {
+	createFileRoute,
+	notFound,
+	Outlet,
+	redirect,
+} from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
@@ -11,11 +16,11 @@ import { Field } from "#/components/field.tsx";
 import { MobileTabBar } from "#/components/mobile-tab-bar.tsx";
 import { AppShellLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import { SidebarInset, SidebarProvider } from "#/components/ui/sidebar.tsx";
+import { orgSlugFromPath } from "#/lib/org-path.ts";
 import { isOrgPlaceholder, withOrgSlug } from "#/lib/org-redirect.ts";
 import { assistantSettingsQuery } from "#/queries/assistant.ts";
+import { enterWorkspace } from "#/queries/entered.ts";
 import { directoryQuery } from "#/queries/members.ts";
-import { getPublicAppConfig } from "#/server/config.ts";
-import { enterOrganization } from "#/server/organization.ts";
 
 // Nothing here has to reconcile the query cache with the workspace any more.
 //
@@ -34,14 +39,21 @@ import { enterOrganization } from "#/server/organization.ts";
 // to purge and no ordering to get right.
 
 export const Route = createFileRoute("/$orgSlug")({
-	beforeLoad: async ({ params, location }) => {
-		// Two round trips, in parallel, where there used to be four in sequence —
-		// and this runs on every client-side navigation into every org route, so
-		// it is the fixed cost in front of every screen in the app.
-		const [entered, config] = await Promise.all([
-			enterOrganization({ data: params.orgSlug }),
-			getPublicAppConfig(),
-		]);
+	beforeLoad: async ({ params, location, preload, context }) => {
+		// A server function takes its workspace from the page's URL. A hover on
+		// a link to another workspace would run that workspace's loaders under
+		// this page's URL, and file this workspace's data under its keys.
+		if (preload && !isServer) {
+			const here = orgSlugFromPath(window.location.pathname);
+			if (here !== params.orgSlug) throw notFound();
+		}
+
+		// This runs on every client-side navigation into every org route, so it
+		// is the fixed cost in front of every screen in the app: cached.
+		const [entered, config] = await enterWorkspace(
+			context.queryClient,
+			params.orgSlug,
+		);
 
 		// Sign-in comes back to the page that was asked for, placeholder and all,
 		// so a shared link survives the round trip through Google.

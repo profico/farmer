@@ -37,6 +37,7 @@ import {
 } from "#/components/ui/select.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
+import { forgetEntered } from "#/queries/entered.ts";
 import { instanceSettingsQuery } from "#/queries/instance-settings.ts";
 import { platformKeys } from "#/queries/keys.ts";
 import { updateInstanceSettings } from "#/server/instance-settings.ts";
@@ -497,6 +498,8 @@ function GroupForm({
 			// leaves the view unchanged, so the remount would not clear its box.
 			reset();
 			setConfirming(null);
+			// The layout's switches (assistant, MCP, CLI, uploads) are cached.
+			forgetEntered(queryClient);
 			await queryClient.invalidateQueries({ queryKey: platformKeys.settings });
 			toast.success(`${title} saved`);
 		},

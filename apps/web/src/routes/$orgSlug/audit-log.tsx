@@ -65,9 +65,7 @@ import { requireOrgAdmin } from "#/server/auth.ts";
 // is in `docs/domains/audit-log.md`.
 
 export const Route = createFileRoute("/$orgSlug/audit-log")({
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		await Promise.all([
 			context.queryClient.ensureInfiniteQueryData(

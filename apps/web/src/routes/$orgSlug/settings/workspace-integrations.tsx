@@ -81,9 +81,7 @@ export const Route = createFileRoute(
 	"/$orgSlug/settings/workspace-integrations",
 )({
 	validateSearch: searchSchema,
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		// The admin's own GitHub link is what authorizes installing the App
 		// (see OrgInstallationsSection), so the page knows it on arrival.

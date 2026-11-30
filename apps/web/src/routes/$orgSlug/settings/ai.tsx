@@ -78,9 +78,7 @@ import { requireOrgAdmin } from "#/server/auth.ts";
 
 export const Route = createFileRoute("/$orgSlug/settings/ai")({
 	validateSearch: z.object(periodSearch),
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	component: AiSettingsPage,
 });
 

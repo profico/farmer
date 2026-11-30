@@ -125,9 +125,7 @@ function GroupField({
 
 export const Route = createFileRoute("/$orgSlug/settings/tasks")({
 	validateSearch: searchSchema,
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		const orgSlug = params.orgSlug;
 		// The projects list is what the "Manage projects" dialog picks from —

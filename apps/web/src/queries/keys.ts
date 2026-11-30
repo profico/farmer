@@ -34,6 +34,7 @@ export const queryKeys = (org: string) =>
 		members: ["members", org],
 		notificationSettings: ["notification-settings", org],
 		appReach: ["app-reach", org],
+		entered: ["entered", org],
 		organization: ["organization", org],
 		projects: ["projects", org],
 		recurringBlockRules: ["recurring-block-rules", org],
@@ -67,6 +68,7 @@ export type QueryFamily = keyof ReturnType<typeof queryKeys>;
  */
 export const platformKeys = {
 	admins: ["platform-admins"],
+	publicConfig: ["public-app-config"],
 	people: ["platform-people"],
 	settings: ["instance-settings"],
 	oauthProviders: ["instance-oauth-providers"],

@@ -7,10 +7,8 @@
  * and by `beforeLoad`s for its `require*` helpers, which puts it in the browser
  * bundle; every top-level function body in it therefore ships to the client,
  * including the bodies of the deferred `import("@farmer/core/...")` calls, which
- * become real client chunks of the server graph. That is already why
- * `requireOrgAdmin` goes the long way round through a server function: the
- * graph reaches `postgres`, which touches `Buffer` at module scope and crashes
- * hydration silently.
+ * become real client chunks of the server graph. The graph reaches `postgres`,
+ * which touches `Buffer` at module scope and crashes hydration silently.
  *
  * Nothing in the browser can reach this file: server routes are server-only, so
  * the import below stays where it belongs.
@@ -22,6 +20,9 @@ import {
 	trustedIpHeader,
 } from "@farmer/core/lib/client-address";
 import type { ApiTokenPrincipal, CtxActor } from "@farmer/core/services";
+
+import { ORG_SLUG_HEADER } from "#/lib/org-path.ts";
+import { isOrgPlaceholder } from "#/lib/org-redirect.ts";
 
 /**
  * The door a request came through, for the audit log: which surface, the
@@ -60,16 +61,25 @@ export const requestActor = (
 export const resolveApiOrgContext = async (request: Request) => {
 	const { auth } = await import("@farmer/core/auth");
 	const session = await auth.api.getSession({ headers: request.headers });
-	if (!session?.session.activeOrganizationId) {
-		return null;
+	if (!session) return null;
+	const actor = requestActor(request, {
+		via: "api",
+		impersonatorId: session.session.impersonatedBy ?? null,
+	});
+
+	// The page's workspace, as `orgMiddleware` takes it: the session's active
+	// organization is shared by every tab. `resolveBySlug` checks membership.
+	const orgSlug = request.headers.get(ORG_SLUG_HEADER);
+	if (orgSlug && !isOrgPlaceholder(orgSlug)) {
+		const { orgContextService } = await import("@farmer/core/services");
+		return orgContextService.resolveBySlug(session.user.id, orgSlug, actor);
 	}
+
+	if (!session.session.activeOrganizationId) return null;
 	const ctx = {
 		organizationId: session.session.activeOrganizationId,
 		userId: session.user.id,
-		actor: requestActor(request, {
-			via: "api",
-			impersonatorId: session.session.impersonatedBy ?? null,
-		}),
+		actor,
 	};
 
 	// The same check `orgMiddleware` makes, for the same reason: a session's
