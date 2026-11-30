@@ -27,9 +27,7 @@ import {
 } from "#/server/harvest-import.ts";
 
 export const Route = createFileRoute("/$orgSlug/settings/import")({
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		await context.queryClient.ensureQueryData(harvestRunsQuery(params.orgSlug));
 	},

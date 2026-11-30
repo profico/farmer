@@ -1,6 +1,7 @@
 import { matchesSearch } from "@farmer/core/lib/search";
 import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { usePostHog } from "@posthog/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type MouseEvent, useState } from "react";
 import { z } from "zod";
@@ -14,6 +15,7 @@ import {
 	safeRedirectPath,
 	withOrgSlug,
 } from "#/lib/org-redirect.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { listMyOrganizations } from "#/server/organization.ts";
 
 const searchSchema = z.object({
@@ -67,6 +69,7 @@ function ChooseOrganizationPage() {
 	const { email, organizations, target } = Route.useLoaderData();
 	const navigate = useNavigate();
 	const posthog = usePostHog();
+	const queryClient = useQueryClient();
 	const [query, setQuery] = useState("");
 
 	const askedSlug = orgSlugOf(target);
@@ -97,6 +100,7 @@ function ChooseOrganizationPage() {
 
 	const handleSignOut = async () => {
 		await authClient.signOut();
+		forgetEntered(queryClient);
 		posthog.reset();
 		// Back through sign-in to the same page, so a reader in the wrong account
 		// can switch and still arrive where the link pointed.

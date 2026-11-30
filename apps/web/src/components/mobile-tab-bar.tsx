@@ -42,6 +42,7 @@ import {
 import { REWIND_GRADIENT, useRewindSeen } from "#/lib/rewind-entry.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 
 export function MobileTabBar({
 	orgSlug,
@@ -137,6 +138,7 @@ export function MobileTabBar({
 		setMoreOpen(false);
 		await authClient.signOut();
 		posthog.reset();
+		forgetEntered(router.options.context.queryClient);
 		await router.invalidate();
 	};
 

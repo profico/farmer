@@ -1,5 +1,6 @@
 import { ArrowRightIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { usePostHog } from "@posthog/react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	useNavigate,
@@ -13,6 +14,7 @@ import { AuthSplitPanel } from "#/components/auth-split-panel.tsx";
 import { AuthHead, OrgMark } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { orgSlugOf, safeRedirectPath } from "#/lib/org-redirect.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { requireSession } from "#/server/auth.ts";
 import { getPublicAppConfig } from "#/server/config.ts";
 import {
@@ -66,6 +68,7 @@ function NoAccessPage() {
 	const navigate = useNavigate();
 	const router = useRouter();
 	const posthog = usePostHog();
+	const queryClient = useQueryClient();
 	const [busyId, setBusyId] = useState<string | null>(null);
 	const [declining, setDeclining] = useState(false);
 
@@ -117,6 +120,7 @@ function NoAccessPage() {
 
 	const handleSignOut = async () => {
 		await authClient.signOut();
+		forgetEntered(queryClient);
 		posthog.reset();
 		await navigate({
 			to: "/login",

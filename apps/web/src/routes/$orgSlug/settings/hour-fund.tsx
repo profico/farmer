@@ -43,9 +43,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/$orgSlug/settings/hour-fund")({
 	validateSearch: searchSchema,
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loaderDeps: ({ search }) => ({ year: search.year }),
 	loader: async ({ context, deps, params }) => {
 		const orgSlug = params.orgSlug;

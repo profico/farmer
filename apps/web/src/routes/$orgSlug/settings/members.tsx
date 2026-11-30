@@ -57,6 +57,7 @@ import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { startImpersonating } from "#/lib/impersonation.ts";
 import { isLastActiveOwner } from "#/lib/last-owner.ts";
 import { searchFlag } from "#/lib/search-flag.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { queryKeys } from "#/queries/keys.ts";
 import {
 	membersQuery,
@@ -96,9 +97,7 @@ const MEMBER_COLUMN_COUNT = 8;
 
 export const Route = createFileRoute("/$orgSlug/settings/members")({
 	validateSearch: searchSchema,
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		const orgSlug = params.orgSlug;
 		await Promise.all([
@@ -150,7 +149,11 @@ function MembersSettingsPage() {
 	const roleMutation = useMutation({
 		mutationFn: (vars: { memberId: string; role: "admin" | "member" }) =>
 			updateMemberRole({ data: vars }),
-		onSuccess: invalidate,
+		onSuccess: () => {
+			// The layout's role is cached, and the change can be the reader's own.
+			forgetEntered(queryClient);
+			return invalidate();
+		},
 		onError: (error) => toast.error(error.message ?? "Could not update role"),
 	});
 

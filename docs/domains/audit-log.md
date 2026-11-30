@@ -41,7 +41,7 @@ await recordAudit(ctx, {
 ## Who did it
 
 `Ctx.actor` (`services/types.ts`) is set at each entry point: `web` in
-`requireOrgContext`, `api` / `cli` / `api_token` / `mcp` in
+`orgMiddleware`, `api` / `cli` / `api_token` / `mcp` in
 `server/api-auth.ts`, `assistant` in the assistant's stream route. A Ctx with
 no actor is a job, and reads as `system`.
 

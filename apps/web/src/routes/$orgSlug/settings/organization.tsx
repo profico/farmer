@@ -41,6 +41,7 @@ import {
 } from "#/components/ui/select.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { getInitials } from "#/lib/utils.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { supportedCountriesQuery } from "#/queries/holidays.ts";
 import { queryKeys } from "#/queries/keys.ts";
 import {
@@ -55,9 +56,7 @@ import {
 import { uploadImage } from "#/server/uploads.ts";
 
 export const Route = createFileRoute("/$orgSlug/settings/organization")({
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		const orgSlug = params.orgSlug;
 		await Promise.all([
@@ -112,6 +111,7 @@ function OrganizationSettingsPage() {
 			// its start day from route context, resolved in the layout's beforeLoad
 			// — re-run it so a change shows immediately instead of on the next
 			// navigation.
+			forgetEntered(queryClient);
 			await router.invalidate();
 			toast.success("Organization settings saved");
 		},

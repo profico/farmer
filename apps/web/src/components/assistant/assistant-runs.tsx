@@ -8,6 +8,7 @@ import {
 	useState,
 } from "react";
 
+import { ORG_SLUG_HEADER } from "#/lib/org-path.ts";
 import { conversationQuery } from "#/queries/assistant.ts";
 import { queryKeys } from "#/queries/keys.ts";
 import { invalidateTimer } from "#/queries/timer.ts";
@@ -466,7 +467,10 @@ export function AssistantRunsProvider({
 			try {
 				const response = await fetch("/api/assistant/stream", {
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: {
+						"Content-Type": "application/json",
+						[ORG_SLUG_HEADER]: orgSlugRef.current,
+					},
 					body: JSON.stringify(body),
 					signal: controller.signal,
 				});

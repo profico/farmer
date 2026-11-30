@@ -86,6 +86,7 @@ import { REWIND_GRADIENT, useRewindSeen } from "#/lib/rewind-entry.ts";
 import { useTheme } from "#/lib/theme.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 
 /**
  * The shell's left edge: a NAV column that names the sections, and a PANEL
@@ -1083,6 +1084,7 @@ function UserMenu({
 	const handleLogout = async () => {
 		await authClient.signOut();
 		posthog.reset();
+		forgetEntered(router.options.context.queryClient);
 		await router.invalidate();
 	};
 

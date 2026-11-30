@@ -71,9 +71,7 @@ import {
 // reason these used to be constants.
 
 export const Route = createFileRoute("/$orgSlug/settings/reminders")({
-	beforeLoad: async () => {
-		await requireOrgAdmin();
-	},
+	beforeLoad: ({ context }) => requireOrgAdmin(context.role),
 	loader: async ({ context, params }) => {
 		await context.queryClient.ensureQueryData(
 			reminderSettingsQuery(params.orgSlug),

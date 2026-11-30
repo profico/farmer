@@ -2,6 +2,7 @@ import {
 	clientAddress,
 	trustedIpHeader,
 } from "@farmer/core/lib/client-address";
+import type { Ctx, CtxActor } from "@farmer/core/services";
 import { redirect } from "@tanstack/react-router";
 import {
 	createIsomorphicFn,
@@ -9,9 +10,14 @@ import {
 	createServerFn,
 } from "@tanstack/react-start";
 import {
+	getRequest,
 	getRequestHeaders,
 	setResponseStatus,
 } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+import { orgSlugFromPath } from "#/lib/org-path.ts";
+import { isOrgPlaceholder } from "#/lib/org-redirect.ts";
 
 export const getSession = createServerFn({ method: "GET" }).handler(
 	async () => {
@@ -35,10 +41,9 @@ export const requireSession = async () => {
  * Where the request came from, for the audit log: the client's address and
  * its User-Agent.
  *
- * Isomorphic, because `requireOrgContext` also runs in a route `beforeLoad` in
- * the browser, where there is no request to read. The Ctx built there never
- * reaches a service (a server function builds its own through the middleware
- * below), so the client half answers nothing. The address follows the same
+ * Isomorphic, because this module also ships to the browser, where there is
+ * no request to read. Only the middleware below calls it, on the server, so
+ * the client half answers nothing. The address follows the same
  * rule as the rate limits (`@farmer/core/lib/client-address`, which imports nothing, so
  * it is safe in this file).
  */
@@ -61,30 +66,68 @@ const requestOrigin = createIsomorphicFn()
 		userAgent: null,
 	}));
 
-export const requireOrgContext = async () => {
+type Session = Awaited<ReturnType<typeof requireSession>>;
+
+// The door this request came through, for the audit log. Read from the
+// session row, never from the browser: an impersonated session names the
+// operator behind it.
+const webActor = (session: Session): CtxActor => ({
+	via: "web",
+	impersonatorId: session.session.impersonatedBy ?? null,
+	...requestOrigin(),
+});
+
+const sendHome = () => redirect({ to: "/$orgSlug", params: { orgSlug: "_" } });
+
+/** The Ctx of the workspace the session last entered. Only for a call that
+ *  names no workspace: see `requestOrgContext`. */
+const sessionOrgContext = async (): Promise<Ctx> => {
 	const session = await requireSession();
-	if (!session.session.activeOrganizationId) {
-		throw redirect({ to: "/$orgSlug", params: { orgSlug: "_" } });
-	}
+	if (!session.session.activeOrganizationId) throw sendHome();
 	return {
 		organizationId: session.session.activeOrganizationId,
 		userId: session.user.id,
-		// The door this request came through, for the audit log. Read from the
-		// session row, never from the browser: an impersonated session names
-		// the operator behind it.
-		actor: {
-			via: "web" as const,
-			impersonatorId: session.session.impersonatedBy ?? null,
-			...requestOrigin(),
-		},
+		actor: webActor(session),
 	};
 };
 
-export const getMyRole = createServerFn({ method: "GET" }).handler(async () => {
-	const ctx = await requireOrgContext();
-	const { membersService } = await import("@farmer/core/services");
-	return membersService.getRole(ctx);
-});
+/** The workspace of the page that made the call. In the browser the URL
+ *  already names the destination while its loaders run, because the router
+ *  pushes history before it loads. */
+const pageOrgSlug = createIsomorphicFn()
+	.server(() => orgSlugFromPath(new URL(getRequest().url).pathname))
+	.client(() => orgSlugFromPath(window.location.pathname));
+
+const sentSlug = z.string().min(1).nullish().catch(null);
+
+type ResolveBySlug = (
+	userId: string,
+	orgSlug: string,
+	actor: CtxActor,
+) => Promise<Ctx | null>;
+
+/**
+ * The Ctx of the workspace in the caller's URL.
+ *
+ * The session's `activeOrganizationId` is one value for every tab, so a tab
+ * that entered another workspace would answer this tab's calls with that
+ * workspace's data, under this tab's query keys. The slug is the caller's
+ * input, so `resolveBySlug` checks the membership. The session answers only
+ * a call that names no workspace.
+ *
+ * `resolveBySlug` is a parameter for the reason `withAccessStatus` gives.
+ */
+const requestOrgContext = async (
+	slug: string | null | undefined,
+	resolveBySlug: ResolveBySlug,
+): Promise<Ctx> => {
+	const orgSlug = sentSlug.parse(slug);
+	if (!orgSlug || isOrgPlaceholder(orgSlug)) return sessionOrgContext();
+	const session = await requireSession();
+	const ctx = await resolveBySlug(session.user.id, orgSlug, webActor(session));
+	if (!ctx) throw sendHome();
+	return ctx;
+};
 
 // The caller's §4 capability picture, flattened into something that survives
 // JSON and can gate UI. Authorization itself is NOT enforced here — every
@@ -104,38 +147,11 @@ export type MyAccess = {
 	isTeamLead: boolean;
 };
 
-export const getMyAccess = createServerFn({ method: "GET" }).handler(
-	async (): Promise<MyAccess> => {
-		const ctx = await requireOrgContext();
-		const { accessService } = await import("@farmer/core/services");
-		const access = await accessService.resolve(ctx);
-
-		const projectRoles = Object.fromEntries(access.assignments());
-
-		return {
-			isAdmin: access.isAdmin,
-			canCreateProjects: access.canCreateProjects(),
-			projectRoles,
-			isPmSomewhere: Object.values(projectRoles).includes("pm"),
-			isLeadSomewhere: access.isLeadSomewhere,
-			isTeamLead: access.isTeamLead,
-		};
-	},
-);
-
-// Deliberately routes the role check through the `getMyRole` server fn
-// instead of importing `@farmer/core/services` directly: this function is
-// called straight from route `beforeLoad`s (not itself wrapped in
-// `createServerFn`), which also run on the client during SPA navigation. A
-// direct dynamic import here would execute in the browser and crash with
-// "Buffer is not defined" (postgres.js touches Buffer at module scope).
-export const requireOrgAdmin = async () => {
-	const ctx = await requireOrgContext();
-	const role = await getMyRole();
-	if (role !== "owner" && role !== "admin") {
-		throw redirect({ to: "/$orgSlug", params: { orgSlug: "_" } });
-	}
-	return ctx;
+// For an admin page's `beforeLoad`, given the role from the `/$orgSlug`
+// context. It only keeps a member off a screen that would refuse them:
+// `orgAdminMiddleware` enforces the role on every call behind it.
+export const requireOrgAdmin = (role: string) => {
+	if (role !== "owner" && role !== "admin") throw sendHome();
 };
 
 // ── Server-function auth middleware ─────────────────────────────────────────
@@ -193,9 +209,10 @@ export const optionalSessionMiddleware = createMiddleware({
 	return next({ context: { session } });
 });
 
-// Authenticated + an active organization → `context.ctx` is the service ctx.
+// Authenticated + a workspace → `context.ctx` is the service ctx. The client
+// half sends the page's slug, and `requestOrgContext` resolves it.
 //
-// The membership check is the point. `requireOrgContext` only reads
+// The membership check is the point. `sessionOrgContext` only reads
 // `activeOrganizationId` from the session, and removing a person from an
 // organization does not invalidate their sessions. Resolving `Access` asks the
 // database and throws `NotAMemberError` when there is no membership row
@@ -211,11 +228,19 @@ export const optionalSessionMiddleware = createMiddleware({
 // build: `.server()` callbacks are stripped from the browser bundle and a
 // top-level function body is not. The import would then become a client chunk
 // of the services barrel, and `postgres` crashes hydration silently.
-export const orgMiddleware = createMiddleware({ type: "function" }).server(
-	async ({ next }) => {
-		const ctx = await requireOrgContext();
-		const { AccessError, ctxAccess, NotAMemberError } =
+const pageOrgMiddleware = createMiddleware({ type: "function" }).client(
+	({ next }) => next({ sendContext: { orgSlug: pageOrgSlug() } }),
+);
+
+export const orgMiddleware = createMiddleware({ type: "function" })
+	.middleware([pageOrgMiddleware])
+	.server(async ({ next, context }) => {
+		const { AccessError, ctxAccess, NotAMemberError, orgContextService } =
 			await import("@farmer/core/services");
+		const ctx = await requestOrgContext(
+			context.orgSlug,
+			orgContextService.resolveBySlug,
+		);
 		try {
 			// Also warms the memo: this Ctx object is the one the handler receives.
 			await ctxAccess(ctx);
@@ -227,30 +252,20 @@ export const orgMiddleware = createMiddleware({ type: "function" }).server(
 			throw error;
 		}
 		return withAccessStatus(AccessError, () => next({ context: { ctx } }));
-	},
-);
+	});
 
-// Authenticated + active org + owner/admin role → `context.ctx`.
-//
-// Deliberately NOT `requireOrgAdmin()`, even though that helper says the same
-// thing. It is written for route `beforeLoad`s, which also run in the browser,
-// so it routes the role check through the `getMyRole` server function rather
-// than importing services — and that costs a second full session resolution
-// (`requireOrgContext` → `getSession`, then `getMyRole` → `requireOrgContext` →
-// `getSession` again) plus a `member` lookup, before the handler's first
-// `requireAdmin(ctx)` then resolves `Access` from cold because the ctx it was
-// handed carries no memo.
-//
-// A `.server()` callback is stripped from the browser bundle, so none of that
-// applies here: resolve `Access` once, assert on it, and hand the handler the
-// very Ctx whose memo now holds it. Same shape as `orgMiddleware` above, and
-// for the same reasons — see the note there about keeping the import INSIDE the
-// callback.
-export const orgAdminMiddleware = createMiddleware({ type: "function" }).server(
-	async ({ next }) => {
-		const ctx = await requireOrgContext();
-		const { AccessError, ctxAccess, NotAMemberError } =
+// Authenticated + a workspace + owner/admin role → `context.ctx`. Resolve
+// `Access` once, assert on it, and hand the handler the very Ctx whose memo
+// now holds it. Same shape as `orgMiddleware` above, and for the same reasons.
+export const orgAdminMiddleware = createMiddleware({ type: "function" })
+	.middleware([pageOrgMiddleware])
+	.server(async ({ next, context }) => {
+		const { AccessError, ctxAccess, NotAMemberError, orgContextService } =
 			await import("@farmer/core/services");
+		const ctx = await requestOrgContext(
+			context.orgSlug,
+			orgContextService.resolveBySlug,
+		);
 		let access: Awaited<ReturnType<typeof ctxAccess>>;
 		try {
 			access = await ctxAccess(ctx);
@@ -265,8 +280,25 @@ export const orgAdminMiddleware = createMiddleware({ type: "function" }).server(
 		if (!access.isAdmin)
 			throw redirect({ to: "/$orgSlug", params: { orgSlug: "_" } });
 		return withAccessStatus(AccessError, () => next({ context: { ctx } }));
-	},
-);
+	});
+
+export const getMyAccess = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.handler(async ({ context }): Promise<MyAccess> => {
+		const { ctxAccess } = await import("@farmer/core/services");
+		const access = await ctxAccess(context.ctx);
+
+		const projectRoles = Object.fromEntries(access.assignments());
+
+		return {
+			isAdmin: access.isAdmin,
+			canCreateProjects: access.canCreateProjects(),
+			projectRoles,
+			isPmSomewhere: Object.values(projectRoles).includes("pm"),
+			isLeadSomewhere: access.isLeadSomewhere,
+			isTeamLead: access.isTeamLead,
+		};
+	});
 
 /**
  * Operates the deployment → `context.session`. Not a workspace role.

@@ -1,5 +1,6 @@
 import { CheckIcon } from "@phosphor-icons/react";
 import { usePostHog } from "@posthog/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { z } from "zod";
 import { AuthSplitPanel } from "#/components/auth-split-panel.tsx";
 import { AuthHead, OrgMark } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { getSession } from "#/server/auth.ts";
 
 export const Route = createFileRoute("/accept-invite/$invitationId")({
@@ -30,6 +32,7 @@ function AcceptInvitePage() {
 	const { session } = Route.useRouteContext();
 	const navigate = useNavigate();
 	const posthog = usePostHog();
+	const queryClient = useQueryClient();
 	const [accepting, setAccepting] = useState(false);
 
 	const redirectTarget = `/accept-invite/${invitationId}`;
@@ -66,6 +69,7 @@ function AcceptInvitePage() {
 
 	const handleSignOutAndSwitch = async () => {
 		await authClient.signOut();
+		forgetEntered(queryClient);
 		posthog.reset();
 		await navigate({
 			to: "/login",
