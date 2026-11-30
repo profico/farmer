@@ -3,6 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import {
+	AbsenceIoRedirectPanel,
+	NotInAbsenceIoBanner,
+	useAbsenceIoRedirect,
+} from "#/components/absence-io/redirect.tsx";
 import { MenuPath } from "#/components/menu-path.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DatePicker } from "#/components/ui/date-picker.tsx";
@@ -86,12 +91,18 @@ export function BookTimeOffDialog({
 	const [description, setDescription] = useState("");
 	// Only ever set when something was skipped — see the mutation's onSuccess.
 	const [result, setResult] = useState<AbsenceRangeResult | null>(null);
+	// With absence.io in charge, the dialog opens on the redirect panel; this is
+	// the person's "add it to Farmer only" answer.
+	const redirect = useAbsenceIoRedirect();
+	const [bypass, setBypass] = useState(false);
+	const showRedirect = redirect && !bypass;
 
 	// Every opening starts clean. A dialog that reopens on the last span booked
 	// invites booking it twice, and the receipt from last time is stale the
 	// moment it closes.
 	useEffect(() => {
 		if (open) {
+			setBypass(false);
 			setTaskId("");
 			setFrom(defaultDate);
 			setTo(defaultDate);
@@ -188,11 +199,15 @@ export function BookTimeOffDialog({
 					<p className="text-sm text-muted-foreground">
 						{result
 							? "Here's what went on your timesheet."
-							: "Books each working day at your own hours. Holidays and days already booked are skipped."}
+							: showRedirect
+								? "Your workspace books time off in absence.io."
+								: "Books each working day at your own hours. Holidays and days already booked are skipped."}
 					</p>
 				</DialogHeader>
 
-				{result ? (
+				{showRedirect ? (
+					<AbsenceIoRedirectPanel onSkip={() => setBypass(true)} />
+				) : result ? (
 					<div className="grid grid-cols-[minmax(0,1fr)] gap-4">
 						<p className="text-base">
 							{result.booked.length === 0
@@ -233,6 +248,9 @@ export function BookTimeOffDialog({
 							mutation.mutate();
 						}}
 					>
+						{redirect && (
+							<NotInAbsenceIoBanner onBack={() => setBypass(false)} />
+						)}
 						<div className="grid gap-2">
 							<Label>Type</Label>
 							{tasksQ.isPending ? (
@@ -310,19 +328,21 @@ export function BookTimeOffDialog({
 					</form>
 				)}
 
-				<DialogFooter>
-					{result ? (
-						<Button onClick={() => setOpen(false)}>Done</Button>
-					) : (
-						<Button
-							type="submit"
-							form="book-time-off"
-							disabled={!taskId || !!spanError || mutation.isPending}
-						>
-							{mutation.isPending ? "Booking…" : "Book time off"}
-						</Button>
-					)}
-				</DialogFooter>
+				{!showRedirect && (
+					<DialogFooter>
+						{result ? (
+							<Button onClick={() => setOpen(false)}>Done</Button>
+						) : (
+							<Button
+								type="submit"
+								form="book-time-off"
+								disabled={!taskId || !!spanError || mutation.isPending}
+							>
+								{mutation.isPending ? "Booking…" : "Book time off"}
+							</Button>
+						)}
+					</DialogFooter>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

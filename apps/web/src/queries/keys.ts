@@ -17,6 +17,7 @@
 // workspace rename re-keys the cache, which costs one refetch.
 export const queryKeys = (org: string) =>
 	({
+		absenceIo: ["absence-io", org],
 		access: ["access", org],
 		account: ["account", org],
 		assistant: ["assistant", org],

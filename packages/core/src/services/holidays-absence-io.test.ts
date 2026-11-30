@@ -151,6 +151,9 @@ describe("while absence.io is preferred", () => {
 			NEW_YEAR,
 			COMPANY_DAY,
 		]);
+		const listed = await holidaysService.listForYearWithStatus(fresh(), 2026);
+		expect(datesOf(listed)).toEqual([NEW_YEAR, COMPANY_DAY]);
+		expect(listed.every((row) => !row.disabled)).toBe(true);
 		expect(
 			(await holidaysService.holidayAlignment(fresh(), { year: 2026 }))
 				.preferred,

@@ -2,6 +2,11 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
 import { toast } from "sonner";
 
+import {
+	AbsenceIoRedirectPanel,
+	NotInAbsenceIoBanner,
+	useAbsenceIoRedirect,
+} from "#/components/absence-io/redirect.tsx";
 import { ProjectPicker } from "#/components/pickers/project-picker.tsx";
 import { TaskPicker } from "#/components/pickers/task-picker.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -72,6 +77,10 @@ export function AddRowDialog({
 	});
 
 	const isTimeOff = projectId === TIME_OFF;
+	// A time-off row is booked in absence.io when the workspace says so.
+	const redirect = useAbsenceIoRedirect();
+	const [bypass, setBypass] = useState(false);
+	const showRedirect = redirect && isTimeOff && !bypass;
 	const pickableTasks = isTimeOff ? tasks.filter((t) => t.isAbsence) : tasks;
 	const selectedProject = projects.find((p) => p.id === projectId) ?? null;
 	const selectedTask = tasks.find((t) => t.id === taskId) ?? null;
@@ -92,6 +101,7 @@ export function AddRowDialog({
 	const reset = () => {
 		setProjectId(TIME_OFF);
 		setTaskId("");
+		setBypass(false);
 	};
 
 	// The dialog opens on the row last added, while its project can still take
@@ -168,23 +178,32 @@ export function AddRowDialog({
 						/>
 					</div>
 
-					<div className="grid gap-1.5">
-						<Label htmlFor="add-row-task">Task</Label>
-						<TaskPicker
-							id="add-row-task"
-							tasks={pickableTasks}
-							recentIds={recentIds}
-							grouped={!isTimeOff}
-							value={taskId}
-							onValueChange={setTaskId}
-							placeholder={
-								tasks.length === 0 ? "Loading tasks…" : "Pick a task"
-							}
-						/>
-					</div>
+					{showRedirect ? (
+						<AbsenceIoRedirectPanel onSkip={() => setBypass(true)} />
+					) : (
+						<>
+							{redirect && isTimeOff && (
+								<NotInAbsenceIoBanner onBack={() => setBypass(false)} />
+							)}
+							<div className="grid gap-1.5">
+								<Label htmlFor="add-row-task">Task</Label>
+								<TaskPicker
+									id="add-row-task"
+									tasks={pickableTasks}
+									recentIds={recentIds}
+									grouped={!isTimeOff}
+									value={taskId}
+									onValueChange={setTaskId}
+									placeholder={
+										tasks.length === 0 ? "Loading tasks…" : "Pick a task"
+									}
+								/>
+							</div>
+						</>
+					)}
 				</div>
 				<DialogFooter>
-					<Button disabled={!canAdd} onClick={submit}>
+					<Button disabled={!canAdd || showRedirect} onClick={submit}>
 						Add row
 					</Button>
 				</DialogFooter>

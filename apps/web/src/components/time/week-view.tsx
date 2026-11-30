@@ -19,6 +19,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
+	useAbsenceIoPolicy,
+	useAbsenceIoRedirect,
+} from "#/components/absence-io/redirect.tsx";
+import {
 	AddRowDialog,
 	type DraftRow,
 } from "#/components/time/add-row-dialog.tsx";
@@ -83,6 +87,25 @@ type GridRow = {
 	byDate: Map<string, EntryBlockRowEntry[]>;
 	/** True when nothing in the row may be edited from the grid. */
 	locked: boolean;
+	/** The row holds an entry that absence.io booked and the workspace is
+	 *  connected: the grid cannot change it. */
+	synced: boolean;
+	/** The row is time off. */
+	absence: boolean;
+};
+
+/** Why a grid cell cannot be typed in, or undefined when it can. */
+const cellLockReason = (
+	row: GridRow,
+	redirect: boolean,
+	seconds: number,
+): string | undefined => {
+	if (row.locked) return "Generated automatically — edit it in the Day view";
+	if (row.synced) return "Booked by absence.io — change it there";
+	if (redirect && row.absence && seconds === 0) {
+		return "Time off is booked in absence.io";
+	}
+	return undefined;
 };
 
 const rowKey = (projectId: string | null, taskId: string) =>
@@ -122,6 +145,8 @@ export function WeekView({
 	const navigate = useNavigate();
 	const weekStartsOn = useWeekStartsOn();
 	const currentWeekStart = startOfWeekKey(today, weekStartsOn);
+	const policy = useAbsenceIoPolicy();
+	const redirect = useAbsenceIoRedirect();
 
 	// Rows the user added but hasn't typed hours into yet. They have no entries
 	// behind them, so they'd vanish on the next refetch without this.
@@ -152,10 +177,13 @@ export function WeekView({
 				project: entry.project,
 				byDate: new Map(),
 				locked: false,
+				synced: false,
+				absence: entry.task.isAbsence,
 			};
 			rowsByKey.set(key, row);
 		}
 		if (entry.fillsDay || entry.generatedFromRuleId) row.locked = true;
+		if (policy.connected && entry.absenceIoId) row.synced = true;
 		const cell = row.byDate.get(entry.date);
 		if (cell) cell.push(entry);
 		else row.byDate.set(entry.date, [entry]);
@@ -172,6 +200,8 @@ export function WeekView({
 			project: draft.project,
 			byDate: new Map(),
 			locked: false,
+			synced: false,
+			absence: false,
 		});
 	}
 	const rows = [...rowsByKey.values()].sort((a, b) =>
@@ -524,23 +554,24 @@ export function WeekView({
 									{dates.map((date, colIndex) => {
 										const dayEntries = row.byDate.get(date) ?? [];
 										const cellHasNote = dayEntries.some((e) => e.description);
+										const lockReason = cellLockReason(
+											row,
+											redirect,
+											cellSeconds(row, date),
+										);
 										return (
 											<td key={date} className="px-1 py-2">
 												<div className="relative">
 													<GridCell
 														seconds={cellSeconds(row, date)}
-														disabled={row.locked}
+														disabled={lockReason !== undefined}
 														rowIndex={rowIndex}
 														colIndex={colIndex}
 														onMove={moveFocus}
 														label={`${row.heading}${
 															row.taskName ? ` — ${row.taskName}` : ""
 														}, ${dayLabel(date)}`}
-														lockedReason={
-															row.locked
-																? "Generated automatically — edit it in the Day view"
-																: undefined
-														}
+														lockedReason={lockReason}
 														// Hours only: a cell write says how long you worked and
 														// nothing about what you did. Notes are edited via the
 														// note dialog triggers (row-level button or the per-cell
@@ -600,7 +631,7 @@ export function WeekView({
 										)}
 									</td>
 									<td className="pr-2">
-										{!row.locked && (
+										{!row.locked && !row.synced && (
 											<button
 												type="button"
 												aria-label={`Remove ${row.heading}`}

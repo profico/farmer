@@ -131,7 +131,9 @@ const calendarInputs = (ctx: Ctx): Promise<CalendarInputs> => {
 			}),
 		]);
 		const preferred = connection?.holidaySource === "absence_io";
-		const cache = connection?.holidays ?? [];
+		const cache = [...(connection?.holidays ?? [])].sort((a, b) =>
+			a.date.localeCompare(b.date),
+		);
 		return {
 			country,
 			disabled: new Set(rows.map((r) => r.name)),
@@ -239,7 +241,13 @@ export const holidaysService = {
 		ctx: Ctx,
 		year: number,
 	): Promise<HolidayWithStatus[]> => {
-		const { country, disabled } = await calendarInputs(ctx);
+		const { country, disabled, absenceIo } = await calendarInputs(ctx);
+		// absence.io's set carries no opt-outs: they name Farmer's holidays.
+		if (absenceIo) {
+			return absenceIo
+				.filter((h) => h.date.startsWith(`${String(year)}-`))
+				.map((h) => ({ ...h, disabled: false }));
+		}
 		return holidaysForYear(country, year).map((h) => ({
 			...h,
 			disabled: disabled.has(h.name),
