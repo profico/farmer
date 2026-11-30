@@ -47,10 +47,15 @@ type FakeAbsence = {
 };
 
 // User refs: "ref-admin", "ref-part", "ref-stranger".
-type Remote = { absences: FakeAbsence[]; failWith: AbsenceIoError | null };
+type Remote = {
+	absences: FakeAbsence[];
+	failWith: AbsenceIoError | null;
+	beforeCommit: (() => Promise<void>) | null;
+};
 const remote: Remote = {
 	absences: [],
 	failWith: null,
+	beforeCommit: null,
 };
 
 const fake: AbsenceIoApi = {
@@ -81,15 +86,21 @@ const fake: AbsenceIoApi = {
 						d.date.slice(0, 10) <= query.to,
 				),
 			),
-	listHolidays: async () => [
-		{ _id: "h1", name: "Founders Day", dates: ["2026-12-24T00:00:00.000Z"] },
-		{
-			_id: "h2",
-			name: "Founders Day copy",
-			dates: ["2026-12-24T00:00:00.000Z"],
-		},
-	],
+	listHolidays: async () => {
+		// The pass has planned and not yet written: a rival pass can land here.
+		await remote.beforeCommit?.();
+		return holidaySet;
+	},
 };
+
+const holidaySet = [
+	{ _id: "h1", name: "Founders Day", dates: ["2026-12-24T00:00:00.000Z"] },
+	{
+		_id: "h2",
+		name: "Founders Day copy",
+		dates: ["2026-12-24T00:00:00.000Z"],
+	},
+];
 
 const day = (
 	date: string,
@@ -228,6 +239,7 @@ beforeEach(async () => {
 	await db.delete(orgSettings);
 	remote.absences = [];
 	remote.failWith = null;
+	remote.beforeCommit = null;
 });
 
 describe("the pass", () => {
@@ -463,20 +475,37 @@ const TWO_WEEKS = [
 ];
 
 describe("the mass-removal guards", () => {
-	test("an empty reason map writes nothing and says so on the card", async () => {
+	// A function: the task ids exist only after `beforeAll`.
+	const map = () => [
+		{ reasonId: "r-vac", taskId: vacationId, note: "Booked in absence.io" },
+		{ reasonId: "r-sick", taskId: sickId, note: "" },
+		{ reasonId: "r-other", taskId: null, note: "" },
+	];
+
+	test("an empty map with no synced rows is a clean pass", async () => {
+		await absenceIoService.updateReasonMap(ctx, { reasons: [] });
+		const result = await absenceIoService.syncOrganization(ctx, { now: NOW });
+		await absenceIoService.updateReasonMap(ctx, { reasons: map() });
+		expect(result.ok).toBe(true);
+		const status = present(await absenceIoService.status(ctx), "status");
+		expect([status.lastError, status.unmapped]).toEqual([null, false]);
+	});
+
+	test("an empty map keeps synced rows and says so, with no error", async () => {
 		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
 		await pass();
-		const map = [
-			{ reasonId: "r-vac", taskId: vacationId, note: "Booked in absence.io" },
-			{ reasonId: "r-sick", taskId: sickId, note: "" },
-			{ reasonId: "r-other", taskId: null, note: "" },
-		];
 		await absenceIoService.updateReasonMap(ctx, { reasons: [] });
-		const message = "No absence.io reason is mapped, so nothing was synced";
 		const result = await absenceIoService.syncOrganization(ctx, { now: NOW });
-		await absenceIoService.updateReasonMap(ctx, { reasons: map });
-		expect(result).toEqual({ ok: false, error: message });
+		await absenceIoService.updateReasonMap(ctx, { reasons: map() });
+		expect(result.ok).toBe(true);
 		expect(await rows()).toHaveLength(1);
+		const status = present(await absenceIoService.status(ctx), "status");
+		expect([status.lastError, status.unmapped]).toEqual([null, true]);
+		// The next pass with a map clears the note.
+		await pass();
+		expect(present(await absenceIoService.status(ctx), "status").unmapped).toBe(
+			false,
+		);
 	});
 
 	test("a pass that removes most synced days waits for a confirmation", async () => {
@@ -485,16 +514,26 @@ describe("the mass-removal guards", () => {
 		expect(await rows()).toHaveLength(10);
 		remote.absences = [];
 		const stopped = await absenceIoService.syncOrganization(ctx, { now: NOW });
-		expect(stopped).toEqual({
+		expect(stopped).toMatchObject({
 			ok: false,
-			error: expect.stringContaining("would remove 10 of 10 synced days"),
+			error: expect.stringContaining("Sync paused"),
+			quiet: false,
 		});
 		expect(await rows()).toHaveLength(10);
 		const status = present(await absenceIoService.status(ctx), "status");
 		expect(status.needsConfirm).toBe(true);
-		// The job's path stays unconfirmed.
-		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(status.pendingRemoval).toEqual({ removing: 10, of: 10 });
+		// The job's path stays unconfirmed, and the repeat is quiet.
+		const repeat = await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(repeat).toMatchObject({ ok: false, quiet: true });
 		expect(await rows()).toHaveLength(10);
+		// A transient error does not clear the flag.
+		remote.failWith = new AbsenceIoError("http", "absence.io answered 500");
+		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		remote.failWith = null;
+		expect(
+			present(await absenceIoService.status(ctx), "status").needsConfirm,
+		).toBe(true);
 
 		const confirmed = await absenceIoService.syncNow(ctx, {
 			now: NOW,
@@ -531,6 +570,50 @@ describe("the mass-removal guards", () => {
 			.from(auditEvent)
 			.where(eq(auditEvent.kind, "absence_io.synced"));
 		expect(events.at(-1)?.details).toMatchObject({ added: 1, replaced: 1 });
+	});
+
+	test("a stale plan counts, audits and tells nothing", async () => {
+		const audits = async () =>
+			(
+				await db
+					.select()
+					.from(auditEvent)
+					.where(eq(auditEvent.kind, "absence_io.synced"))
+			).length;
+		const before = await audits();
+		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
+		// A rival pass books the same day between the read and the write.
+		remote.beforeCommit = async () => {
+			await db.insert(timeEntry).values({
+				organizationId: ORG,
+				userId: ADMIN,
+				date: "2026-06-03",
+				taskId: vacationId,
+				description: "Booked in absence.io",
+				durationSeconds: 28800,
+				absenceIoId: "a1",
+			});
+		};
+		const result = await pass();
+		expect(result.counts.added).toBe(0);
+		expect(await rows()).toHaveLength(1);
+		expect(await audits()).toBe(before);
+	});
+
+	test("users with no holiday set leave the old cache alone", async () => {
+		await pass();
+		const first = await absenceIoService.cachedHolidays(ctx);
+		setAbsenceSourceForTests({
+			...fake,
+			listUsers: async () => [
+				{ _id: "ref-admin", email: "person-admin@example.com", holidayIds: [] },
+			],
+			listHolidays: async () => [],
+		});
+		await pass();
+		setAbsenceSourceForTests(fake);
+		expect(await absenceIoService.cachedHolidays(ctx)).toEqual(first);
+		expect(first.holidays).toHaveLength(1);
 	});
 
 	test("two passes at once leave one row per day", async () => {

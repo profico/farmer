@@ -50,6 +50,16 @@ export type AbsenceIoCounts = {
 	unmatched: number;
 };
 
+/** What the last pass left on the connection: its counts, and two flags that
+ *  only a later pass clears. A failed read leaves both alone. */
+export type AbsenceIoRunState = AbsenceIoCounts & {
+	/** The mass-removal guard stopped a pass: it wanted to remove `removing` of
+	 *  `of` synced days, and waits for a confirmation. */
+	pendingRemoval?: { removing: number; of: number } | null;
+	/** No reason is mapped, so synced rows stay as they are. */
+	unmapped?: boolean;
+};
+
 export type AbsenceIoHeldBack = {
 	userId: string;
 	date: string;
@@ -78,7 +88,7 @@ export const absenceIoConnection = pgTable(
 			.notNull()
 			.default("farmer"),
 		lastRunAt: ts("last_run_at"),
-		lastCounts: jsonb("last_counts").$type<AbsenceIoCounts>(),
+		lastCounts: jsonb("last_counts").$type<AbsenceIoRunState>(),
 		lastError: text("last_error"),
 		// Emails of absence.io people that match no member.
 		unmatched: jsonb("unmatched").$type<string[]>().notNull().default([]),

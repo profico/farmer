@@ -58,6 +58,13 @@ export function StatusPanel({
 					<span>{status.lastError}</span>
 				</p>
 			)}
+			{status.unmapped && (
+				<p className="rounded-lg border bg-muted/40 p-3 text-muted-foreground">
+					No absence.io reason is mapped, so nothing was synced. Entries that
+					absence.io booked stay locked until a reason is mapped again or you
+					disconnect.
+				</p>
+			)}
 			{counts && (
 				<ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
 					{COUNT_KEYS.map((key) => (

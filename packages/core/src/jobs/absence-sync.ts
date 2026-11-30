@@ -34,6 +34,8 @@ export const runAbsenceSyncOnce = async (
 				continue;
 			}
 			summary.failed += 1;
+			// A repeat of the last error is on the card already.
+			if (result.quiet) continue;
 			reportJobFailure({
 				job: "absence-sync",
 				error: new Error(result.error),

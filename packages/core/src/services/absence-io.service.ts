@@ -14,6 +14,7 @@ import { db } from "../db";
 import {
 	type AbsenceIoCounts,
 	type AbsenceIoReasonInfo,
+	type AbsenceIoRunState,
 	absenceIoConnection,
 	absenceIoReason,
 } from "../db/schema/absence";
@@ -81,9 +82,9 @@ import { workingHoursService } from "./working-hours.service";
 // under `automationLockedThrough` is still never touched; it is held back and
 // reported.
 
-const NO_MAP_MESSAGE = "No absence.io reason is mapped, so nothing was synced";
-/** The card asks for a confirmation while the last error starts with this. */
-const BREAKER_PREFIX = "Sync paused:";
+/** A fixed text, so a repeat is not a new error. The counts are in the state. */
+const BREAKER_ERROR =
+	'Sync paused: it would remove most of the synced days. Nothing was written. Use "Sync now" on the card to confirm.';
 const BREAKER_MIN_ROWS = 5;
 
 const WINDOW_DAYS = 400;
@@ -101,7 +102,8 @@ export type SyncResult =
 			/** Only a dry run reads the history. */
 			history: HistoryRow[] | null;
 	  }
-	| { ok: false; error: string };
+	/** `quiet`: an error the last pass had too, so the job reports it once. */
+	| { ok: false; error: string; quiet?: boolean };
 
 const chunks = <T>(items: T[]): T[][] => {
 	const out: T[][] = [];
@@ -219,6 +221,8 @@ const readHolidays = async (
 	users: { holidayIds: string[] }[],
 ) => {
 	const ids = [...new Set(users.flatMap((user) => user.holidayIds))];
+	// Nobody has a holiday set: that says nothing about the old cache.
+	if (ids.length === 0) return null;
 	try {
 		const holidays = await absenceSource().listHolidays(credentials, ids);
 		const byDate = new Map<string, string>();
@@ -372,22 +376,35 @@ const affectedDays = (plan: AbsenceSyncPlan) => {
 	return [...days.values()];
 };
 
-/** The writes of one plan. Deletes first, so a re-keyed row cannot collide. */
-const applyPlan = async (tx: Ctx, plan: AbsenceSyncPlan, tz: string) => {
+const addKey = (row: { userId: string; date: string; absenceIoId: string }) =>
+	`${dayKey(row.userId, row.date)}|${row.absenceIoId}`;
+
+/** The writes of one plan. Deletes first, so a re-keyed row cannot collide.
+ *  Returns only what changed a row: a stale plan (another pass got there
+ *  first) writes nothing, and must not be counted, audited or told. */
+const applyPlan = async (
+	tx: Ctx,
+	plan: AbsenceSyncPlan,
+	tz: string,
+): Promise<AbsenceSyncPlan> => {
 	const client = ctxDb(tx);
+	const deleted = new Set<string>();
 	const gone = [...plan.remove, ...plan.replaceManual].map((row) => row.id);
 	for (const ids of chunks(gone)) {
-		await client
+		const rows = await client
 			.delete(timeEntry)
 			.where(
 				and(
 					eq(timeEntry.organizationId, tx.organizationId),
 					inArray(timeEntry.id, ids),
 				),
-			);
+			)
+			.returning({ id: timeEntry.id });
+		for (const row of rows) deleted.add(row.id);
 	}
+	const changed: typeof plan.change = [];
 	for (const row of plan.change) {
-		await client
+		const updated = await client
 			.update(timeEntry)
 			.set({
 				absenceIoId: row.absenceIoId,
@@ -401,11 +418,14 @@ const applyPlan = async (tx: Ctx, plan: AbsenceSyncPlan, tz: string) => {
 					eq(timeEntry.organizationId, tx.organizationId),
 					eq(timeEntry.id, row.id),
 				),
-			);
+			)
+			.returning({ id: timeEntry.id });
+		if (updated.length > 0) changed.push(row);
 	}
+	const inserted = new Set<string>();
 	for (const rows of chunks(plan.add)) {
 		// A row that a pass wrote since this plan was read is the same row.
-		await client
+		const made = await client
 			.insert(timeEntry)
 			.values(
 				rows.map((row) => ({
@@ -419,13 +439,30 @@ const applyPlan = async (tx: Ctx, plan: AbsenceSyncPlan, tz: string) => {
 					absenceIoId: row.absenceIoId,
 				})),
 			)
-			.onConflictDoNothing();
+			.onConflictDoNothing()
+			.returning({
+				userId: timeEntry.userId,
+				date: timeEntry.date,
+				absenceIoId: timeEntry.absenceIoId,
+			});
+		for (const row of made) {
+			if (row.absenceIoId)
+				inserted.add(addKey({ ...row, absenceIoId: row.absenceIoId }));
+		}
 	}
+	const applied: AbsenceSyncPlan = {
+		...plan,
+		add: plan.add.filter((row) => inserted.has(addKey(row))),
+		change: changed,
+		remove: plan.remove.filter((row) => deleted.has(row.id)),
+		replaceManual: plan.replaceManual.filter((row) => deleted.has(row.id)),
+	};
 	// The person's rest-of-day block gives way to the absence, or takes the
 	// freed hours back.
-	for (const day of affectedDays(plan)) {
+	for (const day of affectedDays(applied)) {
 		await recomputeDayFill(personCtx(tx, day.userId), day.date, tz);
 	}
+	return applied;
 };
 
 const recordPass = (ctx: Ctx, row: Connection, counts: AbsenceIoCounts) =>
@@ -444,10 +481,21 @@ const failMessage = (error: Error): string => {
 };
 
 /** A pass that could not read: nothing is written but the state. */
-const recordFailure = async (ctx: Ctx, row: Connection, error: string) => {
+const recordFailure = async (
+	ctx: Ctx,
+	row: Connection,
+	error: string,
+	state?: AbsenceIoRunState,
+) => {
 	await db
 		.update(absenceIoConnection)
-		.set({ lastRunAt: new Date(), lastError: error, updatedAt: new Date() })
+		.set({
+			lastRunAt: new Date(),
+			lastError: error,
+			updatedAt: new Date(),
+			// Undefined leaves the column as it is.
+			lastCounts: state,
+		})
 		.where(eq(absenceIoConnection.id, row.id));
 	// One audit row per new error, not one per retry.
 	if (row.lastError !== error) {
@@ -568,21 +616,23 @@ const readFarmerHistory = (ctx: Ctx, syncStart: string) =>
 			),
 		);
 
-const settleState = (
-	plan: AbsenceSyncPlan,
-	holidays: { date: string; name: string }[] | null,
-) => {
-	const state = {
-		lastRunAt: new Date(),
-		lastCounts: countsOf(plan),
-		lastError: null,
-		unmatched: plan.unmatched,
-		heldBack: plan.heldBack,
-		updatedAt: new Date(),
-	};
-	return holidays
-		? { ...state, holidays, holidaysFetchedAt: new Date() }
-		: state;
+/** A good pass: the counts replace the old state, flags included. */
+const settleState = (plan: AbsenceSyncPlan) => ({
+	lastRunAt: new Date(),
+	lastCounts: countsOf(plan),
+	lastError: null,
+	unmatched: plan.unmatched,
+	heldBack: plan.heldBack,
+	updatedAt: new Date(),
+});
+
+const ZERO_COUNTS: AbsenceIoCounts = {
+	added: 0,
+	changed: 0,
+	removed: 0,
+	replaced: 0,
+	heldBack: 0,
+	unmatched: 0,
 };
 
 /** The connection and its key, or the failure that stops the pass. */
@@ -624,7 +674,7 @@ const lockOrganization = async (tx: Ctx) => {
 
 /** The pass would remove most of what it synced before: a wrong map or a
  *  wrong read looks like this, so it waits for a person to confirm. */
-const breakerError = (
+const breakerCheck = (
 	plan: AbsenceSyncPlan,
 	synced: SyncedRow[],
 	confirmed = false,
@@ -637,30 +687,96 @@ const breakerError = (
 	) {
 		return null;
 	}
-	return `${BREAKER_PREFIX} this pass would remove ${String(removing)} of ${String(synced.length)} synced days. Nothing was written. Use "Sync now" on the card to confirm.`;
+	return { removing, of: synced.length };
 };
 
-/** A workspace may use absence.io for its holidays only, so the holiday set
- *  still refreshes when no reason is mapped. Nothing else is written. */
-const refreshHolidaysOnly = async (ctx: Ctx, pass: PassContext) => {
+/** Stop the pass for a confirmation. The flag lives in the state, apart from
+ *  the error, so a later transient error does not clear it. `quiet` marks a
+ *  repeat, which the job does not report again. */
+const pauseForConfirm = async (
+	ctx: Ctx,
+	row: Connection,
+	pending: { removing: number; of: number },
+): Promise<SyncResult> => {
+	await recordFailure(ctx, row, BREAKER_ERROR, {
+		...(row.lastCounts ?? ZERO_COUNTS),
+		pendingRemoval: pending,
+	});
+	return {
+		ok: false,
+		error: BREAKER_ERROR,
+		quiet: row.lastError === BREAKER_ERROR,
+	};
+};
+
+/** The holiday set alone, for a pass that reads nothing else. */
+const holidaysOnly = async (pass: PassContext) => {
 	try {
 		const users = await absenceSource().listUsers(pass.credentials);
-		const holidays = await readHolidays(pass.credentials, users);
-		if (!holidays) return;
-		await db
-			.update(absenceIoConnection)
-			.set({ holidays, holidaysFetchedAt: new Date() })
-			.where(eq(absenceIoConnection.id, pass.row.id));
-		ctxMemo(ctx).holidayCalendar = undefined;
+		return await readHolidays(pass.credentials, users);
 	} catch (error) {
 		console.error("[absence-io] could not read the users for the holidays", {
 			error: loggableError(error),
 		});
+		return null;
 	}
 };
 
+const EMPTY_PLAN: AbsenceSyncPlan = {
+	add: [],
+	change: [],
+	remove: [],
+	replaceManual: [],
+	heldBack: [],
+	unmatched: [],
+};
+
+/** No reason is mapped. That is not an error: a workspace may use absence.io
+ *  for its holidays only. Nothing is booked or removed, the holiday set still
+ *  refreshes, and the state says when synced rows stay locked as they are. */
+const skipUnmapped = async (
+	ctx: Ctx,
+	pass: PassContext,
+	dryRun: boolean,
+): Promise<SyncResult> => {
+	const result: SyncResult = {
+		ok: true,
+		dryRun,
+		plan: EMPTY_PLAN,
+		counts: ZERO_COUNTS,
+		history: null,
+	};
+	if (dryRun) return result;
+	const holidays = await holidaysOnly(pass);
+	const kept = await ctxDb(ctx)
+		.select({ id: timeEntry.id })
+		.from(timeEntry)
+		.where(
+			and(
+				eq(timeEntry.organizationId, ctx.organizationId),
+				isNotNull(timeEntry.absenceIoId),
+				gte(timeEntry.date, pass.row.syncStart),
+			),
+		)
+		.limit(1);
+	await db
+		.update(absenceIoConnection)
+		.set({
+			lastRunAt: new Date(),
+			lastError: null,
+			lastCounts: { ...ZERO_COUNTS, unmapped: kept.length > 0 },
+			updatedAt: new Date(),
+			holidays: holidays ?? pass.row.holidays,
+			holidaysFetchedAt: holidays ? new Date() : pass.row.holidaysFetchedAt,
+		})
+		.where(eq(absenceIoConnection.id, pass.row.id));
+	ctxMemo(ctx).holidayCalendar = undefined;
+	return result;
+};
+
 /** The writes of a good pass and its state, in one transaction. Returns the
- *  plan that was applied: a day that no longer fits is held back out of it. */
+ *  plan that changed rows: a day that no longer fits, or that another pass
+ *  wrote already, is not in it. */
 const commitPass = (
 	ctx: Ctx,
 	pass: PassContext,
@@ -671,12 +787,19 @@ const commitPass = (
 ) =>
 	withCtxTx(ctx, async (tx) => {
 		await lockOrganization(tx);
-		const plan = recheckPlan(done.plan, await readFresh(tx, done.plan));
+		// The holiday set first: the day fill below reads it.
+		if (done.holidays) {
+			await ctxDb(tx)
+				.update(absenceIoConnection)
+				.set({ holidays: done.holidays, holidaysFetchedAt: new Date() })
+				.where(eq(absenceIoConnection.id, pass.row.id));
+		}
+		const checked = recheckPlan(done.plan, await readFresh(tx, done.plan));
+		const plan = await applyPlan(tx, checked, pass.tz);
 		const counts = countsOf(plan);
-		await applyPlan(tx, plan, pass.tz);
 		await ctxDb(tx)
 			.update(absenceIoConnection)
-			.set(settleState(plan, done.holidays))
+			.set(settleState(plan))
 			.where(eq(absenceIoConnection.id, pass.row.id));
 		const { added, changed, removed, replaced } = counts;
 		// An unchanged pass writes no row; there is nothing to say.
@@ -818,7 +941,10 @@ export const absenceIoService = {
 			lastCounts: row.lastCounts,
 			lastError: row.lastError,
 			/** The last pass stopped at the mass-removal guard. */
-			needsConfirm: row.lastError?.startsWith(BREAKER_PREFIX) ?? false,
+			needsConfirm: Boolean(row.lastCounts?.pendingRemoval),
+			pendingRemoval: row.lastCounts?.pendingRemoval ?? null,
+			/** No reason is mapped: synced rows stay locked as they are. */
+			unmapped: row.lastCounts?.unmapped ?? false,
 			unmatched: row.unmatched,
 			heldBack: row.heldBack,
 			holidaysFetchedAt: row.holidaysFetchedAt,
@@ -890,6 +1016,7 @@ export const absenceIoService = {
 	disconnect: async (ctx: Ctx) => {
 		await requireAdmin(ctx);
 		const removed = await withCtxTx(ctx, async (tx) => {
+			await lockOrganization(tx);
 			const client = ctxDb(tx);
 			await client
 				.update(timeEntry)
@@ -963,6 +1090,7 @@ export const absenceIoService = {
 			input.reasons.flatMap((entry) => (entry.taskId ? [entry.taskId] : [])),
 		);
 		await withCtxTx(ctx, async (tx) => {
+			await lockOrganization(tx);
 			const client = ctxDb(tx);
 			await client
 				.delete(absenceIoReason)
@@ -1047,10 +1175,9 @@ export const absenceIoService = {
 		const { pass } = started;
 		const { row, credentials } = pass;
 
-		// With no reason mapped the plan removes every synced row: refuse it.
+		// With no reason mapped the plan removes every synced row: skip it.
 		if ((await mappedReasons(ctx)).size === 0) {
-			if (!dryRun) await refreshHolidaysOnly(ctx, pass);
-			return failPass(ctx, row, dryRun, NO_MAP_MESSAGE);
+			return skipUnmapped(ctx, pass, dryRun);
 		}
 
 		const read = await guardPass(ctx, row, dryRun, () =>
@@ -1063,8 +1190,8 @@ export const absenceIoService = {
 			const { plan } = planned;
 			return { ok: true, dryRun, plan, counts: countsOf(plan), history };
 		}
-		const stopped = breakerError(planned.plan, planned.synced, opts.confirm);
-		if (stopped) return failPass(ctx, row, false, stopped);
+		const pending = breakerCheck(planned.plan, planned.synced, opts.confirm);
+		if (pending) return pauseForConfirm(ctx, row, pending);
 
 		const holidays = await readHolidays(credentials, users);
 		const written = await guardPass(ctx, row, false, () =>

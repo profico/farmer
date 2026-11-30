@@ -237,8 +237,10 @@ function SyncNowButton({ status }: { status: AbsenceIoStatus }) {
 				<AlertDialogHeader>
 					<AlertDialogTitle>Confirm the sync</AlertDialogTitle>
 					<AlertDialogDescription>
-						{status.lastError} Run it only if absence.io is right and the
-						entries should go.
+						The last sync stopped before it removed{" "}
+						{status.pendingRemoval?.removing ?? "many"} of{" "}
+						{status.pendingRemoval?.of ?? "the"} synced days. Run it only if
+						absence.io is right and the entries should go.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
