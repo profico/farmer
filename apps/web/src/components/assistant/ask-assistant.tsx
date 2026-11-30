@@ -34,14 +34,14 @@ const ASK_MAX_CHARS = 9000;
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.userAgent);
 
-/** The shortcut as it is written on this platform. */
-export function useShortcutLabel() {
+/** A Cmd/Ctrl shortcut as it is written on this platform. */
+export function useShortcutLabel(key = "K") {
 	const mac = useSyncExternalStore(
 		() => () => {},
 		isMac,
 		() => false,
 	);
-	return mac ? "⌘K" : "Ctrl K";
+	return mac ? `⌘${key}` : `Ctrl ${key}`;
 }
 
 /** A small kbd for the shortcut, as it is written on this platform. */

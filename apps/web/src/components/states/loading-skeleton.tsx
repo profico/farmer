@@ -100,7 +100,7 @@ export function PageLoadingSkeleton({ rows = 4 }: { rows?: number }) {
 		<div>
 			<Skeleton className="h-2.5 w-28" />
 			<Skeleton className="mt-3 h-6 w-56" />
-			<div className="-mx-4 mt-7 border-t sm:-mx-8">
+			<div className="-mx-(--island-px) mt-7 border-t">
 				<ListLoadingSkeleton rows={rows} />
 			</div>
 		</div>
@@ -234,11 +234,11 @@ export function DashboardLoadingSkeleton() {
 				<Skeleton className="mt-4 h-6 w-64" />
 			</header>
 
-			<div className="-mx-4 mt-6 grid border-t border-b sm:-mx-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:divide-x">
+			<div className="-mx-(--island-px) mt-6 grid border-t border-b xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:divide-x">
 				<div className="min-w-0">
 					<div className="grid grid-cols-2 divide-x border-b">
 						{["logged-today", "this-week"].map((key) => (
-							<div key={key} className="px-4 py-5 sm:px-8">
+							<div key={key} className="px-(--island-px) py-5">
 								{/* The figure is set at 30px/1, so the placeholder is that
 								    tall — a metric that arrives taller than its placeholder
 								    shunts everything under it down. */}
@@ -248,7 +248,7 @@ export function DashboardLoadingSkeleton() {
 						))}
 					</div>
 
-					<div className="border-b px-4 py-4 sm:px-8">
+					<div className="border-b px-(--island-px) py-4">
 						<div className="flex items-baseline justify-between gap-3">
 							<Skeleton className="h-2 w-40" />
 							<Skeleton className="h-2.5 w-24" />
@@ -258,7 +258,7 @@ export function DashboardLoadingSkeleton() {
 						<div className="bar mt-3" />
 					</div>
 
-					<div className="border-b px-4 py-4 sm:px-8">
+					<div className="border-b px-(--island-px) py-4">
 						<Skeleton className="h-2 w-28" />
 						<div className="mt-3.5 flex gap-2">
 							{DAY_BARS.map(({ day, height }) => (
@@ -280,13 +280,13 @@ export function DashboardLoadingSkeleton() {
 				</div>
 
 				<div className="min-w-0 pt-4 pb-1.5">
-					<div className="mb-1 px-4 sm:px-8">
+					<div className="mb-1 px-(--island-px)">
 						<Skeleton className="h-2 w-24" />
 					</div>
 					{ROW_WIDTHS.slice(0, 3).map((width) => (
 						<div
 							key={width}
-							className="flex items-start gap-3 px-4 py-3 sm:px-8"
+							className="flex items-start gap-3 px-(--island-px) py-3"
 						>
 							<Skeleton className="mt-1.5 size-2 shrink-0 rounded-full" />
 							<div className="min-w-0 flex-1">

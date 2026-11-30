@@ -247,7 +247,7 @@ export function DayView({
 
 			{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the empty space under the list opens Log time; the add row is the keyboard path */}
 			<div
-				className="scrollbar-stable -mx-4 min-h-0 flex-1 overflow-y-auto sm:-mx-8"
+				className="scrollbar-stable -mx-(--island-px) min-h-0 flex-1 overflow-y-auto"
 				onPointerDown={(event) => {
 					pressedEmpty.current = event.target === event.currentTarget;
 				}}
@@ -291,8 +291,8 @@ export function DayView({
 						<GhostRow
 							className={
 								sortedEntries.length === 0
-									? "px-4 sm:px-8"
-									: "border-t border-line2 px-4 sm:px-8"
+									? "px-(--island-px)"
+									: "border-t border-line2 px-(--island-px)"
 							}
 						>
 							{sortedEntries.length === 0
@@ -304,7 +304,7 @@ export function DayView({
 				{sortedEntries.length > 0 && (
 					/* Harvest puts the day total under the list rather than over it,
 					   so it reads as the sum of what you just scanned. */
-					<div className="flex items-center justify-end gap-3 border-t px-4 py-3.5 sm:px-8">
+					<div className="flex items-center justify-end gap-3 border-t px-(--island-px) py-3.5">
 						<span className="eyebrow">Total</span>
 						<span className="mono min-w-14 text-right text-md">
 							{formatClock(total)}
@@ -322,7 +322,7 @@ export function DayView({
 			    bar closes the island the way the sidebar's profile row closes the
 			    sidebar — flush to the edge and `--footer-h` tall, which is what
 			    lands the two hairlines on the same line. */}
-			<div className="-mx-4 -mb-4 flex h-(--footer-h) shrink-0 items-center justify-between gap-3 border-t px-4 sm:-mx-8 sm:-mb-7 sm:px-8">
+			<div className="-mx-(--island-px) -mb-(--island-py) flex h-(--footer-h) shrink-0 items-center justify-between gap-3 border-t px-(--island-px)">
 				<Button
 					variant="outline"
 					size="sm"

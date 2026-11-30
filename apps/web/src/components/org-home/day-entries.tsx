@@ -69,7 +69,7 @@ export function SelectedDayEntries({
 						entry={entry}
 						timezone={timezone}
 						timing={entry.id === timedEntryId}
-						className="-mx-4 sm:-mx-8"
+						className="-mx-(--island-px)"
 					/>
 				))}
 			</div>
@@ -86,7 +86,7 @@ export function SelectedDayEntries({
 							// theirs do. The width is spelled out because the row is
 							// `w-full`: a negative margin alone moves it left without
 							// widening it, and the rule would stop short on the right.
-							"-ml-4 w-[calc(100%+2rem)] px-4 sm:-ml-8 sm:w-[calc(100%+4rem)] sm:px-8",
+							"-ml-(--island-px) w-[calc(100%+2*var(--island-px))] px-(--island-px)",
 							entries.length > 0 ? "border-t border-line2" : "mt-1",
 						)}
 					>

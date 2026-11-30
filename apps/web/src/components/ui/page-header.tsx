@@ -228,7 +228,7 @@ export function PageSection({
 		<section
 			id={id}
 			className={cn(
-				"-mx-4 mt-7 border-t px-4 pt-6 sm:-mx-8 sm:px-8",
+				"-mx-(--island-px) mt-7 border-t px-(--island-px) pt-6",
 				className,
 			)}
 		>
@@ -256,7 +256,7 @@ export function SettingList({
 	 *
 	 * On by default, because that is what every `PageSection` above them already
 	 * does: a section's rule runs the full width of the island's padding box, so
-	 * a list of rows that stopped 32px short of it drew two different left edges
+	 * a list of rows that stopped a padding short of it drew two different left edges
 	 * down one screen — the section rules at the island's edge and the row rules
 	 * inset from it. Turn it off only where the list sits in a container
 	 * narrower than the island, since the bleed resolves against the PARENT and

@@ -348,7 +348,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
 				// so `sm:grid-cols-3` on the target band went three-across at 640px —
 				// when the band itself was 380px and its three figures overlapped. Every
 				// rule that decides how many columns something has belongs on
-				// `@…/page:`; the ones that decide a page's INSET (`px-4 sm:px-8`) stay
+				// `@…/page:`; the ones that decide a page's INSET (`px-(--island-px)`) stay
 				// on the viewport, because that is the window's own margin and the
 				// islands share it.
 				"@container/page relative flex w-full min-w-0 flex-1 flex-col",

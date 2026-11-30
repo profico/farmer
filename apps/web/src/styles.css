@@ -1238,11 +1238,9 @@ html {
     color: var(--faint);
   }
 
+  /* A page's eyebrow and a side panel's title: sentence case, medium weight. */
   .eyebrow-lg {
-    font: 400 var(--fs-caption) / 1 var(--font-sans);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--faint);
+    font: 500 var(--fs-caption) / 1 var(--font-sans);
   }
 
   /* A section's label and the one line of context that belongs beside it. The
@@ -1517,6 +1515,59 @@ html {
     padding-bottom: calc(var(--frame-pad) + var(--mobile-nav-h));
     min-height: calc(100 * var(--svh));
     align-items: stretch;
+  }
+
+  /* The assistant rail is a third island: it takes the empty ground on an
+     ultrawide screen, so the page keeps the width it had without it. */
+  .app-frame:has(> .app-rail) {
+    --rail-w: 26rem;
+    transition: max-width var(--dur-long) var(--ease-in-out);
+  }
+
+  .app-frame:has(> .app-rail[data-open]) {
+    max-width: calc(var(--frame-max) + var(--rail-w) + var(--frame-gap));
+  }
+
+  /* Closed is zero width with the frame gap taken back, so the rail costs the
+     page nothing. The frame grows on the same clock as the rail, so the page
+     beside it keeps its width while the rail opens and closes. */
+  .app-rail {
+    width: 0;
+    margin-inline-start: calc(-1 * var(--frame-gap));
+    overflow: clip;
+    transition:
+      width var(--dur-long) var(--ease-in-out),
+      margin-inline-start var(--dur-long) var(--ease-in-out);
+  }
+
+  .app-rail[data-open] {
+    width: var(--rail-w);
+    margin-inline-start: 0;
+  }
+
+  /* The island leaves the way it came: toward the right edge, fading. */
+  .app-rail-island {
+    transition:
+      opacity var(--dur-long) var(--ease-in-out),
+      translate var(--dur-long) var(--ease-in-out);
+  }
+
+  .app-rail:not([data-open]) .app-rail-island {
+    opacity: 0;
+    translate: 1.5rem 0;
+  }
+
+  /* The first open after hydration or a resize into the wide layout. */
+  @starting-style {
+    .app-rail[data-open] {
+      width: 0;
+      margin-inline-start: calc(-1 * var(--frame-gap));
+    }
+
+    .app-rail[data-open] .app-rail-island {
+      opacity: 0;
+      translate: 1.5rem 0;
+    }
   }
 
   /* On desktop the frame IS the viewport: exactly one screen tall, and nothing
@@ -1922,8 +1973,15 @@ html {
      is what gave the text somewhere to travel from. */
   @media (prefers-reduced-motion: reduce) {
     .app-nav,
-    .app-panel {
+    .app-panel,
+    .app-frame,
+    .app-rail {
       transition: none;
+    }
+
+    .app-rail-island {
+      transition: opacity var(--dur-base) var(--ease-out);
+      translate: none !important;
     }
 
     /* `!important` for the reason the rule above carries it. */
@@ -1970,25 +2028,26 @@ html {
     /* A flex child holding a scroller has to be allowed to be shorter than its
        content, or it grows to fit and the scroller never scrolls. */
     min-height: 0;
+    /* The island's padding as properties, because bleeding rows, rules and
+       footers have to reach exactly this far (`-mx-(--island-px)`). They sit
+       on `.island`, not `.island-pad`, so every island, the assistant side
+       panel too, hands them down to its children. */
+    --island-px: 1rem;
+    --island-py: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .island {
+      --island-px: 1.5rem;
+      --island-py: 1.25rem;
+    }
   }
 
   /* The content island's inner padding. Its own class rather than padding on
      `.island`, because tables and calendar grids fill their island edge to edge
      and supply their own cell padding instead. */
   .island-pad {
-    /* The side padding as a property, because two other rules have to reach
-       exactly this far: `.setting-list-bleed` pulls its rows back out by it,
-       and `.page-scroll` gives the scrollbar's width back out of it. It
-       inherits, so both read the value of the island they sit in. */
-    --island-px: 1rem;
-    padding: 1rem var(--island-px);
-  }
-
-  @media (min-width: 640px) {
-    .island-pad {
-      --island-px: 2rem;
-      padding: 1.75rem var(--island-px);
-    }
+    padding: var(--island-py) var(--island-px);
   }
 
   /* A ruled settings list whose hairlines reach the island's own edge, matching
@@ -1997,7 +2056,7 @@ html {
      would move the rules' ends without moving the text, and the labels have to
      stay on the island's text column.
 
-     The number is `.island-pad`'s `--island-px`, and it has to be — a bleed
+     The number is `.island`'s `--island-px`, and it has to be — a bleed
      resolves against the parent box, so the two have to be one measurement. */
   .setting-list-bleed > * {
     margin-inline: calc(-1 * var(--island-px));
@@ -2217,7 +2276,7 @@ html {
 
   /* `--fade-size` is how far the content dissolves at an edge that has more
      behind it: enough to read as "there is more", short enough never to hide a
-     whole row. It stays under the island's top padding (1.75rem), so content
+     whole row. It stays within the island's top padding (1.25rem), so content
      dissolves in the padding and not where it is being read. The two edge
      lengths are registered at the top of this file so the transition below
      actually animates.
@@ -2227,7 +2286,7 @@ html {
      which the eye reads as the edge of a band laid over the content — a white
      gradient, although nothing is painted. */
   .scroll-fade {
-    --fade-size: 1.5rem;
+    --fade-size: 1.25rem;
     min-height: 0;
     transition:
       --fade-top var(--dur-base) var(--ease-out),

@@ -49,7 +49,7 @@ export function ArchivedSection({
 						type="button"
 						aria-expanded={open}
 						onClick={() => onOpenChange(!open)}
-						className="flex w-full items-center gap-1.5 px-4 py-2.5 text-left text-sm text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-muted hover:text-foreground sm:px-8"
+						className="flex w-full items-center gap-1.5 px-(--island-px) py-2.5 text-left text-sm text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-muted hover:text-foreground"
 					>
 						<CaretDownIcon
 							weight="bold"

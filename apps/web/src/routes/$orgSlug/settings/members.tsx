@@ -575,7 +575,7 @@ function MembersSettingsPage() {
 
 				{shownInvitations.length > 0 && (
 					<div className="mt-8">
-						<h2 className="eyebrow px-4 sm:px-8">Pending invitations</h2>
+						<h2 className="eyebrow px-(--island-px)">Pending invitations</h2>
 						<Table bleed={false} containerClassName="mt-3 border-y">
 							<TableHeader>
 								<TableRow>

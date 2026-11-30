@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { AskAssistantProvider } from "#/components/assistant/ask-assistant.tsx";
+import { AssistantRail } from "#/components/assistant/assistant-rail.tsx";
 import { AssistantRunsProvider } from "#/components/assistant/assistant-runs.tsx";
 import { Field } from "#/components/field.tsx";
 import { MobileTabBar } from "#/components/mobile-tab-bar.tsx";
@@ -211,6 +212,11 @@ function OrgLayout() {
 					<SidebarInset>
 						<Outlet />
 					</SidebarInset>
+					<AssistantRail
+						orgSlug={organization.slug}
+						timezone={organization.timezone}
+						assistantAvailable={assistantAvailable}
+					/>
 					<MobileTabBar
 						orgSlug={organization.slug}
 						isAdmin={isAdmin}

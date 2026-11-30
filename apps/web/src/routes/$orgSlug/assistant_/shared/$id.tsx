@@ -1,8 +1,4 @@
-import {
-	ChatCircleDotsIcon,
-	DeviceMobileIcon,
-	InfoIcon,
-} from "@phosphor-icons/react";
+import { DeviceMobileIcon, InfoIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
@@ -53,7 +49,7 @@ function Explain({
 	return (
 		<PageFull>
 			<div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-				<ChatCircleDotsIcon className="size-8 text-faint" />
+				<SparkleIcon className="size-8 text-faint" />
 				<h1 className="h2">{title}</h1>
 				<p className="lede max-w-[48ch]">{children}</p>
 			</div>

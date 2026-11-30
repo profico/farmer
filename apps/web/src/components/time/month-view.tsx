@@ -131,7 +131,7 @@ export function MonthView({
 			    in one; Month has none, so it would have been a hairline with an
 			    empty band under it. The grid runs to the island's bottom edge
 			    instead — the island's own radius clips it. */}
-			<div className="-mx-4 -mb-4 mt-5 flex min-h-0 flex-1 flex-col overflow-hidden border-t sm:-mx-8 sm:-mb-7">
+			<div className="-mx-(--island-px) -mb-(--island-py) mt-5 flex min-h-0 flex-1 flex-col overflow-hidden border-t">
 				{/* The weekday header is the only banded row in the grid; every other
 				    division is a hairline, so the calendar reads as ruled paper rather
 				    than as a table of boxes. */}

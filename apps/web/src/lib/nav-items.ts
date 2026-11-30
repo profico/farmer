@@ -3,12 +3,12 @@ import {
 	BroadcastIcon,
 	CalendarDotsIcon,
 	ChartLineIcon,
-	ChatCircleDotsIcon,
 	ClockIcon,
 	FolderSimpleIcon,
 	GearSixIcon,
 	RepeatIcon,
 	ScrollIcon,
+	SparkleIcon,
 	SquaresFourIcon,
 	UsersIcon,
 } from "@phosphor-icons/react";
@@ -72,7 +72,7 @@ export type NavItem = {
 export const ASSISTANT_ITEM: NavItem = {
 	label: "Assistant",
 	to: "/$orgSlug/assistant",
-	icon: ChatCircleDotsIcon,
+	icon: SparkleIcon,
 };
 
 /**

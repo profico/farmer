@@ -17,7 +17,7 @@ export function EmptyState({
 	action?: React.ReactNode;
 }) {
 	return (
-		<div className="px-4 py-8 sm:px-8">
+		<div className="px-(--island-px) py-8">
 			<p className="h2">{title}</p>
 			{description && <p className="lede mt-2 max-w-[52ch]">{description}</p>}
 			{action && <div className="mt-5">{action}</div>}

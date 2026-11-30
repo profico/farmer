@@ -27,7 +27,9 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AskShortcutHint } from "#/components/assistant/ask-assistant.tsx";
+import { ReopenRailButton } from "#/components/assistant/assistant-rail.tsx";
 import { ConversationList } from "#/components/assistant/chat-rail.tsx";
+import { useRailReopenRow } from "#/components/assistant/rail-state.ts";
 import { ContributorsCard } from "#/components/contributors-card.tsx";
 import {
 	FeedbackDialog,
@@ -191,6 +193,7 @@ export function AppSidebar({
 	const navCollapsed = useNavCollapsed();
 	const navForced = useNavForced();
 	const collapsed = panel !== null || navCollapsed;
+	const reopenRow = useRailReopenRow(assistantAvailable, collapsed);
 
 	// What the panel DRAWS, which is not what the panel IS: on the way out it
 	// keeps the list it was showing, so a closing panel narrows around its own
@@ -299,7 +302,8 @@ export function AppSidebar({
 	/** A nav row, in whichever of the column's two widths it is being drawn at. */
 	const navRow = (item: NavItem, badge?: number) => {
 		const isActive = activeSection === item.to;
-		return (
+		const reopen = reopenRow === item.to;
+		const row = (
 			<Tooltip key={item.to}>
 				<TooltipTrigger
 					render={
@@ -341,7 +345,12 @@ export function AppSidebar({
 								<span className="min-w-0 flex-1 truncate text-base">
 									{item.label}
 								</span>
-								{item.to === ASSISTANT_ITEM.to && <AskShortcutHint />}
+								{item.to === ASSISTANT_ITEM.to && (
+									// The reopen button takes this place.
+									<span hidden={reopen}>
+										<AskShortcutHint />
+									</span>
+								)}
 								{badge !== undefined && badge > 0 && (
 									<Badge
 										variant="secondary"
@@ -362,6 +371,7 @@ export function AppSidebar({
 				</TooltipContent>
 			</Tooltip>
 		);
+		return withReopenButton(row, item.to, reopen);
 	};
 
 	const panelLink = (item: NavItem) => {
@@ -705,6 +715,21 @@ function ActiveFill({
 }
 
 /** Every nav row's shape, at either width. `relative` carries the active fill. */
+/** A sibling, not a child: a button cannot sit inside the row's link. */
+function withReopenButton(
+	row: React.ReactElement,
+	key: string,
+	reopen: boolean,
+) {
+	if (!reopen) return row;
+	return (
+		<div key={key} className="relative">
+			{row}
+			<ReopenRailButton />
+		</div>
+	);
+}
+
 const navRowBase =
 	"relative flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:text-foreground focus-visible:ring-2 active:scale-[0.97]";
 

@@ -158,9 +158,9 @@ export function EntryBlockRow({
 	timing?: boolean;
 	/**
 	 * Layout only, and in practice only the row's inset. The row is built for a
-	 * full-bleed list and carries the island's own padding (`px-4 sm:px-8`), so
+	 * full-bleed list and carries the island's own padding (`px-(--island-px)`), so
 	 * a list that is one COLUMN of a grid rather than the page's whole width —
-	 * the home page's — passes the matching negative margin (`-mx-4 sm:-mx-8`)
+	 * the home page's — passes the matching negative margin (`-mx-(--island-px)`)
 	 * to bleed the fill back out to the island's edge while the text stays on
 	 * the column. `cn` is tailwind-merge, so a padding passed here really does
 	 * replace the pair.
@@ -388,7 +388,7 @@ export function EntryBlockRow({
 		// The 28rem is the width of the list (`@container/entries`, declared by
 		// the two lists that render this row), not of the window. The list is
 		// narrower than the window, so a viewport breakpoint reads the row as wide
-		// too early. The inset stays on the viewport (`px-4 sm:px-8`), because
+		// too early. The inset stays on the viewport (`px-(--island-px)`), because
 		// every band on the page shares it.
 		//
 		// Delete collapses the row, so the "Undo" toast stays tied to the row it
@@ -408,7 +408,7 @@ export function EntryBlockRow({
 			}
 			transition={heightTransition}
 			className={cn(
-				"group/entry flex flex-wrap items-start gap-x-3 gap-y-1 overflow-hidden px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-muted @md/entries:flex-nowrap sm:px-8",
+				"group/entry flex flex-wrap items-start gap-x-3 gap-y-1 overflow-hidden px-(--island-px) py-3 transition-colors duration-(--dur-fast) hover:bg-muted @md/entries:flex-nowrap",
 				className,
 			)}
 		>

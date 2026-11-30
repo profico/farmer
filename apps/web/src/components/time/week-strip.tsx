@@ -58,7 +58,7 @@ export function WeekStrip({
 		// line box at a zoomed scale) puts a real scrollbar down its right edge, on
 		// top of the week total. `clip` with a margin refuses to scroll on that
 		// axis while still drawing the underscore that sits in the border.
-		<div className="-mx-4 flex items-stretch gap-1 overflow-x-auto overflow-y-clip border-b px-4 [overflow-clip-margin:4px] sm:-mx-8 sm:px-8">
+		<div className="-mx-(--island-px) flex items-stretch gap-1 overflow-x-auto overflow-y-clip border-b px-(--island-px) [overflow-clip-margin:4px]">
 			{dates.map((date) => {
 				const seconds = secondsByDay.get(date) ?? 0;
 				const isActive = date === activeDate;
