@@ -105,8 +105,8 @@ function OrgHome() {
 	const holidays = new Map(holidayEntries);
 	const timedEntryId = useTimedEntryId(orgSlug);
 
-	// The "by day" bars are clickable; the day the user picks drives the entry
-	// list beside them. Null means today, so a pick-less page follows the day. A
+	// The week track is clickable; the day the user picks drives the entry
+	// list. Null means today, so a pick-less page follows the day. A
 	// pick outside the week on screen (the week moved on at midnight) is dropped.
 	const [pickedDay, setSelectedDay] = useState<string | null>(null);
 	const selectedDay = resolveSelectedDay(pickedDay, weekStart, weekEnd, today);
@@ -120,7 +120,7 @@ function OrgHome() {
 	const selectedTotal = sumSeconds(selectedEntries);
 	const weekTotal = sumSeconds(weekEntries);
 
-	// Per-weekday totals, in the org's week order, for the bars — derived from
+	// Per-weekday totals, in the org's week order, for the week track — derived from
 	// the same week query, so it costs no extra fetch.
 	const { perDay } = buildWeekChart({
 		entries: weekEntries,
@@ -211,42 +211,11 @@ function OrgHome() {
 				monthDeltas={pace.points.map((p) => p.deltaSeconds)}
 			/>
 
-			{/* What you logged, and how the week is shaped. Side by side once the
-			    PAGE is wide enough (`@4xl/page`, the container declared on
-			    `SidebarInset`): the day bars drive the list beside them, so cause
-			    and effect are on one screen. Below that they stack, entries first —
-			    on a phone the list is what you came for.
-
-			    The threshold is the page's width rather than the window's because
-			    the nav column is not on the page. Split at `lg` on the viewport, a
-			    1024px window gave the chart a 250px third column — seven weekday
-			    labels drawn over each other — and the list beside it a width where
-			    a project name truncated to its code. 896px of PAGE is where the
-			    third column reaches 256px, which is what the labels need.
-
-			    **Three columns, matching the band.** The list takes the first two
-			    and the chart the third, so the split under the band falls on the
-			    band's own division rather than at some width of its own — the week
-			    chart sits under "This month", which is the figure it explains.
-
-			    The gutter is twice `--island-px`, because that is the width at which
-			    the two grids agree. `StatTiles` bleeds p each side and pads each cell
-			    p, so its third cell's text starts at `2W/3 + 4p/3` from the
-			    content edge; a three-column grid with gutter g starts its third
-			    column at `2W/3 + 2g/3`. Those are equal at g = 2p, at every
-			    width — so "This week by day" sits exactly under "This month"
-			    rather than near it. Change the tiles' padding and this number
-			    changes with it.
-
-			    **One vertical rule divides them, and it is the band's own rule
-			    turned a corner.** It hangs from the hairline that closes the band
-			    (`@4xl/page:-mt-7 @4xl/page:pt-7`) and runs to the island's bottom edge
-			    (`@4xl/page:-mb-(--island-py)`, the island's own bottom padding), so the two halves of
-			    the screen are separated for their whole height rather than for as
-			    far as the shorter one happens to reach. `@4xl/page:-mr-(--island-px)` widens the left
-			    column by half the gutter, which is what puts the rule at the
-			    gutter's centre; `@4xl/page:pr-(--island-px)` pads the text back off it. The chart's
-			    baseline and its target rule are axes, not page furniture. */}
+			{/* The entries and where the month went. Split at the PAGE width
+			    (`@4xl/page`), not the viewport, because the nav column is not on
+			    the page. Three columns match the band, and a gutter of twice
+			    `--island-px` puts the third column exactly under "This month".
+			    The negative margins stretch the divider over the island height. */}
 			<div className="mt-7 grid gap-x-[calc(2*var(--island-px))] gap-y-8 @4xl/page:flex-1 @4xl/page:grid-cols-3">
 				<div className="min-w-0 @4xl/page:col-span-2 @4xl/page:-mt-7 @4xl/page:-mr-(--island-px) @4xl/page:-mb-(--island-py) @4xl/page:border-r @4xl/page:border-line2 @4xl/page:pt-7 @4xl/page:pr-(--island-px) @4xl/page:pb-(--island-py)">
 					<SelectedDayEntries
