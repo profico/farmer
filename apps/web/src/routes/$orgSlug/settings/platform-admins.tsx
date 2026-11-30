@@ -31,6 +31,7 @@ import { Label } from "#/components/ui/label.tsx";
 import { Page, PageHeader, PageSection } from "#/components/ui/page-header.tsx";
 import { SearchInput } from "#/components/ui/search-input.tsx";
 import { getInitials } from "#/lib/utils.ts";
+import { forgetEntered } from "#/queries/entered.ts";
 import { platformKeys } from "#/queries/keys.ts";
 import {
 	platformAdminsQuery,
@@ -214,6 +215,7 @@ function PlatformAdminsPage() {
 		mutationFn: (input: { userId: string; isPlatformAdmin: boolean }) =>
 			setPlatformAdmin({ data: input }),
 		onSuccess: async (_person, input) => {
+			forgetEntered(queryClient);
 			// Both families: the admin list gained or lost a row, and every cached
 			// search result carries the flag that decides which button it shows.
 			await Promise.all([

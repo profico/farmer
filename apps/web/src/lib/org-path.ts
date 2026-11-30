@@ -22,7 +22,12 @@ export const ORG_SLUG_HEADER = "x-farmer-org";
 export const orgSlugFromPath = (pathname: string): string | null => {
 	const first = pathname.split("/")[1] ?? "";
 	if (first === "" || NOT_A_WORKSPACE.has(first)) return null;
-	return decodeURIComponent(first);
+	try {
+		return decodeURIComponent(first);
+	} catch {
+		// A malformed escape names no workspace.
+		return null;
+	}
 };
 
 export const notAWorkspaceForTests = NOT_A_WORKSPACE;

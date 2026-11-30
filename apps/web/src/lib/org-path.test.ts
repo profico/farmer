@@ -14,6 +14,7 @@ describe("orgSlugFromPath", () => {
 		expect(orgSlugFromPath("/")).toBeNull();
 		expect(orgSlugFromPath("/login")).toBeNull();
 		expect(orgSlugFromPath("/api/assistant/stream")).toBeNull();
+		expect(orgSlugFromPath("/%E0%A4%A/time")).toBeNull();
 	});
 
 	// A new top-level route that is not in the list would read as a workspace

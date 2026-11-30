@@ -26,6 +26,10 @@ const publicConfigQuery = queryOptions({
 	staleTime: 5 * 60_000,
 });
 
+// The workspace this tab last entered. Module state is safe here: it is read
+// in the browser only, where there is one tab per module instance.
+let lastEnteredSlug: string | null = null;
+
 /**
  * `enterOrganization` and the public config, from the cache where it can.
  *
@@ -46,6 +50,12 @@ export const enterWorkspace = async (
 		]);
 	}
 	const entered = enteredQuery(orgSlug);
+	// A switch to another workspace always asks: `enterOrganization` moves the
+	// session's active organization, which a call with no workspace still reads.
+	if (orgSlug !== lastEnteredSlug) {
+		queryClient.removeQueries({ queryKey: entered.queryKey });
+		lastEnteredSlug = orgSlug;
+	}
 	const answers = await Promise.all([
 		queryClient.ensureQueryData({ ...entered, revalidateIfStale: true }),
 		queryClient.ensureQueryData({

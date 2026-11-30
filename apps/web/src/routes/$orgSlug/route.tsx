@@ -1,12 +1,12 @@
 import { usePostHog } from "@posthog/react";
-import { isServer, useQuery } from "@tanstack/react-query";
+import { isServer, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	notFound,
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { AskAssistantProvider } from "#/components/assistant/ask-assistant.tsx";
@@ -171,6 +171,21 @@ function OrgLayout() {
 			role,
 		});
 	}, [posthog, role, session.user.email, session.user.id, session.user.name]);
+
+	// A server function takes its workspace from the URL, and the URL names
+	// the new workspace before the old page unmounts. A refetch of the old page
+	// in that gap files the new workspace's data under the old one's keys, so
+	// the old workspace's cache goes once the switch is done.
+	const queryClient = useQueryClient();
+	const shownSlug = useRef(organization.slug);
+	useEffect(() => {
+		const previous = shownSlug.current;
+		if (previous === organization.slug) return;
+		shownSlug.current = organization.slug;
+		queryClient.removeQueries({
+			predicate: (query) => query.queryKey[1] === previous,
+		});
+	}, [organization.slug, queryClient]);
 
 	// Three switches decide whether the assistant exists for this reader, and
 	// only the first one was ever consulted here: the deployment flag
