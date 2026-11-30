@@ -16,7 +16,7 @@ export type WeekDay = {
 export type DayVerdict = "none" | "ok" | "covered" | "bad" | "warn";
 
 /** A covered day is grey, not amber: the week has made up for it, and a bar
- *  still in the week's colours would be the alarm the timesheet strip no
+ *  still in the week's colors would be the alarm the timesheet strip no
  *  longer raises. A holiday is "warn" and is drawn on its own. */
 export function dayVerdict(d: WeekDay): DayVerdict {
 	if (d.holiday) return "warn";
@@ -161,7 +161,7 @@ export function githubSummary(commitTotal: number, pullRequestTotal: number) {
 		.join(" and ");
 }
 
-/** Series colours for projects, in rank order. `--chart-1` is the accent and
+/** Series colors for projects, in rank order. `--chart-1` is the accent and
  *  `--chart-3` the warning tone, so they come last. */
 const PROJECT_COLORS = [5, 2, 4, 1, 3].map((n) => `var(--chart-${n})`);
 

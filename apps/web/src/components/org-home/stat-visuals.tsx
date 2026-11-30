@@ -175,6 +175,8 @@ function DaySlot({
 	onSelect: (key: string) => void;
 }) {
 	const hatch = slotStyle(d, today);
+	// A missed day has no fill to color, so the empty track carries the alarm.
+	const missed = !hatch && dayVerdict(d) === "bad";
 	const pct =
 		daySeconds > 0 ? Math.min(100, (d.seconds / daySeconds) * 100) : 0;
 	return (
@@ -193,13 +195,16 @@ function DaySlot({
 				)}
 				style={{
 					...hatch,
+					...(missed && {
+						background: "color-mix(in oklab, var(--bad) 30%, transparent)",
+					}),
 					...(selected && {
 						outline: "1.5px solid var(--primary)",
 						outlineOffset: 1,
 					}),
 				}}
 			>
-				{!hatch && pct > 0 && (
+				{pct > 0 && (
 					<span
 						className="block h-full"
 						style={{ width: `${pct}%`, background: slotFill(d) }}
