@@ -175,8 +175,9 @@ function DaySlot({
 	onSelect: (key: string) => void;
 }) {
 	const hatch = slotStyle(d, today);
-	// A missed day has no fill to color, so the empty track carries the alarm.
-	const missed = !hatch && dayVerdict(d) === "bad";
+	// A missed past day has no fill to color, so the empty track carries the
+	// alarm. Today can be "short" before anything is logged; it stays quiet.
+	const missed = !hatch && d.key < today && dayVerdict(d) === "bad";
 	const pct =
 		daySeconds > 0 ? Math.min(100, (d.seconds / daySeconds) * 100) : 0;
 	return (

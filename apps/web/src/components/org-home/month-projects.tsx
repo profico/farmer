@@ -36,37 +36,40 @@ export function MonthProjects({
 					</span>
 				)}
 			</div>
-			{projects.length === 0 && (
+			{projects.length === 0 ? (
 				<p className="mt-3 text-sm text-muted-foreground">
 					No project time this month yet.
 				</p>
+			) : (
+				<ul className="mt-3 flex flex-col gap-3.5">
+					{projects.map((p) => (
+						<li key={p.projectId} className="min-w-0">
+							<div className="flex items-baseline justify-between gap-3 text-sm">
+								<span className="min-w-0 truncate">
+									{p.code && (
+										<span className="mr-1.5 text-muted-foreground">
+											{p.code}
+										</span>
+									)}
+									{p.name}
+								</span>
+								<span className="mono shrink-0">
+									{formatReportHours(p.seconds)}
+								</span>
+							</div>
+							<div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line2">
+								<span
+									className="block h-full rounded-full"
+									style={{
+										width: `${total > 0 ? (p.seconds / total) * 100 : 0}%`,
+										background: projectColor(colorRank.get(p.projectId) ?? 0),
+									}}
+								/>
+							</div>
+						</li>
+					))}
+				</ul>
 			)}
-			<ul className="mt-3 flex flex-col gap-3.5">
-				{projects.map((p) => (
-					<li key={p.projectId} className="min-w-0">
-						<div className="flex items-baseline justify-between gap-3 text-sm">
-							<span className="min-w-0 truncate">
-								{p.code && (
-									<span className="mr-1.5 text-muted-foreground">{p.code}</span>
-								)}
-								{p.name}
-							</span>
-							<span className="mono shrink-0">
-								{formatReportHours(p.seconds)}
-							</span>
-						</div>
-						<div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line2">
-							<span
-								className="block h-full rounded-full"
-								style={{
-									width: `${total > 0 ? (p.seconds / total) * 100 : 0}%`,
-									background: projectColor(colorRank.get(p.projectId) ?? 0),
-								}}
-							/>
-						</div>
-					</li>
-				))}
-			</ul>
 		</section>
 	);
 }
