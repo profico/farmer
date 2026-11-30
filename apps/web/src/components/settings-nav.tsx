@@ -348,14 +348,12 @@ export function SettingsEyebrow({ back = SETTINGS_ITEM }: { back?: NavItem }) {
 			// link is one 13px line of text, and on a phone it is the ONLY way out
 			// of a settings page. `-my-3` pairs with `py-3` so the eyebrow row
 			// keeps the height every other screen's does.
-			className="-my-3 -ml-1 flex w-fit items-center gap-1 py-3 pr-1 pl-1 transition-colors duration-(--dur-fast) hover:text-foreground"
+			// Muted, so the hover has somewhere to go: the eyebrow is full ink.
+			className="-my-3 -ml-1 flex w-fit items-center gap-1 py-3 pr-1 pl-1 text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
 		>
 			{/* Nudged up off the flex centre. `items-center` centres the glyph on
-			    the LINE BOX, which is symmetric about the font's em square — but
-			    the label beside it is uppercase and has no descenders, so it is
-			    read as centred on its cap height, which sits higher. The
-			    correction is half that difference, and it is what stops the arrow
-			    sitting visibly low against SETTINGS. */}
+			    the LINE BOX, but the label is read as centred on its cap height,
+			    which sits higher. */}
 			<CaretLeftIcon weight="bold" className="-mt-px size-2.5" />
 			{back.label}
 		</Link>

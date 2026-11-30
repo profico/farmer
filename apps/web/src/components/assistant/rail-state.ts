@@ -1,4 +1,8 @@
+import { useRouterState } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
+
+import { useOrgSlug } from "#/hooks/use-org-slug.ts";
+import { ASSISTANT_ITEM, isNavItemActive } from "#/lib/nav-items.ts";
 
 // Wider than 16:9, where the frame cap leaves ground on both sides.
 const WIDE_QUERY = "(min-aspect-ratio: 17/9) and (min-width: 2200px)";
@@ -21,21 +25,24 @@ export function useWideScreen() {
 // Per device, like the nav's collapsed state: a closed panel stays closed.
 const HIDDEN_KEY = "farmer:assistant-rail-hidden";
 const listeners = new Set<() => void>();
+// Used when the storage throws (a blocked or a private mode store).
+let hiddenInMemory = false;
 
 function readHidden() {
 	try {
 		return localStorage.getItem(HIDDEN_KEY) === "1";
 	} catch {
-		return false;
+		return hiddenInMemory;
 	}
 }
 
 export function setRailHidden(hidden: boolean) {
+	hiddenInMemory = hidden;
 	try {
 		if (hidden) localStorage.setItem(HIDDEN_KEY, "1");
 		else localStorage.removeItem(HIDDEN_KEY);
 	} catch {
-		// Private mode: the choice then lasts until the reload.
+		// The memory copy keeps the choice until the reload.
 	}
 	for (const listener of listeners) listener();
 }
@@ -64,7 +71,8 @@ export function useRailHidden() {
 
 /**
  * The nav row that offers to open the closed panel, or null. Not beside an
- * icon-only row: there is no room for it.
+ * icon-only row: there is no room for it. Not on the assistant page, where the
+ * panel does not show.
  */
 export function useRailReopenRow(
 	assistantAvailable: boolean,
@@ -72,7 +80,11 @@ export function useRailReopenRow(
 ) {
 	const wide = useWideScreen();
 	const hidden = useRailHidden();
-	return assistantAvailable && wide && hidden && !collapsed
-		? "/$orgSlug/assistant"
-		: null;
+	const orgSlug = useOrgSlug();
+	const onAssistant = useRouterState({
+		select: (s) =>
+			isNavItemActive(s.location.pathname, ASSISTANT_ITEM.to, orgSlug),
+	});
+	const offer = assistantAvailable && wide && hidden && !collapsed;
+	return offer && !onAssistant ? ASSISTANT_ITEM.to : null;
 }

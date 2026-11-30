@@ -6,7 +6,7 @@ import {
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useShortcutLabel } from "#/components/assistant/ask-assistant.tsx";
 import { ChatThread } from "#/components/assistant/chat-thread.tsx";
@@ -30,6 +30,7 @@ function useToggleShortcut(enabled: boolean) {
 		const onKeyDown = (event: KeyboardEvent) => {
 			const chord = event.metaKey || event.ctrlKey;
 			if (!chord || event.shiftKey || event.altKey || event.isComposing) return;
+			if (event.repeat) return;
 			if (event.key.toLowerCase() !== "j") return;
 			event.preventDefault();
 			toggleRailHidden();
@@ -64,6 +65,8 @@ type AssistantRailProps = {
 	assistantAvailable: boolean;
 };
 
+const REOPEN_ID = "assistant-rail-reopen";
+
 /** Opens the closed panel. Sits on the sidebar's Assistant row, over its right end. */
 export function ReopenRailButton() {
 	const shortcut = useShortcutLabel("J");
@@ -71,6 +74,7 @@ export function ReopenRailButton() {
 		<Button
 			variant="ghost"
 			size="icon-xs"
+			id={REOPEN_ID}
 			aria-label="Open assistant panel"
 			title={`Open assistant panel (${shortcut})`}
 			onClick={() => setRailHidden(false)}
@@ -128,6 +132,13 @@ function RailPanel({
 	onClosed: () => void;
 }) {
 	const closeShortcut = useShortcutLabel("J");
+	const railRef = useRef<HTMLDivElement>(null);
+	// `inert` drops the focus of a closed panel to <body>: hand it to the reopen
+	// button first, while the focus is still inside.
+	useLayoutEffect(() => {
+		const focusInside = railRef.current?.contains(document.activeElement);
+		if (!open && focusInside) document.getElementById(REOPEN_ID)?.focus();
+	}, [open]);
 	const [stored, setStored] = useState(() => readStored(orgSlug));
 	const { data: thread, isError } = useQuery({
 		...conversationQuery(orgSlug, stored ?? ""),
@@ -147,8 +158,14 @@ function RailPanel({
 			data-slot="assistant-rail"
 			data-open={open || undefined}
 			inert={!open}
+			ref={railRef}
 			onTransitionEnd={(event) => {
-				if (!open && event.target === event.currentTarget) onClosed();
+				// The island's fade runs in every motion mode; the width does not.
+				const ended =
+					event.target === event.currentTarget ||
+					(event.propertyName === "opacity" &&
+						event.target === event.currentTarget.firstElementChild);
+				if (!open && ended) onClosed();
 			}}
 			className="app-rail sticky top-(--frame-pad) h-[calc(100*var(--svh)-2*var(--frame-pad))] shrink-0 self-stretch"
 		>

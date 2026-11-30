@@ -1518,7 +1518,8 @@ html {
   }
 
   /* The assistant rail is a third island: it takes the empty ground on an
-     ultrawide screen, so the page keeps the width it had without it. */
+     ultrawide screen. The page keeps its width only above about 2450px; below
+     that, the rail takes part of the page's width. */
   .app-frame:has(> .app-rail) {
     --rail-w: 26rem;
     transition: max-width var(--dur-long) var(--ease-in-out);

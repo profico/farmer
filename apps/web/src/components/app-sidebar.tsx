@@ -714,22 +714,26 @@ function ActiveFill({
 	);
 }
 
-/** Every nav row's shape, at either width. `relative` carries the active fill. */
-/** A sibling, not a child: a button cannot sit inside the row's link. */
+/**
+ * The Assistant row is always wrapped, so the reopen button can come and go
+ * without remounting the link. A sibling, not a child: a button cannot sit
+ * inside a link.
+ */
 function withReopenButton(
 	row: React.ReactElement,
 	key: string,
 	reopen: boolean,
 ) {
-	if (!reopen) return row;
+	if (key !== ASSISTANT_ITEM.to) return row;
 	return (
 		<div key={key} className="relative">
 			{row}
-			<ReopenRailButton />
+			{reopen && <ReopenRailButton />}
 		</div>
 	);
 }
 
+/** Every nav row's shape, at either width. `relative` carries the active fill. */
 const navRowBase =
 	"relative flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:text-foreground focus-visible:ring-2 active:scale-[0.97]";
 
