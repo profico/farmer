@@ -102,7 +102,12 @@ export function AbsenceTab({
 					<Link to="/$orgSlug/reports" params={{ orgSlug }} search={s} />
 				)}
 				navigateTo={(s) =>
-					navigate({ to: "/$orgSlug/reports", params: { orgSlug }, search: s })
+					navigate({
+						to: "/$orgSlug/reports",
+						params: { orgSlug },
+						search: s,
+						resetScroll: false,
+					})
 				}
 			>
 				<Suspense

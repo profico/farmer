@@ -170,6 +170,7 @@ type PeriodLink = ReactElement<{
 	className?: string;
 	children?: React.ReactNode;
 	"aria-label"?: string;
+	resetScroll?: boolean;
 }>;
 
 /**
@@ -222,6 +223,8 @@ export function PeriodPicker<S extends PeriodSearch>({
 	const stepLink = (delta: number) =>
 		cloneElement(link(step(delta)), {
 			className: stepperClass,
+			// A period change is a filter: keep the scroll position.
+			resetScroll: false,
 			"aria-label": delta < 0 ? "Previous period" : "Next period",
 			children:
 				delta < 0 ? (
@@ -291,6 +294,7 @@ export function PeriodPicker<S extends PeriodSearch>({
 							),
 							{
 								className: returnLinkClass,
+								resetScroll: false,
 								children:
 									preset === "week"
 										? "Return to this week"

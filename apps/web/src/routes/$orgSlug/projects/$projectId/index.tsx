@@ -230,6 +230,7 @@ function ProjectPage() {
 									to: "/$orgSlug/projects/$projectId",
 									params: { orgSlug, projectId },
 									search: s,
+									resetScroll: false,
 								})
 							}
 						>

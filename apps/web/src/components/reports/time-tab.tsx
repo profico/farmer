@@ -176,7 +176,12 @@ export function TimeTab({
 					<Link to="/$orgSlug/reports" params={{ orgSlug }} search={s} />
 				)}
 				navigateTo={(s) =>
-					navigate({ to: "/$orgSlug/reports", params: { orgSlug }, search: s })
+					navigate({
+						to: "/$orgSlug/reports",
+						params: { orgSlug },
+						search: s,
+						resetScroll: false,
+					})
 				}
 			>
 				<ActiveOnlyToggle orgSlug={orgSlug} search={search} />

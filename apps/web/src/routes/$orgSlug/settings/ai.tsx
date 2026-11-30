@@ -495,6 +495,7 @@ function UsageSection() {
 						to: "/$orgSlug/settings/ai",
 						params: { orgSlug },
 						search: s,
+						resetScroll: false,
 					})
 				}
 			/>
