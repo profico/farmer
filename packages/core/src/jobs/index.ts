@@ -1,3 +1,4 @@
+export * from "./absence-sync";
 export * from "./automation-sync";
 export * from "./job-failures";
 export * from "./log-reminders";

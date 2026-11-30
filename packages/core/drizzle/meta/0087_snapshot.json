@@ -1,9 +1,299 @@
 {
-  "id": "f9e67da2-d3fb-43ad-a433-fb0b0dec9174",
-  "prevId": "6cd7f929-fdf2-4c42-af1b-fbd9d8c02ecb",
+  "id": "9618c1c2-8ff0-47df-bad7-3b463968773a",
+  "prevId": "f9e67da2-d3fb-43ad-a433-fb0b0dec9174",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.absence_io_connection": {
+      "name": "absence_io_connection",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key": {
+          "name": "api_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_hint": {
+          "name": "key_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connected_by_user_id": {
+          "name": "connected_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_start": {
+          "name": "sync_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "manual_mode": {
+          "name": "manual_mode",
+          "type": "absence_manual_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'redirect'"
+        },
+        "holiday_source": {
+          "name": "holiday_source",
+          "type": "absence_holiday_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'farmer'"
+        },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_counts": {
+          "name": "last_counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unmatched": {
+          "name": "unmatched",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "held_back": {
+          "name": "held_back",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "reasons": {
+          "name": "reasons",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "holidays": {
+          "name": "holidays",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "holidays_fetched_at": {
+          "name": "holidays_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "absence_io_connection_organization_id_organization_id_fk": {
+          "name": "absence_io_connection_organization_id_organization_id_fk",
+          "tableFrom": "absence_io_connection",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "absence_io_connection_connected_by_user_id_user_id_fk": {
+          "name": "absence_io_connection_connected_by_user_id_user_id_fk",
+          "tableFrom": "absence_io_connection",
+          "tableTo": "user",
+          "columnsFrom": [
+            "connected_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "absence_io_connection_org_unq": {
+          "name": "absence_io_connection_org_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.absence_io_reason": {
+      "name": "absence_io_reason",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_id": {
+          "name": "reason_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_name": {
+          "name": "reason_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "absence_io_reason_task_idx": {
+          "name": "absence_io_reason_task_idx",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "absence_io_reason_organization_id_organization_id_fk": {
+          "name": "absence_io_reason_organization_id_organization_id_fk",
+          "tableFrom": "absence_io_reason",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "absence_io_reason_task_id_task_id_fk": {
+          "name": "absence_io_reason_task_id_task_id_fk",
+          "tableFrom": "absence_io_reason",
+          "tableTo": "task",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "absence_io_reason_org_reason_unq": {
+          "name": "absence_io_reason_org_reason_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "reason_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.api_token": {
       "name": "api_token",
       "schema": "",
@@ -3204,6 +3494,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "absence_io_id": {
+          "name": "absence_io_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3409,6 +3705,40 @@
           ],
           "isUnique": true,
           "where": "\"time_entry\".\"import_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "te_absence_io_uidx": {
+          "name": "te_absence_io_uidx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "absence_io_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"time_entry\".\"absence_io_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8084,6 +8414,22 @@
     }
   },
   "enums": {
+    "public.absence_holiday_source": {
+      "name": "absence_holiday_source",
+      "schema": "public",
+      "values": [
+        "farmer",
+        "absence_io"
+      ]
+    },
+    "public.absence_manual_mode": {
+      "name": "absence_manual_mode",
+      "schema": "public",
+      "values": [
+        "redirect",
+        "allowed"
+      ]
+    },
     "public.project_role": {
       "name": "project_role",
       "schema": "public",

@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
 
+import * as absenceSchema from "./schema/absence";
 import * as apiTokensSchema from "./schema/api-tokens";
 import * as assistantSchema from "./schema/assistant";
 import * as auditSchema from "./schema/audit";
@@ -37,6 +38,7 @@ export const schema = {
 	...apiTokensSchema,
 	...auditSchema,
 	...mobileSchema,
+	...absenceSchema,
 };
 
 export type Db = PostgresJsDatabase<typeof schema>;

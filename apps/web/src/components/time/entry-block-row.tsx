@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
+	AbsenceIoMark,
+	ReadOnlyDuration,
+	ReadOnlyNote,
+} from "#/components/absence-io/mark.tsx";
+import { useAbsenceIoPolicy } from "#/components/absence-io/redirect.tsx";
+import {
 	AddBlockDialog,
 	type ExistingTimeEntry,
 } from "#/components/time/add-block-dialog.tsx";
@@ -61,6 +67,8 @@ export type EntryBlockRowEntry = ExistingTimeEntry & {
 	task: { name: string; color: string | null; isAbsence: boolean };
 	commitCount?: number;
 	pullRequestCount?: number;
+	/** Set on a day that absence.io booked. */
+	absenceIoId?: string | null;
 	// A synced meeting carries what the calendar last said its day and length
 	// were. Where the entry differs, the person changed it, and the row says so.
 	calendarEventId?: string | null;
@@ -169,6 +177,9 @@ export function EntryBlockRow({
 }) {
 	const heightTransition = useHeightTransition();
 	const orgSlug = useOrgSlug();
+	// absence.io owns the row while the workspace is connected: no edit, no delete.
+	const fromAbsenceIo =
+		useAbsenceIoPolicy().connected && entry.absenceIoId != null;
 	const queryClient = useQueryClient();
 
 	// Inline note editing: local draft synced from the server value, saved on
@@ -428,6 +439,7 @@ export function EntryBlockRow({
 					{entry.calendarEventId != null && (
 						<CalendarOriginMark entry={entry} timezone={timezone} />
 					)}
+					{fromAbsenceIo && <AbsenceIoMark />}
 					{entry.fillsDay && (
 						<span className="eyebrow shrink-0 rounded-full bg-muted px-1.5 py-0.5">
 							Rest of day
@@ -471,22 +483,26 @@ export function EntryBlockRow({
 				{entry.project && (
 					<p className="text-sm text-muted-foreground">{entry.task.name}</p>
 				)}
-				<NoteField
-					note={note}
-					shownNote={shownNote}
-					editing={editing}
-					onChange={setNote}
-					onStartEdit={() => setEditing(true)}
-					onBlur={() => {
-						saveNote();
-						setEditing(false);
-					}}
-					onEscape={() => {
-						setNote(entry.description ?? "");
-						setEditing(false);
-					}}
-				/>
-				{!editing && isLong && (
+				{fromAbsenceIo ? (
+					<ReadOnlyNote note={entry.description} />
+				) : (
+					<NoteField
+						note={note}
+						shownNote={shownNote}
+						editing={editing}
+						onChange={setNote}
+						onStartEdit={() => setEditing(true)}
+						onBlur={() => {
+							saveNote();
+							setEditing(false);
+						}}
+						onEscape={() => {
+							setNote(entry.description ?? "");
+							setEditing(false);
+						}}
+					/>
+				)}
+				{!fromAbsenceIo && !editing && isLong && (
 					<ExpandNoteButton
 						expanded={expanded}
 						onToggle={() => setExpanded((open) => !open)}
@@ -494,53 +510,59 @@ export function EntryBlockRow({
 				)}
 			</div>
 			<div className="flex w-full shrink-0 items-center justify-end gap-1 @md/entries:w-auto @md/entries:items-start @md/entries:gap-3">
-				<DurationCell
-					fillsDay={entry.fillsDay}
-					seconds={entry.durationSeconds}
-					value={duration}
-					label={`Duration — ${entryHeading(entry)}`}
-					onFocus={() => setEditingDuration(true)}
-					onChange={setDuration}
-					onBlur={saveDuration}
-					onCancel={() => {
-						setEditingDuration(false);
-						setDuration(formatClock(entry.durationSeconds));
-					}}
-				/>
-				<OvertimeButton
-					available={continuable}
-					overtime={entry.overtime}
-					pending={overtimeMutation.isPending}
-					onToggle={() => overtimeMutation.mutate(!entry.overtime)}
-				/>
-				<StartButton
-					available={continuable}
-					timing={timing}
-					pending={continueMutation.isPending}
-					onStart={() => continueMutation.mutate()}
-				/>
-				<AddBlockDialog
-					timezone={timezone}
-					defaultDate={entry.date}
-					entry={entry}
-					trigger={
-						<Button variant="ghost" size="sm" className="text-faint">
-							Edit
+				{fromAbsenceIo ? (
+					<ReadOnlyDuration seconds={entry.durationSeconds} />
+				) : (
+					<>
+						<DurationCell
+							fillsDay={entry.fillsDay}
+							seconds={entry.durationSeconds}
+							value={duration}
+							label={`Duration — ${entryHeading(entry)}`}
+							onFocus={() => setEditingDuration(true)}
+							onChange={setDuration}
+							onBlur={saveDuration}
+							onCancel={() => {
+								setEditingDuration(false);
+								setDuration(formatClock(entry.durationSeconds));
+							}}
+						/>
+						<OvertimeButton
+							available={continuable}
+							overtime={entry.overtime}
+							pending={overtimeMutation.isPending}
+							onToggle={() => overtimeMutation.mutate(!entry.overtime)}
+						/>
+						<StartButton
+							available={continuable}
+							timing={timing}
+							pending={continueMutation.isPending}
+							onStart={() => continueMutation.mutate()}
+						/>
+						<AddBlockDialog
+							timezone={timezone}
+							defaultDate={entry.date}
+							entry={entry}
+							trigger={
+								<Button variant="ghost" size="sm" className="text-faint">
+									Edit
+								</Button>
+							}
+						/>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="text-faint hover:text-destructive"
+							onClick={() => {
+								setCollapsing(true);
+								deleteMutation.mutate();
+							}}
+							disabled={deleteMutation.isPending}
+						>
+							Delete
 						</Button>
-					}
-				/>
-				<Button
-					variant="ghost"
-					size="sm"
-					className="text-faint hover:text-destructive"
-					onClick={() => {
-						setCollapsing(true);
-						deleteMutation.mutate();
-					}}
-					disabled={deleteMutation.isPending}
-				>
-					Delete
-				</Button>
+					</>
+				)}
 			</div>
 		</motion.div>
 	);

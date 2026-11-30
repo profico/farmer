@@ -405,6 +405,9 @@ export const timeEntry = pgTable(
 			onDelete: "set null",
 		}),
 		importKey: text("import_key"),
+		// The absence.io absence this row books; the day is `date`. Set only by
+		// the absence.io sync (`absence-io.service.ts`), null on everything else.
+		absenceIoId: text("absence_io_id"),
 		...stamps,
 	},
 	(t) => [
@@ -436,6 +439,9 @@ export const timeEntry = pgTable(
 		uniqueIndex("te_import_key_uidx")
 			.on(t.organizationId, t.importKey)
 			.where(sql`${t.importKey} is not null`),
+		uniqueIndex("te_absence_io_uidx")
+			.on(t.organizationId, t.userId, t.absenceIoId, t.date)
+			.where(sql`${t.absenceIoId} is not null`),
 		index("te_import_run_idx")
 			.on(t.importRunId)
 			.where(sql`${t.importRunId} is not null`),

@@ -18,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AbsenceIoCard } from "#/components/absence-io/card.tsx";
 import { MenuPath } from "#/components/menu-path.tsx";
 import { SettingsEyebrow } from "#/components/settings-nav.tsx";
 import {
@@ -111,6 +112,8 @@ function WorkspaceIntegrationsPage() {
 			</PageSection>
 
 			<SlackSection />
+
+			<AbsenceIoCard />
 
 			{/* The OpenRouter account has its own page. Behind the deployment's
 			    `ASSISTANT_ENABLED` switch, like the page itself. */}

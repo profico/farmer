@@ -15,8 +15,15 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import {
+	AbsenceIoRedirectPanel,
+	NotInAbsenceIoBanner,
+	useAbsenceIoRedirect,
+} from "#/components/absence-io/redirect.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import {
 	Dialog,
 	DialogContent,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -201,6 +208,7 @@ function AddBlockDialogBody({
 	/* oxlint-disable react-hooks/exhaustive-deps -- only reset when the dialog opens */
 	useEffect(() => {
 		if (!open) return;
+		setBypassRedirect(false);
 		form.reset({
 			...buildDefaults(entry, defaultDate, defaultProjectId, timezone),
 			...rememberedPick(entry, orgSlug, defaultProjectId, projects),
@@ -502,6 +510,9 @@ function AddBlockDialogBody({
 	const [calendarEventId, setCalendarEventId] = useState<string | null>(null);
 	// The three switches live behind "More options", and the two pull-in lists
 	// behind their footer links: a fresh dialog shows the entry and nothing else.
+	// A new time-off entry is booked in absence.io when the workspace says so.
+	const absenceIoRedirect = useAbsenceIoRedirect();
+	const [bypassRedirect, setBypassRedirect] = useState(false);
 	const [moreOpen, setMoreOpen] = useState(false);
 	const [calendarOpen, setCalendarOpen] = useState(false);
 	const [activityOpen, setActivityOpen] = useState(false);
@@ -674,6 +685,23 @@ function AddBlockDialogBody({
 		}
 	};
 
+	const manualAbsence = absenceIoRedirect && isAbsence && !isEdit;
+	if (manualAbsence && !bypassRedirect) {
+		return (
+			<DialogContent className="sm:max-w-xl">
+				<DialogHeader>
+					<DialogTitle>Log time</DialogTitle>
+				</DialogHeader>
+				<AbsenceIoRedirectPanel onSkip={() => setBypassRedirect(true)} />
+				<DialogFooter>
+					<Button variant="ghost" onClick={() => form.setValue("taskId", "")}>
+						Back
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		);
+	}
+
 	return (
 		<DialogContent className="sm:max-w-xl">
 			<DialogHeader>
@@ -696,6 +724,9 @@ function AddBlockDialogBody({
 					// commit rows actually bite.
 					className="grid grid-cols-[minmax(0,1fr)] gap-4"
 				>
+					{manualAbsence && (
+						<NotInAbsenceIoBanner onBack={() => setBypassRedirect(false)} />
+					)}
 					<ProjectTaskFields
 						form={form}
 						projects={projects}

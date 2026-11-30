@@ -8,7 +8,7 @@
 // job. They previously carried four copies of this, one of which looked the
 // day up differently from the other three.
 
-import { weekdayInTz } from "./time";
+import { snapToQuarterHour, weekdayInTz } from "./time";
 
 export type WorkingHoursDay = {
 	dayOfWeek: number;
@@ -94,6 +94,22 @@ export const targetSecondsFor = (
 	if (holidays.has(dateKey)) return 0;
 	const day = dayForWeekday(workingHours, weekdayInTz(dateKey, tz));
 	return day ? dayDurationSeconds(day) : 0;
+};
+
+/** What a whole day off books for a person: their full target for the day,
+ *  snapped to the quarter hour. 0 when it is not a working day for them.
+ *
+ *  The zero check comes BEFORE the snap: `snapToQuarterHour` has a 15-minute
+ *  floor, which would turn "does not work Saturdays" into a quarter hour of
+ *  leave. Shared by `logAbsenceRange` and the absence.io sync. */
+export const absenceDaySeconds = (
+	workingHours: WorkingHoursDay[],
+	dateKey: string,
+	tz: string,
+	holidays: HolidayLookup,
+): number => {
+	const target = targetSecondsFor(workingHours, dateKey, tz, holidays);
+	return target === 0 ? 0 : snapToQuarterHour(target);
 };
 
 /** For the handful of call sites where the org calendar genuinely cannot apply

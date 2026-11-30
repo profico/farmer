@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import {
+	getHolidayAlignment,
 	listHolidaysForRange,
 	listHolidaysForYearWithStatus,
 	listSupportedCountries,
@@ -28,4 +29,10 @@ export const holidaysForRangeQuery = (
 	queryOptions({
 		queryKey: [...queryKeys(org).holidays, "range", range.from, range.to],
 		queryFn: () => listHolidaysForRange({ data: range }),
+	});
+
+export const holidayAlignmentQuery = (org: string, year: number) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).holidays, "alignment", year],
+		queryFn: () => getHolidayAlignment({ data: year }),
 	});

@@ -16,6 +16,7 @@
 // Two adapters justify it: the real service in production, an in-memory one in
 // tests. A single-adapter port would just be indirection.
 
+import { type AbsenceIoApi, absenceClient } from "../lib/absence-client";
 import { githubService } from "./github.service";
 import { googleCalendarService } from "./google-calendar.service";
 
@@ -40,6 +41,23 @@ export type PullRequestSource = Pick<
 let calendarOverride: CalendarSource | null = null;
 let commitOverride: CommitSource | null = null;
 let pullRequestOverride: PullRequestSource | null = null;
+
+// absence.io: the one place the sync reads absences from. Production is the
+// signed HTTP client; tests install an in-memory fake.
+export type AbsenceSource = AbsenceIoApi;
+
+let absenceOverride: AbsenceSource | null = null;
+
+/** The absence.io source the sync should read. */
+export const absenceSource = (): AbsenceSource =>
+	absenceOverride ?? absenceClient;
+
+/** Test-only: substitute an in-memory adapter. Pass null to restore. */
+export const setAbsenceSourceForTests = (
+	source: AbsenceSource | null,
+): void => {
+	absenceOverride = source;
+};
 
 /** The pull request activity the engines should read. */
 export const pullRequestSource = (): PullRequestSource =>

@@ -610,6 +610,13 @@
       "when": 1794428658709,
       "tag": "0086_nostalgic_zaladane",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796067188923,
+      "tag": "0087_little_mantis",
+      "breakpoints": true
     }
   ]
 }

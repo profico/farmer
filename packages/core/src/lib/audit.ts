@@ -233,6 +233,30 @@ export const AUDIT_KINDS = {
 		category: "change",
 		sentence: "pinged {target} on Slack to track their time",
 	},
+	"absence_io.connected": {
+		category: "change",
+		sentence: "connected absence.io",
+	},
+	"absence_io.disconnected": {
+		category: "change",
+		sentence: "disconnected absence.io",
+	},
+	"absence_io.settings_updated": {
+		category: "change",
+		sentence: "changed the absence.io settings",
+	},
+	"absence_io.reasons_updated": {
+		category: "change",
+		sentence: "changed the absence.io reason map",
+	},
+	"absence_io.synced": {
+		category: "change",
+		sentence: "synced absence from absence.io",
+	},
+	"absence_io.sync_failed": {
+		category: "change",
+		sentence: "could not sync absence from absence.io",
+	},
 	"import.finished": {
 		category: "change",
 		sentence: "imported from Harvest",

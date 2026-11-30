@@ -52,6 +52,7 @@ export * from "./reports.service";
 export * from "./rewind.service";
 export * from "./sessions.service";
 export * from "./slack.service";
+export * from "./absence-io.service";
 export * from "./tasks.service";
 export * from "./team-leads.service";
 export * from "./time-entries.service";

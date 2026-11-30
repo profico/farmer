@@ -3,6 +3,7 @@ import { dayKeyInTz } from "@farmer/core/lib/time";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
 	useMutation,
+	useQuery,
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { HolidaySourceNotice } from "#/components/absence-io/holiday-notice.tsx";
 import { SettingsEyebrow } from "#/components/settings-nav.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Page, PageHeader } from "#/components/ui/page-header.tsx";
@@ -27,7 +29,10 @@ import {
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { useToday } from "#/hooks/use-today.ts";
 import { cn } from "#/lib/utils.ts";
-import { holidaysForYearWithStatusQuery } from "#/queries/holidays.ts";
+import {
+	holidayAlignmentQuery,
+	holidaysForYearWithStatusQuery,
+} from "#/queries/holidays.ts";
 import { queryKeys } from "#/queries/keys.ts";
 import { setHolidayDisabled } from "#/server/holidays.ts";
 
@@ -85,6 +90,11 @@ function HolidaysSettingsPage() {
 	const todayKey = useToday(organization.timezone);
 	const currentYear = Number(useDeferredValue(todayKey).slice(0, 4));
 	const year = search.year ?? currentYear;
+	// Opt-outs name Farmer's own holidays, so they do not apply while the table
+	// lists absence.io's set (the service lists it once a pass has cached it).
+	const { data: alignment } = useQuery(holidayAlignmentQuery(orgSlug, year));
+	const fromAbsenceIo = Boolean(alignment?.preferred && alignment.fetched);
+	const canToggle = isAdmin && !fromAbsenceIo;
 	const { data: holidays } = useSuspenseQuery(
 		holidaysForYearWithStatusQuery(orgSlug, year),
 	);
@@ -138,7 +148,7 @@ function HolidaysSettingsPage() {
 					<>
 						Public holidays for this organization's country. They are left out
 						of every target: a working day is Monday to Friday minus these.
-						{isAdmin && " Turn off any your company doesn't observe."}
+						{canToggle && " Turn off any your company doesn't observe."}
 					</>
 				}
 				/* The year is the page's subject, so it is set as a figure — mono,
@@ -174,6 +184,8 @@ function HolidaysSettingsPage() {
 				}
 			/>
 
+			<HolidaySourceNotice year={year} isAdmin={isAdmin} />
+
 			{holidays.length === 0 ? (
 				<p className="text-sm text-muted-foreground">
 					No public holidays found for this country and year.
@@ -190,7 +202,7 @@ function HolidaysSettingsPage() {
 							<TableHead>Day</TableHead>
 							<TableHead>Holiday</TableHead>
 							<TableHead className="text-right">
-								{isAdmin ? "Observed" : "Status"}
+								{canToggle ? "Observed" : "Status"}
 							</TableHead>
 						</TableRow>
 					</TableHeader>
@@ -209,7 +221,7 @@ function HolidaysSettingsPage() {
 								<TableCell>{weekdayFor(h.date)}</TableCell>
 								<TableCell className="font-medium">{h.name}</TableCell>
 								<TableCell className="text-right">
-									{isAdmin ? (
+									{canToggle ? (
 										<Switch
 											checked={!h.disabled}
 											aria-label={`${h.name} observed`}

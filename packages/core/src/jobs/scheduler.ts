@@ -24,6 +24,8 @@
  *   AUTOMATION_SYNC_CONCURRENCY       - people swept at once (default: 4)
  *   AUTOMATION_SYNC_USER_TIMEOUT_MS   - per-person ceiling (default: 120000)
  *   EXTERNAL_FETCH_TIMEOUT_MS         - deadline on every outbound API call (default: 15000)
+ *   ABSENCE_SYNC_ENABLED              - "false" to stop the absence.io sync (default: on)
+ *   ABSENCE_SYNC_INTERVAL_MINUTES     - minutes between absence.io syncs (default: 30)
  *   LOG_REMINDERS_ENABLED             - "false" to disable log reminders (default: on)
  *   LOG_REMINDERS_INTERVAL_MINUTES    - minutes between reminder sweeps (default: 30)
  *   SLACK_REMINDERS_ENABLED           - "false" to disable Slack reminders (default: on)
@@ -44,6 +46,7 @@
 
 import { loggableErrorLine } from "../lib/loggable-error";
 import { refreshInstanceSettings } from "../services/instance-settings.service";
+import { runAbsenceSyncOnce } from "./absence-sync";
 import { runAuditSweepOnce } from "./audit-sweep";
 import { runAutomationSyncOnce } from "./automation-sync";
 import { reportJobFailure, withJobFailureBudget } from "./job-failures";
@@ -135,6 +138,18 @@ function schedulerJobs(): SchedulerConfig[] {
 			run: async (logger) => {
 				const s = await runAutomationSyncOnce(logger);
 				return `${String(s.synced)}/${String(s.eligible)} people synced, ${String(s.failed)} failed`;
+			},
+		},
+		{
+			name: "Absence sync",
+			enabledEnv: "ABSENCE_SYNC_ENABLED",
+			intervalEnv: "ABSENCE_SYNC_INTERVAL_MINUTES",
+			// Half an hour. Time off changes a few times a day, and each pass makes
+			// a handful of absence.io calls for each connected organization.
+			defaultIntervalMinutes: 30,
+			run: async () => {
+				const s = await runAbsenceSyncOnce();
+				return `${String(s.synced)}/${String(s.organizations)} organizations synced, ${String(s.failed)} failed`;
 			},
 		},
 		{

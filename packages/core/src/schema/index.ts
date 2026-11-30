@@ -23,6 +23,7 @@ export * from "./reports";
 export * from "./rewind";
 export * from "./sessions";
 export * from "./slack";
+export * from "./absence-io";
 export * from "./tasks";
 export * from "./team-leads";
 export * from "./time-entries";

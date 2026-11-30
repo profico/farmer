@@ -44,3 +44,11 @@ export const listHolidaysForRange = createServerFn({ method: "GET" })
 		);
 		return Array.from(byDate.entries());
 	});
+
+export const getHolidayAlignment = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(listHolidaysForYearInput)
+	.handler(async ({ data: year, context }) => {
+		const { holidaysService } = await import("@farmer/core/services");
+		return holidaysService.holidayAlignment(context.ctx, { year });
+	});

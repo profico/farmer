@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { absenceIoService } from "./absence-io.service";
 import { accountService } from "./account.service";
 import { anonymiseService } from "./anonymise.service";
 import { apiTokensService } from "./api-tokens.service";
@@ -173,6 +174,7 @@ const SERVICES = {
 				"listForYear",
 				"listForYearWithStatus",
 				"holidaySetForRange",
+				"holidayAlignment",
 			],
 		},
 	},
@@ -301,6 +303,29 @@ const SERVICES = {
 				"slackIdFor",
 				"slackIdsFor",
 				"pingStates",
+			],
+		},
+	},
+	absenceIoService: {
+		service: absenceIoService,
+		coverage: {
+			recorded: {
+				connect: true,
+				disconnect: true,
+				updateReasonMap: true,
+				updateSettings: true,
+				syncNow: { via: "syncOrganization" },
+				syncOrganization: { via: "commitPass" },
+			},
+			exempt: {
+				refreshReasons: "refreshes a cached copy of absence.io's own list",
+			},
+			reads: [
+				"policy",
+				"connectedOrganizationIds",
+				"cachedHolidays",
+				"status",
+				"preview",
 			],
 		},
 	},
