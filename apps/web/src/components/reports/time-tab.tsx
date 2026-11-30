@@ -764,6 +764,7 @@ function Breakdown({
 			to: "/$orgSlug/reports",
 			params: { orgSlug },
 			search: { ...search, ...patch },
+			resetScroll: false,
 		});
 	return (
 		<>

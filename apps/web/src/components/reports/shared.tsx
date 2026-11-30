@@ -530,6 +530,7 @@ export function ActiveOnlyToggle({
 						to: "/$orgSlug/reports",
 						params: { orgSlug },
 						search: { ...search, active: checked ? "1" : undefined },
+						resetScroll: false,
 					})
 				}
 			/>
