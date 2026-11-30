@@ -6,6 +6,8 @@ export type DayChange = { userId: string; taskId: string };
 export type PersonNotice = {
 	added: Map<string, number>;
 	removed: Map<string, number>;
+	/** Days a person booked in Farmer that absence.io replaced. */
+	replaced: number;
 };
 
 const bump = (counts: Map<string, number>, taskId: string) =>
@@ -15,12 +17,13 @@ const bump = (counts: Map<string, number>, taskId: string) =>
 export const groupNotices = (changes: {
 	added: DayChange[];
 	removed: DayChange[];
+	replaced: { userId: string }[];
 }): Map<string, PersonNotice> => {
 	const byPerson = new Map<string, PersonNotice>();
 	const noticeOf = (userId: string) => {
 		let notice = byPerson.get(userId);
 		if (!notice) {
-			notice = { added: new Map(), removed: new Map() };
+			notice = { added: new Map(), removed: new Map(), replaced: 0 };
 			byPerson.set(userId, notice);
 		}
 		return notice;
@@ -28,6 +31,7 @@ export const groupNotices = (changes: {
 	for (const row of changes.added) bump(noticeOf(row.userId).added, row.taskId);
 	for (const row of changes.removed)
 		bump(noticeOf(row.userId).removed, row.taskId);
+	for (const row of changes.replaced) noticeOf(row.userId).replaced += 1;
 	return byPerson;
 };
 
@@ -53,6 +57,9 @@ export const noticeText = (
 	[
 		sentence("added", notice.added, nameOf),
 		sentence("removed", notice.removed, nameOf),
+		notice.replaced > 0
+			? `absence.io replaced ${String(notice.replaced)} ${notice.replaced === 1 ? "day" : "days"} booked in Farmer.`
+			: null,
 	]
 		.filter((part): part is string => part !== null)
 		.join(" ");

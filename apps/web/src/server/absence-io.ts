@@ -1,5 +1,6 @@
 import {
 	connectAbsenceIoInput,
+	syncAbsenceIoInput,
 	updateAbsenceIoReasonsInput,
 	updateAbsenceIoSettingsInput,
 } from "@farmer/core/schema";
@@ -72,7 +73,8 @@ export const previewAbsenceIo = createServerFn({ method: "POST" })
 
 export const syncAbsenceIoNow = createServerFn({ method: "POST" })
 	.middleware([orgAdminMiddleware])
-	.handler(async ({ context }) => {
+	.validator(syncAbsenceIoInput)
+	.handler(async ({ data, context }) => {
 		const { absenceIoService } = await import("@farmer/core/services");
-		return absenceIoService.syncNow(context.ctx);
+		return absenceIoService.syncNow(context.ctx, { confirm: data.confirm });
 	});

@@ -189,4 +189,33 @@ describe("while absence.io is preferred", () => {
 		expect(alignment.fetched).toBe(false);
 		expect(alignment.onlyInFarmer).toEqual([]);
 	});
+
+	test("a year the cache has no holiday in uses Farmer's calendar", async () => {
+		await db
+			.update(absenceIoConnection)
+			.set({
+				holidays: [{ date: COMPANY_DAY, name: "Company Day" }],
+				holidaysFetchedAt: new Date(),
+			})
+			.where(eq(absenceIoConnection.organizationId, ORG));
+		const set = await holidaysService.holidaySetForRange(
+			fresh(),
+			"2026-12-30",
+			"2027-01-02",
+		);
+		expect([...set.keys()]).toEqual(["2027-01-01"]);
+		expect(datesOf(await holidaysService.listForYear(fresh(), 2026))).toEqual([
+			COMPANY_DAY,
+		]);
+		expect(datesOf(await holidaysService.listForYear(fresh(), 2027))).toContain(
+			"2027-01-01",
+		);
+		const listed = await holidaysService.listForYearWithStatus(fresh(), 2027);
+		expect(datesOf(listed)).toContain("2027-01-01");
+		const alignment = await holidaysService.holidayAlignment(fresh(), {
+			year: 2027,
+		});
+		expect(alignment.fetched).toBe(false);
+		expect(alignment.onlyInFarmer).toEqual([]);
+	});
 });

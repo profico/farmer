@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { absenceIoConnection } from "../db/schema/absence";
+import { auditEvent } from "../db/schema/audit";
 import { member, organization, user } from "../db/schema/auth";
 import { task, timeEntry } from "../db/schema/domain";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
@@ -455,6 +456,94 @@ describe("the data-loss guard", () => {
 	});
 });
 
+// Monday to Friday, two weeks from the first of June 2026.
+const TWO_WEEKS = [
+	...[1, 2, 3, 4, 5].map((d) => `2026-06-0${String(d)}`),
+	...[8, 9, 10, 11, 12].map((d) => `2026-06-${String(d).padStart(2, "0")}`),
+];
+
+describe("the mass-removal guards", () => {
+	test("an empty reason map writes nothing and says so on the card", async () => {
+		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
+		await pass();
+		const map = [
+			{ reasonId: "r-vac", taskId: vacationId, note: "Booked in absence.io" },
+			{ reasonId: "r-sick", taskId: sickId, note: "" },
+			{ reasonId: "r-other", taskId: null, note: "" },
+		];
+		await absenceIoService.updateReasonMap(ctx, { reasons: [] });
+		const message = "No absence.io reason is mapped, so nothing was synced";
+		const result = await absenceIoService.syncOrganization(ctx, { now: NOW });
+		await absenceIoService.updateReasonMap(ctx, { reasons: map });
+		expect(result).toEqual({ ok: false, error: message });
+		expect(await rows()).toHaveLength(1);
+	});
+
+	test("a pass that removes most synced days waits for a confirmation", async () => {
+		remote.absences = [absence("a1", "ref-admin", TWO_WEEKS)];
+		await pass();
+		expect(await rows()).toHaveLength(10);
+		remote.absences = [];
+		const stopped = await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(stopped).toEqual({
+			ok: false,
+			error: expect.stringContaining("would remove 10 of 10 synced days"),
+		});
+		expect(await rows()).toHaveLength(10);
+		const status = present(await absenceIoService.status(ctx), "status");
+		expect(status.needsConfirm).toBe(true);
+		// The job's path stays unconfirmed.
+		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(await rows()).toHaveLength(10);
+
+		const confirmed = await absenceIoService.syncNow(ctx, {
+			now: NOW,
+			confirm: true,
+		});
+		expect(confirmed.ok && confirmed.counts.removed).toBe(10);
+		expect(await rows()).toHaveLength(0);
+		expect(
+			present(await absenceIoService.status(ctx), "status").needsConfirm,
+		).toBe(false);
+	});
+
+	test("a small removal goes through without a confirmation", async () => {
+		remote.absences = [absence("a1", "ref-admin", TWO_WEEKS)];
+		await pass();
+		remote.absences = [absence("a1", "ref-admin", TWO_WEEKS.slice(0, 6))];
+		const result = await pass();
+		expect(result.counts.removed).toBe(4);
+		expect(await rows()).toHaveLength(6);
+	});
+
+	test("a replaced manual day is counted in the audit row and told", async () => {
+		await db.insert(timeEntry).values({
+			organizationId: ORG,
+			userId: ADMIN,
+			date: "2026-06-03",
+			taskId: vacationId,
+			durationSeconds: 14400,
+		});
+		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
+		await pass();
+		const events = await db
+			.select()
+			.from(auditEvent)
+			.where(eq(auditEvent.kind, "absence_io.synced"));
+		expect(events.at(-1)?.details).toMatchObject({ added: 1, replaced: 1 });
+	});
+
+	test("two passes at once leave one row per day", async () => {
+		remote.absences = [absence("a1", "ref-admin", TWO_WEEKS.slice(0, 3))];
+		const [first, second] = await Promise.all([
+			absenceIoService.syncOrganization(ctx, { now: NOW }),
+			absenceIoService.syncOrganization(ctx, { now: NOW }),
+		]);
+		expect([first.ok, second.ok]).toEqual([true, true]);
+		expect(await rows()).toHaveLength(3);
+	});
+});
+
 describe("the preview", () => {
 	test("writes nothing and compares the history", async () => {
 		await absenceIoService.updateSettings(ctx, { syncStart: "2026-06-01" });
@@ -526,12 +615,14 @@ describe("the connection", () => {
 		);
 	});
 
-	test("disconnect keeps the synced rows", async () => {
+	test("disconnect keeps the synced rows as ordinary rows", async () => {
 		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
 		await pass();
 		await absenceIoService.disconnect(ctx);
 		expect(await absenceIoService.status(ctx)).toBeNull();
-		expect(await rows()).toHaveLength(1);
+		const kept = await rows();
+		expect(kept).toHaveLength(1);
+		expect(kept[0]?.absenceIoId).toBeNull();
 		expect((await absenceIoService.policy(ctx)).connected).toBe(false);
 	});
 });

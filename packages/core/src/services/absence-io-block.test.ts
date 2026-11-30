@@ -240,6 +240,14 @@ describe("a connected workspace", () => {
 		expect(await rowCount()).toBe(1);
 	});
 
+	test("a row before the sync start is an ordinary row", async () => {
+		const { id } = await syncedRow();
+		await refused(() => timeEntriesService.remove(ctx, id));
+		await absenceIoService.updateSettings(ctx, { syncStart: "2026-06-10" });
+		await timeEntriesService.remove(ctx, id);
+		expect(await rowCount()).toBe(0);
+	});
+
 	test("the assistant tool and the REST API read the refusal", async () => {
 		const { id } = await syncedRow();
 		const remove = present(findTool("delete_time_entry"), "delete tool");
@@ -269,5 +277,16 @@ describe("a disconnected workspace", () => {
 		expect(copied.copied).toBe(1);
 		await timeEntriesService.remove(ctx, id);
 		expect(await rowCount()).toBe(1);
+	});
+
+	test("a reconnect does not give the old rows back to the sync's block", async () => {
+		const { id } = await syncedRow();
+		await absenceIoService.disconnect(ctx);
+		await absenceIoService.connect(ctx, { keyId: "key-id", key: "secret-key" });
+		const row = present(
+			await db.query.timeEntry.findFirst({ where: eq(timeEntry.id, id) }),
+			"the row",
+		);
+		expect(row.absenceIoId).toBeNull();
 	});
 });

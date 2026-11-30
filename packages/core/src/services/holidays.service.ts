@@ -108,11 +108,20 @@ type CalendarInputs = {
 	disabled: Set<string>;
 	/** The cached absence.io holidays, whether or not the org prefers them. */
 	cache: PublicHoliday[];
-	/** The cache, when the org prefers it and it holds some. Null means
-	 *  Farmer's own calendar answers. */
-	absenceIo: PublicHoliday[] | null;
+	/** The cache by year, when the org prefers it. A year the cache has no
+	 *  holiday in is absent: Farmer's own calendar answers for it. */
+	absenceIo: Map<number, PublicHoliday[]>;
 	connected: boolean;
 	preferred: boolean;
+};
+
+const groupByYear = (holidays: PublicHoliday[]) => {
+	const byYear = new Map<number, PublicHoliday[]>();
+	for (const h of holidays) {
+		const year = Number(h.date.slice(0, 4));
+		byYear.set(year, [...(byYear.get(year) ?? []), h]);
+	}
+	return byYear;
 };
 
 const calendarInputs = (ctx: Ctx): Promise<CalendarInputs> => {
@@ -138,8 +147,7 @@ const calendarInputs = (ctx: Ctx): Promise<CalendarInputs> => {
 			country,
 			disabled: new Set(rows.map((r) => r.name)),
 			cache,
-			// An empty cache (no pass has read it, or the set is empty) falls back.
-			absenceIo: preferred && cache.length > 0 ? cache : null,
+			absenceIo: preferred ? groupByYear(cache) : new Map(),
 			connected: Boolean(connection),
 			preferred,
 		};
@@ -159,24 +167,16 @@ const inRange = (holidays: PublicHoliday[], from: string, to: string) => {
 	return byDate;
 };
 
-/** Farmer's own calendar for a range: date-holidays minus the org's opt-outs. */
-const farmerSetForRange = (
-	inputs: CalendarInputs,
-	from: string,
-	to: string,
-) => {
-	const own: PublicHoliday[] = [];
-	for (
-		let year = Number(from.slice(0, 4));
-		year <= Number(to.slice(0, 4));
-		year++
-	) {
-		for (const h of holidaysForYear(inputs.country, year)) {
-			if (!inputs.disabled.has(h.name)) own.push(h);
-		}
-	}
-	return inRange(own, from, to);
-};
+/** Farmer's own calendar for a year: date-holidays minus the org's opt-outs. */
+const farmerYear = (inputs: CalendarInputs, year: number) =>
+	holidaysForYear(inputs.country, year).filter(
+		(h) => !inputs.disabled.has(h.name),
+	);
+
+/** The calendar that answers for a year: the absence.io cache when the org
+ *  prefers it and the cache has a holiday in that year, else Farmer's own. */
+const effectiveYear = (inputs: CalendarInputs, year: number) =>
+	inputs.absenceIo.get(year) ?? farmerYear(inputs, year);
 
 export const holidaysService = {
 	listSupportedCountries: (): { code: string; name: string }[] => {
@@ -194,14 +194,7 @@ export const holidaysService = {
 
 	// Enabled (non-disabled) holidays for the year.
 	listForYear: async (ctx: Ctx, year: number): Promise<PublicHoliday[]> => {
-		const inputs = await calendarInputs(ctx);
-		if (inputs.absenceIo) {
-			return inputs.absenceIo.filter((h) =>
-				h.date.startsWith(`${String(year)}-`),
-			);
-		}
-		const { country, disabled } = inputs;
-		return holidaysForYear(country, year).filter((h) => !disabled.has(h.name));
+		return effectiveYear(await calendarInputs(ctx), year);
 	},
 
 	/**
@@ -220,12 +213,11 @@ export const holidaysService = {
 			onlyInFarmer: none,
 			onlyInAbsenceIo: none,
 		};
-		if (inputs.cache.length === 0) return empty;
-		const prefix = `${String(input.year)}-`;
-		const theirs = inputs.cache.filter((h) => h.date.startsWith(prefix));
-		const ours = holidaysForYear(inputs.country, input.year).filter(
-			(h) => !inputs.disabled.has(h.name),
-		);
+		// A year the cache has no holiday in is not compared: every Farmer
+		// holiday would show as missing from absence.io.
+		const theirs = groupByYear(inputs.cache).get(input.year);
+		if (!theirs) return empty;
+		const ours = farmerYear(inputs, input.year);
 		const theirDates = new Set(theirs.map((h) => h.date));
 		const ourDates = new Set(ours.map((h) => h.date));
 		return {
@@ -243,11 +235,8 @@ export const holidaysService = {
 	): Promise<HolidayWithStatus[]> => {
 		const { country, disabled, absenceIo } = await calendarInputs(ctx);
 		// absence.io's set carries no opt-outs: they name Farmer's holidays.
-		if (absenceIo) {
-			return absenceIo
-				.filter((h) => h.date.startsWith(`${String(year)}-`))
-				.map((h) => ({ ...h, disabled: false }));
-		}
+		const theirs = absenceIo.get(year);
+		if (theirs) return theirs.map((h) => ({ ...h, disabled: false }));
 		return holidaysForYear(country, year).map((h) => ({
 			...h,
 			disabled: disabled.has(h.name),
@@ -304,8 +293,14 @@ export const holidaysService = {
 		to: string,
 	): Promise<Map<string, string>> => {
 		const inputs = await calendarInputs(ctx);
-		return inputs.absenceIo
-			? inRange(inputs.absenceIo, from, to)
-			: farmerSetForRange(inputs, from, to);
+		const days: PublicHoliday[] = [];
+		for (
+			let year = Number(from.slice(0, 4));
+			year <= Number(to.slice(0, 4));
+			year++
+		) {
+			days.push(...effectiveYear(inputs, year));
+		}
+		return inRange(days, from, to);
 	},
 };

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
 
 import { absenceIoConnection } from "../db/schema/absence";
 import { timeEntry } from "../db/schema/domain";
@@ -22,8 +22,10 @@ export class AbsenceIoSyncedEntryError extends UserFacingError {
 
 const CHUNK = 500;
 
-/** The ids among `ids` that a connected workspace's sync owns. Empty when the
- *  workspace has no connection: a disconnected row is an ordinary row. */
+/** The ids among `ids` that a connected workspace's sync owns: synced rows on
+ *  or after the connection's `syncStart`. Empty when the workspace has no
+ *  connection. A row before `syncStart` is an ordinary row: the sync no longer
+ *  reads that day, so nothing would ever unlock it. */
 export const syncedEntryIds = async (
 	ctx: Ctx,
 	ids: string[],
@@ -42,6 +44,7 @@ export const syncedEntryIds = async (
 					eq(timeEntry.organizationId, ctx.organizationId),
 					inArray(timeEntry.id, ids.slice(i, i + CHUNK)),
 					isNotNull(timeEntry.absenceIoId),
+					gte(timeEntry.date, absenceIoConnection.syncStart),
 				),
 			);
 		found.push(...rows.map((row) => row.id));

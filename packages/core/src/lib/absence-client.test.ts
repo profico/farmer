@@ -66,6 +66,25 @@ describe("absenceClient paging", () => {
 		});
 	});
 
+	test("a row repeated across pages is not enough to reach totalCount", async () => {
+		const dup = Array.from({ length: 100 }, (_, n) => reason(n % 99));
+		stubFetch(() => reply({ totalCount: 100, data: dup }));
+		await expect(absenceClient.listReasons(credentials)).rejects.toMatchObject({
+			kind: "incomplete",
+		});
+	});
+
+	test("a row repeated across pages counts once", async () => {
+		// Page two starts one row early, as when a row was added during the read.
+		const all = Array.from({ length: 150 }, (_, n) => reason(n));
+		stubFetch((init) => {
+			const { skip, limit } = JSON.parse(String(init?.body));
+			const from = skip === 0 ? 0 : skip - 1;
+			return reply({ totalCount: 150, data: all.slice(from, from + limit) });
+		});
+		expect(await absenceClient.listReasons(credentials)).toHaveLength(150);
+	});
+
 	test("an HTTP error, an auth error and a bad body all throw", async () => {
 		const cases: [Response, string][] = [
 			[reply({}, 500), "http"],

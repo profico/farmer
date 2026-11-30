@@ -191,16 +191,6 @@ function ConnectedBody({
 	status: AbsenceIoStatus;
 	personName: PersonName;
 }) {
-	const invalidate = useInvalidateAbsenceIo();
-	const sync = useMutation({
-		mutationFn: () => syncAbsenceIoNow(),
-		onSuccess: async (result) => {
-			await invalidate();
-			if (result.ok) toast.success("Sync finished");
-			else toast.error(result.error);
-		},
-		onError: (error) => toast.error(error.message ?? "Could not sync"),
-	});
 	// Re-read the draft from the server after a save or a refresh.
 	const mapSignature = JSON.stringify(status.reasons);
 	return (
@@ -210,11 +200,57 @@ function ConnectedBody({
 			<SettingsRows status={status} />
 			<StatusPanel status={status} personName={personName} />
 			<div className="flex flex-wrap gap-2">
-				<Button disabled={sync.isPending} onClick={() => sync.mutate()}>
-					{sync.isPending ? "Syncing…" : "Sync now"}
-				</Button>
+				<SyncNowButton status={status} />
 				<PreviewButton personName={personName} />
 			</div>
 		</div>
+	);
+}
+
+/** "Sync now". After the mass-removal guard stopped a pass, it asks first and
+ *  sends the confirmation. */
+function SyncNowButton({ status }: { status: AbsenceIoStatus }) {
+	const invalidate = useInvalidateAbsenceIo();
+	const sync = useMutation({
+		mutationFn: (confirm: boolean) => syncAbsenceIoNow({ data: { confirm } }),
+		onSuccess: async (result) => {
+			await invalidate();
+			if (result.ok) toast.success("Sync finished");
+			else toast.error(result.error);
+		},
+		onError: (error) => toast.error(error.message ?? "Could not sync"),
+	});
+	const label = sync.isPending ? "Syncing…" : "Sync now";
+	if (!status.needsConfirm) {
+		return (
+			<Button disabled={sync.isPending} onClick={() => sync.mutate(false)}>
+				{label}
+			</Button>
+		);
+	}
+	return (
+		<AlertDialog>
+			<AlertDialogTrigger
+				render={<Button disabled={sync.isPending}>{label}</Button>}
+			/>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>Confirm the sync</AlertDialogTitle>
+					<AlertDialogDescription>
+						{status.lastError} Run it only if absence.io is right and the
+						entries should go.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogAction
+						variant="destructive"
+						onClick={() => sync.mutate(true)}
+					>
+						Sync and remove
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 }

@@ -153,7 +153,7 @@ const groupByDay = <T extends { userId: string; date: string }>(rows: T[]) => {
 /** Why a wanted day is not written, or null. A locked month is never touched;
  *  a write that grows the day past 24 hours is reported, not thrown. */
 const holdReason = (
-	input: PlanInput,
+	input: Pick<PlanInput, "lockedThrough" | "workedSeconds">,
 	want: PlannedEntry,
 	grows: boolean,
 ): AbsenceIoHeldBack["why"] | null => {
@@ -221,6 +221,44 @@ export const planAbsenceSync = (input: PlanInput): AbsenceSyncPlan => {
 		}
 	}
 	return plan;
+};
+
+/** The plan again, against the lock and the worked time read inside the apply
+ *  transaction. A day that no longer fits is held back whole: none of its
+ *  writes happen, and it is reported. Never throws. */
+export const recheckPlan = (
+	plan: AbsenceSyncPlan,
+	fresh: Pick<PlanInput, "lockedThrough" | "workedSeconds">,
+): AbsenceSyncPlan => {
+	const held = new Map<string, AbsenceIoHeldBack>();
+	const hold = (
+		row: { userId: string; date: string },
+		why: AbsenceIoHeldBack["why"],
+	) =>
+		held.set(dayKey(row.userId, row.date), {
+			userId: row.userId,
+			date: row.date,
+			why,
+		});
+	for (const want of [...plan.add, ...plan.change]) {
+		const why = holdReason(fresh, want, true);
+		if (why) hold(want, why);
+	}
+	for (const row of [...plan.remove, ...plan.replaceManual]) {
+		if (fresh.lockedThrough !== null && row.date <= fresh.lockedThrough) {
+			hold(row, "locked_month");
+		}
+	}
+	const free = <T extends { userId: string; date: string }>(rows: T[]) =>
+		rows.filter((row) => !held.has(dayKey(row.userId, row.date)));
+	return {
+		add: free(plan.add),
+		change: free(plan.change),
+		remove: free(plan.remove),
+		replaceManual: free(plan.replaceManual),
+		heldBack: [...plan.heldBack, ...held.values()],
+		unmatched: plan.unmatched,
+	};
 };
 
 export type HistoryRow = {

@@ -153,17 +153,20 @@ const postOnce = async (
 	return page.data;
 };
 
-/** Read every page of a query. Throws unless the whole set arrived. */
-const fetchAll = async <T>(
+/** Read every page of a query. Throws unless the whole set arrived: a row seen
+ *  twice (a page that shifted) counts once, and the distinct ids must equal
+ *  `totalCount`. */
+const fetchAll = async <T extends { _id: string }>(
 	credentials: AbsenceIoCredentials,
 	path: string,
 	query: AbsenceQuery,
 	schema: z.ZodType<T>,
 ): Promise<T[]> => {
-	const items: T[] = [];
+	const byId = new Map<string, T>();
+	let fetched = 0;
 	for (let page = 0; page < MAX_PAGES; page++) {
 		const envelope = await postOnce(credentials, path, {
-			skip: items.length,
+			skip: fetched,
 			limit: PAGE_SIZE,
 			...query,
 		});
@@ -174,13 +177,22 @@ const fetchAll = async <T>(
 				`absence.io ${path} rows are malformed`,
 			);
 		}
-		items.push(...parsed.data);
-		if (items.length >= envelope.totalCount) return items;
+		fetched += parsed.data.length;
+		for (const item of parsed.data) {
+			if (!byId.has(item._id)) byId.set(item._id, item);
+		}
+		if (fetched >= envelope.totalCount) {
+			if (byId.size === envelope.totalCount) return [...byId.values()];
+			throw new AbsenceIoError(
+				"incomplete",
+				`absence.io ${path} gave ${byId.size} distinct rows of ${envelope.totalCount}`,
+			);
+		}
 		// A short page before the total means the answer is incomplete.
 		if (parsed.data.length < PAGE_SIZE) {
 			throw new AbsenceIoError(
 				"incomplete",
-				`absence.io ${path} ended at ${items.length} of ${envelope.totalCount}`,
+				`absence.io ${path} ended at ${fetched} of ${envelope.totalCount}`,
 			);
 		}
 	}

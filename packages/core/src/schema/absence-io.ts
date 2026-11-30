@@ -25,6 +25,12 @@ export type UpdateAbsenceIoReasonsInput = z.infer<
 	typeof updateAbsenceIoReasonsInput
 >;
 
+/** `confirm` lets a pass through that the mass-removal guard stopped. */
+export const syncAbsenceIoInput = z.object({
+	confirm: z.boolean().default(false),
+});
+export type SyncAbsenceIoInput = z.infer<typeof syncAbsenceIoInput>;
+
 export const updateAbsenceIoSettingsInput = z.object({
 	syncStart: dayKeySchema.optional(),
 	manualMode: z.enum(["redirect", "allowed"]).optional(),

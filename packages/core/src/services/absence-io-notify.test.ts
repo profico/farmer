@@ -25,6 +25,7 @@ const NOW = new Date("2026-06-01T10:00:00.000Z");
 const ctx: Ctx = { organizationId: ORG, userId: USER };
 
 let harness: TestDb;
+let vacationId: string;
 let remoteDays: string[] = [];
 const sent: { userId: string; event: NotifyEvent }[] = [];
 
@@ -83,13 +84,12 @@ beforeAll(async () => {
 			isAbsence: true,
 		})
 		.returning();
+	vacationId = present(vacation, "vacation").id;
 	setAbsenceSourceForTests(fake);
 	await absenceIoService.connect(ctx, { keyId: "k", key: "secret-key" });
 	await absenceIoService.updateSettings(ctx, { syncStart: "2026-06-01" });
 	await absenceIoService.updateReasonMap(ctx, {
-		reasons: [
-			{ reasonId: "r-vac", taskId: present(vacation, "vacation").id, note: "" },
-		],
+		reasons: [{ reasonId: "r-vac", taskId: vacationId, note: "" }],
 	});
 	// Slack stands for the lot: the kind goes to three channels, one message each.
 	setNotifyAdaptersForTests({
@@ -128,6 +128,21 @@ describe("the notice of a pass", () => {
 		sent.length = 0;
 		await absenceIoService.syncOrganization(ctx, { now: NOW });
 		expect(sent).toHaveLength(0);
+	});
+
+	test("a day the person booked in Farmer and absence.io replaced is told", async () => {
+		await db.insert(timeEntry).values({
+			organizationId: ORG,
+			userId: USER,
+			date: "2026-06-03",
+			taskId: vacationId,
+			durationSeconds: 14400,
+		});
+		remoteDays = ["2026-06-03"];
+		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(sent.map((s) => s.event.body)).toEqual([
+			"absence.io added 1 day of Vacation. absence.io replaced 1 day booked in Farmer.",
+		]);
 	});
 
 	test("a removed day is told, and a dry run tells nothing", async () => {

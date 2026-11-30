@@ -6,6 +6,7 @@ import {
 	isNotNull,
 	isNull,
 	lte,
+	type SQL,
 	sql,
 } from "drizzle-orm";
 
@@ -18,6 +19,7 @@ import {
 } from "../db/schema/absence";
 import { organization } from "../db/schema/auth";
 import { task, timeEntry } from "../db/schema/domain";
+import { orgSettings } from "../db/schema/settings";
 import {
 	AbsenceIoError,
 	type AbsenceIoCredentials,
@@ -32,6 +34,7 @@ import {
 	dayKey,
 	historyCheck,
 	planAbsenceSync,
+	recheckPlan,
 } from "../lib/absence-sync-plan";
 import { loggableError } from "../lib/loggable-error";
 import { openAndHeal, sealSecret } from "../lib/secret-box";
@@ -77,6 +80,11 @@ import { workingHoursService } from "./working-hours.service";
 // Exempt from `lib/automation-window.ts`: a future day is booked at once. A day
 // under `automationLockedThrough` is still never touched; it is held back and
 // reported.
+
+const NO_MAP_MESSAGE = "No absence.io reason is mapped, so nothing was synced";
+/** The card asks for a confirmation while the last error starts with this. */
+const BREAKER_PREFIX = "Sync paused:";
+const BREAKER_MIN_ROWS = 5;
 
 const WINDOW_DAYS = 400;
 const HISTORY_DAYS = 365;
@@ -233,11 +241,8 @@ const readHolidays = async (
 
 const readLocal = async (ctx: Ctx, from: string, to: string) => {
 	const client = ctxDb(ctx);
-	const inOrg = and(
-		eq(timeEntry.organizationId, ctx.organizationId),
-		gte(timeEntry.date, from),
-		lte(timeEntry.date, to),
-	);
+	const inRange = and(gte(timeEntry.date, from), lte(timeEntry.date, to));
+	const inOrg = and(eq(timeEntry.organizationId, ctx.organizationId), inRange);
 	const synced = await client
 		.select({
 			id: timeEntry.id,
@@ -259,8 +264,19 @@ const readLocal = async (ctx: Ctx, from: string, to: string) => {
 		.from(timeEntry)
 		.innerJoin(task, eq(timeEntry.taskId, task.id))
 		.where(and(inOrg, eq(task.isAbsence, true), isNull(timeEntry.absenceIoId)));
-	// Every non-fill claim that is not absence, like `assertDayHasRoom` counts.
-	const worked = await client
+	return {
+		synced: synced.flatMap((row) =>
+			row.absenceIoId ? [{ ...row, absenceIoId: row.absenceIoId }] : [],
+		),
+		manualAbsence,
+		workedSeconds: await readWorked(ctx, inRange),
+	};
+};
+
+/** Seconds of worked time by `userId|date`: every non-fill claim that is not
+ *  absence, as `assertDayHasRoom` counts it. */
+const readWorked = async (ctx: Ctx, where: SQL | undefined) => {
+	const worked = await ctxDb(ctx)
 		.select({
 			userId: timeEntry.userId,
 			date: timeEntry.date,
@@ -268,16 +284,45 @@ const readLocal = async (ctx: Ctx, from: string, to: string) => {
 		})
 		.from(timeEntry)
 		.innerJoin(task, eq(timeEntry.taskId, task.id))
-		.where(and(inOrg, eq(task.isAbsence, false), eq(timeEntry.fillsDay, false)))
+		.where(
+			and(
+				eq(timeEntry.organizationId, ctx.organizationId),
+				where,
+				eq(task.isAbsence, false),
+				eq(timeEntry.fillsDay, false),
+			),
+		)
 		.groupBy(timeEntry.userId, timeEntry.date);
+	return new Map(
+		worked.map((row) => [dayKey(row.userId, row.date), Number(row.seconds)]),
+	);
+};
+
+/** What the plan must hold against, read inside the apply transaction. */
+const readFresh = async (tx: Ctx, plan: AbsenceSyncPlan) => {
+	const settings = await ctxDb(tx).query.orgSettings.findFirst({
+		where: eq(orgSettings.organizationId, tx.organizationId),
+		columns: { automationLockedThrough: true },
+	});
+	const wants = [...plan.add, ...plan.change];
+	const dates = wants.map((want) => want.date).sort();
+	const first = dates[0];
+	const last = dates.at(-1);
 	return {
-		synced: synced.flatMap((row) =>
-			row.absenceIoId ? [{ ...row, absenceIoId: row.absenceIoId }] : [],
-		),
-		manualAbsence,
-		workedSeconds: new Map(
-			worked.map((row) => [dayKey(row.userId, row.date), Number(row.seconds)]),
-		),
+		lockedThrough: settings?.automationLockedThrough ?? null,
+		workedSeconds:
+			first && last
+				? await readWorked(
+						tx,
+						and(
+							inArray(timeEntry.userId, [
+								...new Set(wants.map((w) => w.userId)),
+							]),
+							gte(timeEntry.date, first),
+							lte(timeEntry.date, last),
+						),
+					)
+				: new Map<string, number>(),
 	};
 };
 
@@ -359,18 +404,22 @@ const applyPlan = async (tx: Ctx, plan: AbsenceSyncPlan, tz: string) => {
 			);
 	}
 	for (const rows of chunks(plan.add)) {
-		await client.insert(timeEntry).values(
-			rows.map((row) => ({
-				organizationId: tx.organizationId,
-				userId: row.userId,
-				date: row.date,
-				projectId: null,
-				taskId: row.taskId,
-				description: row.description,
-				durationSeconds: row.durationSeconds,
-				absenceIoId: row.absenceIoId,
-			})),
-		);
+		// A row that a pass wrote since this plan was read is the same row.
+		await client
+			.insert(timeEntry)
+			.values(
+				rows.map((row) => ({
+					organizationId: tx.organizationId,
+					userId: row.userId,
+					date: row.date,
+					projectId: null,
+					taskId: row.taskId,
+					description: row.description,
+					durationSeconds: row.durationSeconds,
+					absenceIoId: row.absenceIoId,
+				})),
+			)
+			.onConflictDoNothing();
 	}
 	// The person's rest-of-day block gives way to the absence, or takes the
 	// freed hours back.
@@ -407,6 +456,36 @@ const recordFailure = async (ctx: Ctx, row: Connection, error: string) => {
 			target: { type: "absence_io", id: row.id, label: "absence.io" },
 			details: { error },
 		});
+	}
+};
+
+/** End a pass with an error. A dry run records nothing. */
+const failPass = async (
+	ctx: Ctx,
+	row: Connection,
+	dryRun: boolean,
+	error: string,
+): Promise<{ ok: false; error: string }> => {
+	if (!dryRun) await recordFailure(ctx, row, error);
+	return { ok: false, error };
+};
+
+/** Run one step of a pass. A throw ends the pass through `failPass`. */
+const guardPass = async <T>(
+	ctx: Ctx,
+	row: Connection,
+	dryRun: boolean,
+	step: () => Promise<T>,
+): Promise<{ ok: true; value: T } | { ok: false; error: string }> => {
+	try {
+		return { ok: true, value: await step() };
+	} catch (error) {
+		return failPass(
+			ctx,
+			row,
+			dryRun,
+			failMessage(error instanceof Error ? error : new Error("non-error")),
+		);
 	}
 };
 
@@ -534,27 +613,77 @@ const startPass = async (
 	};
 };
 
-/** The writes of a good pass and its state, in one transaction. */
+/** One pass at a time for an organization: "Sync now" and the job wait for
+ *  each other. Held until the transaction ends. */
+const lockOrganization = async (tx: Ctx) => {
+	const key = `absence-io:${tx.organizationId}`;
+	await ctxDb(tx).execute(
+		sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+	);
+};
+
+/** The pass would remove most of what it synced before: a wrong map or a
+ *  wrong read looks like this, so it waits for a person to confirm. */
+const breakerError = (
+	plan: AbsenceSyncPlan,
+	synced: SyncedRow[],
+	confirmed = false,
+) => {
+	const removing = plan.remove.length;
+	if (
+		confirmed ||
+		removing <= BREAKER_MIN_ROWS ||
+		removing * 2 <= synced.length
+	) {
+		return null;
+	}
+	return `${BREAKER_PREFIX} this pass would remove ${String(removing)} of ${String(synced.length)} synced days. Nothing was written. Use "Sync now" on the card to confirm.`;
+};
+
+/** A workspace may use absence.io for its holidays only, so the holiday set
+ *  still refreshes when no reason is mapped. Nothing else is written. */
+const refreshHolidaysOnly = async (ctx: Ctx, pass: PassContext) => {
+	try {
+		const users = await absenceSource().listUsers(pass.credentials);
+		const holidays = await readHolidays(pass.credentials, users);
+		if (!holidays) return;
+		await db
+			.update(absenceIoConnection)
+			.set({ holidays, holidaysFetchedAt: new Date() })
+			.where(eq(absenceIoConnection.id, pass.row.id));
+		ctxMemo(ctx).holidayCalendar = undefined;
+	} catch (error) {
+		console.error("[absence-io] could not read the users for the holidays", {
+			error: loggableError(error),
+		});
+	}
+};
+
+/** The writes of a good pass and its state, in one transaction. Returns the
+ *  plan that was applied: a day that no longer fits is held back out of it. */
 const commitPass = (
 	ctx: Ctx,
 	pass: PassContext,
 	done: {
 		plan: AbsenceSyncPlan;
-		counts: AbsenceIoCounts;
 		holidays: { date: string; name: string }[] | null;
 	},
 ) =>
 	withCtxTx(ctx, async (tx) => {
-		await applyPlan(tx, done.plan, pass.tz);
+		await lockOrganization(tx);
+		const plan = recheckPlan(done.plan, await readFresh(tx, done.plan));
+		const counts = countsOf(plan);
+		await applyPlan(tx, plan, pass.tz);
 		await ctxDb(tx)
 			.update(absenceIoConnection)
-			.set(settleState(done.plan, done.holidays))
+			.set(settleState(plan, done.holidays))
 			.where(eq(absenceIoConnection.id, pass.row.id));
-		const { added, changed, removed, replaced } = done.counts;
+		const { added, changed, removed, replaced } = counts;
 		// An unchanged pass writes no row; there is nothing to say.
 		if (added + changed + removed + replaced > 0) {
-			await recordPass(tx, pass.row, done.counts);
+			await recordPass(tx, pass.row, counts);
 		}
+		return { plan, counts };
 	});
 
 /** Tell each person whose absence days the pass added or removed, once. The
@@ -566,6 +695,7 @@ const notifyPeople = async (
 ) => {
 	const taskOfRow = new Map(synced.map((row) => [row.id, row.taskId]));
 	const notices = groupNotices({
+		replaced: plan.replaceManual,
 		added: plan.add,
 		removed: plan.remove.flatMap((row) => {
 			const taskId = taskOfRow.get(row.id);
@@ -583,10 +713,12 @@ const notifyPeople = async (
 			),
 		];
 		const [tasks, org] = await Promise.all([
-			db.query.task.findMany({
-				where: inArray(task.id, taskIds),
-				columns: { id: true, name: true },
-			}),
+			taskIds.length === 0
+				? []
+				: db.query.task.findMany({
+						where: inArray(task.id, taskIds),
+						columns: { id: true, name: true },
+					}),
 			db.query.organization.findFirst({
 				where: eq(organization.id, ctx.organizationId),
 				columns: { slug: true },
@@ -685,6 +817,8 @@ export const absenceIoService = {
 			lastRunAt: row.lastRunAt,
 			lastCounts: row.lastCounts,
 			lastError: row.lastError,
+			/** The last pass stopped at the mass-removal guard. */
+			needsConfirm: row.lastError?.startsWith(BREAKER_PREFIX) ?? false,
 			unmatched: row.unmatched,
 			heldBack: row.heldBack,
 			holidaysFetchedAt: row.holidaysFetchedAt,
@@ -751,16 +885,29 @@ export const absenceIoService = {
 		return { reasons };
 	},
 
-	/** Remove the key. Rows the sync wrote stay as ordinary rows. */
+	/** Remove the key. Rows the sync wrote stay as ordinary manual rows: the
+	 *  link is cleared, so a later connection cannot remove them. */
 	disconnect: async (ctx: Ctx) => {
 		await requireAdmin(ctx);
-		const removed = await db
-			.delete(absenceIoConnection)
-			.where(eq(absenceIoConnection.organizationId, ctx.organizationId))
-			.returning({ id: absenceIoConnection.id });
-		await db
-			.delete(absenceIoReason)
-			.where(eq(absenceIoReason.organizationId, ctx.organizationId));
+		const removed = await withCtxTx(ctx, async (tx) => {
+			const client = ctxDb(tx);
+			await client
+				.update(timeEntry)
+				.set({ absenceIoId: null })
+				.where(
+					and(
+						eq(timeEntry.organizationId, ctx.organizationId),
+						isNotNull(timeEntry.absenceIoId),
+					),
+				);
+			await client
+				.delete(absenceIoReason)
+				.where(eq(absenceIoReason.organizationId, ctx.organizationId));
+			return client
+				.delete(absenceIoConnection)
+				.where(eq(absenceIoConnection.organizationId, ctx.organizationId))
+				.returning({ id: absenceIoConnection.id });
+		});
 		ctxMemo(ctx).holidayCalendar = undefined;
 		for (const row of removed) {
 			await recordAudit(ctx, {
@@ -873,10 +1020,14 @@ export const absenceIoService = {
 		});
 	},
 
-	/** "Sync now": the scheduler's pass for one organization, on request. */
-	syncNow: async (ctx: Ctx, opts: { now?: Date } = {}) => {
+	/** "Sync now": the scheduler's pass for one organization, on request.
+	 *  `confirm` lets a pass that the mass-removal guard stopped go through. */
+	syncNow: async (ctx: Ctx, opts: { now?: Date; confirm?: boolean } = {}) => {
 		await requireAdmin(ctx);
-		return absenceIoService.syncOrganization(ctx, { now: opts.now });
+		return absenceIoService.syncOrganization(ctx, {
+			now: opts.now,
+			confirm: opts.confirm,
+		});
 	},
 
 	/**
@@ -888,7 +1039,7 @@ export const absenceIoService = {
 	 */
 	syncOrganization: async (
 		ctx: Ctx,
-		opts: { dryRun?: boolean; now?: Date } = {},
+		opts: { dryRun?: boolean; now?: Date; confirm?: boolean } = {},
 	): Promise<SyncResult> => {
 		const dryRun = opts.dryRun ?? false;
 		const started = await startPass(ctx, dryRun, opts.now ?? new Date());
@@ -896,33 +1047,33 @@ export const absenceIoService = {
 		const { pass } = started;
 		const { row, credentials } = pass;
 
-		let planned: Awaited<ReturnType<typeof planPass>>;
-		try {
-			planned = await planPass(ctx, pass, dryRun);
-		} catch (error) {
-			const message = failMessage(
-				error instanceof Error ? error : new Error("non-error thrown"),
-			);
-			if (!dryRun) await recordFailure(ctx, row, message);
-			return { ok: false, error: message };
+		// With no reason mapped the plan removes every synced row: refuse it.
+		if ((await mappedReasons(ctx)).size === 0) {
+			if (!dryRun) await refreshHolidaysOnly(ctx, pass);
+			return failPass(ctx, row, dryRun, NO_MAP_MESSAGE);
 		}
-		const { plan, history, users } = planned;
-		const counts = countsOf(plan);
-		if (dryRun) return { ok: true, dryRun, plan, counts, history };
+
+		const read = await guardPass(ctx, row, dryRun, () =>
+			planPass(ctx, pass, dryRun),
+		);
+		if (!read.ok) return read;
+		const planned = read.value;
+		const { history, users } = planned;
+		if (dryRun) {
+			const { plan } = planned;
+			return { ok: true, dryRun, plan, counts: countsOf(plan), history };
+		}
+		const stopped = breakerError(planned.plan, planned.synced, opts.confirm);
+		if (stopped) return failPass(ctx, row, false, stopped);
 
 		const holidays = await readHolidays(credentials, users);
-		try {
-			await commitPass(ctx, pass, { plan, counts, holidays });
-		} catch (error) {
-			const message = failMessage(
-				error instanceof Error ? error : new Error("non-error thrown"),
-			);
-			await recordFailure(ctx, row, message);
-			return { ok: false, error: message };
-		}
+		const written = await guardPass(ctx, row, false, () =>
+			commitPass(ctx, pass, { plan: planned.plan, holidays }),
+		);
+		if (!written.ok) return written;
 		// The pass may have stored a new holiday set; this Ctx read the old one.
 		ctxMemo(ctx).holidayCalendar = undefined;
-		await notifyPeople(ctx, plan, planned.synced);
-		return { ok: true, dryRun, plan, counts, history: null };
+		await notifyPeople(ctx, written.value.plan, planned.synced);
+		return { ok: true, dryRun, ...written.value, history: null };
 	},
 };
