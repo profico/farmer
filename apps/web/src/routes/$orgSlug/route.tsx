@@ -20,6 +20,7 @@ import { orgSlugFromPath } from "#/lib/org-path.ts";
 import { isOrgPlaceholder, withOrgSlug } from "#/lib/org-redirect.ts";
 import { assistantSettingsQuery } from "#/queries/assistant.ts";
 import { enterWorkspace } from "#/queries/entered.ts";
+import { queryKeys } from "#/queries/keys.ts";
 import { directoryQuery } from "#/queries/members.ts";
 
 // Nothing here has to reconcile the query cache with the workspace any more.
@@ -182,8 +183,13 @@ function OrgLayout() {
 		const previous = shownSlug.current;
 		if (previous === organization.slug) return;
 		shownSlug.current = organization.slug;
+		const families = new Set<string>(
+			Object.values(queryKeys(previous)).map((k) => k[0]),
+		);
 		queryClient.removeQueries({
-			predicate: (query) => query.queryKey[1] === previous,
+			predicate: (query) =>
+				families.has(String(query.queryKey[0])) &&
+				query.queryKey[1] === previous,
 		});
 	}, [organization.slug, queryClient]);
 
