@@ -241,6 +241,30 @@ export const ledgerByUser = async (
 	return new Map(rows.map((r) => [r.userId, Number(r.seconds)]));
 };
 
+/** Seconds per calendar day in a range for a scope, keyed by `YYYY-MM-DD`.
+ *  Days with no rows are absent from the map. */
+export const ledgerByDay = async (
+	ctx: Ctx,
+	range: DateRange,
+	scope: LedgerScope,
+	filter: LedgerFilter = {},
+): Promise<Map<string, number>> => {
+	let q = db
+		.select({ date: timeEntry.date, seconds: SECONDS })
+		.from(timeEntry)
+		.$dynamic();
+	if (scopeNeedsTaskJoin(scope)) {
+		q = q.innerJoin(task, eq(timeEntry.taskId, task.id));
+	}
+	if (filterNeedsProjectJoin(filter)) {
+		q = q.innerJoin(project, eq(timeEntry.projectId, project.id));
+	}
+	const rows = await q
+		.where(ledgerWhere(ctx, range, scope, filter))
+		.groupBy(timeEntry.date);
+	return new Map(rows.map((r) => [r.date, Number(r.seconds)]));
+};
+
 /** Seconds per project in a range for a scope, keyed by projectId.
  *
  *  Rows with no project are dropped rather than bucketed under "" — the close

@@ -202,25 +202,10 @@ export function AppShellLoadingSkeleton({
 	);
 }
 
-// Fixed bar heights, in px, for the "this week by day" placeholder — including
-// the two 2px stubs an unworked weekend leaves, so the row reads as a week of
-// logged time rather than as a chart of nothing.
-const DAY_BARS = [
-	{ day: "mon", height: 34 },
-	{ day: "tue", height: 48 },
-	{ day: "wed", height: 26 },
-	{ day: "thu", height: 41 },
-	{ day: "fri", height: 30 },
-	{ day: "sat", height: 2 },
-	{ day: "sun", height: 2 },
-];
-
 /**
- * The dashboard, which is the one screen the generic page placeholder was
- * wrong about: it isn't a header over a ruled list, it's a header over two
- * figures, a target rail, a week of bars, and the day's entries beside them.
- * The generic version put four ragged lines where the metrics were about to
- * land, so the screen didn't so much resolve as get replaced.
+ * The dashboard: a header, a band of three figures each over a 44px picture,
+ * and the day's entries beside the month's projects. The generic page
+ * placeholder is a header over a ruled list, which is not this screen.
  */
 export function DashboardLoadingSkeleton() {
 	return (
@@ -234,78 +219,40 @@ export function DashboardLoadingSkeleton() {
 				<Skeleton className="mt-4 h-6 w-64" />
 			</header>
 
-			<div className="-mx-(--island-px) mt-6 grid border-t border-b xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:divide-x">
+			<div className="-mx-(--island-px) mt-6 grid gap-px border-y bg-line2 @xl/page:grid-cols-3">
+				{["today", "this-week", "this-month"].map((key) => (
+					<div
+						key={key}
+						className="min-w-0 bg-background px-(--island-px) py-4"
+					>
+						<Skeleton className="h-2.5 w-20" />
+						{/* The figure is 26px, the picture 44px and the caption 17px: the
+						    same stack as a `StatTile`, so nothing shunts when it lands. */}
+						<Skeleton className="mt-3 h-[26px] w-24" />
+						<Skeleton className="mt-3 h-11 w-full" />
+						<Skeleton className="mt-2 h-[17px] w-40 max-w-full" />
+					</div>
+				))}
+			</div>
+
+			<div className="mt-7 grid gap-x-[calc(2*var(--island-px))] gap-y-8 @4xl/page:grid-cols-3">
+				<div className="min-w-0 @4xl/page:col-span-2">
+					<ListLoadingSkeleton rows={4} />
+				</div>
 				<div className="min-w-0">
-					<div className="grid grid-cols-2 divide-x border-b">
-						{["logged-today", "this-week"].map((key) => (
-							<div key={key} className="px-(--island-px) py-5">
-								{/* The figure is set at 30px/1, so the placeholder is that
-								    tall — a metric that arrives taller than its placeholder
-								    shunts everything under it down. */}
-								<Skeleton className="h-[30px] w-24" />
-								<Skeleton className="mt-2.5 h-2 w-20" />
+					<Skeleton className="h-2 w-32" />
+					<div className="mt-4 flex flex-col gap-3.5">
+						{ROW_WIDTHS.slice(0, 4).map((width) => (
+							<div key={width}>
+								<div className="flex justify-between gap-3">
+									<Skeleton className="h-3.5" style={{ width: `${width}%` }} />
+									<Skeleton className="h-3.5 w-10 shrink-0" />
+								</div>
+								<Skeleton className="mt-1.5 h-1.5 w-full rounded-full" />
 							</div>
 						))}
 					</div>
-
-					<div className="border-b px-(--island-px) py-4">
-						<div className="flex items-baseline justify-between gap-3">
-							<Skeleton className="h-2 w-40" />
-							<Skeleton className="h-2.5 w-24" />
-						</div>
-						{/* The rail itself, unfilled — it's a 2px hairline either way, so
-						    there is nothing to stand in for. */}
-						<div className="bar mt-3" />
-					</div>
-
-					<div className="border-b px-(--island-px) py-4">
-						<Skeleton className="h-2 w-28" />
-						<div className="mt-3.5 flex gap-2">
-							{DAY_BARS.map(({ day, height }) => (
-								<div
-									key={day}
-									className="flex min-w-0 flex-1 basis-0 flex-col items-center gap-2 py-1"
-								>
-									<div className="flex h-12 w-full items-end justify-center">
-										<Skeleton
-											className="w-full max-w-6 rounded-[2px]"
-											style={{ height }}
-										/>
-									</div>
-									<Skeleton className="h-2 w-6" />
-								</div>
-							))}
-						</div>
-					</div>
 				</div>
-
-				<div className="min-w-0 pt-4 pb-1.5">
-					<div className="mb-1 px-(--island-px)">
-						<Skeleton className="h-2 w-24" />
-					</div>
-					{ROW_WIDTHS.slice(0, 3).map((width) => (
-						<div
-							key={width}
-							className="flex items-start gap-3 px-(--island-px) py-3"
-						>
-							<Skeleton className="mt-1.5 size-2 shrink-0 rounded-full" />
-							<div className="min-w-0 flex-1">
-								<Skeleton className="h-3.5" style={{ maxWidth: `${width}%` }} />
-								<Skeleton
-									className="mt-1.5 h-3"
-									style={{ maxWidth: `${width - 14}%` }}
-								/>
-							</div>
-							<Skeleton className="mt-0.5 h-3.5 w-12 shrink-0" />
-						</div>
-					))}
-				</div>
-			</div>
-
-			{/* "View full calendar" — the screen's last line, and the reason the
-			    island ends where it does. */}
-			<div className="mt-5">
-				<Skeleton className="h-4 w-44" />
 			</div>
 		</div>
 	);

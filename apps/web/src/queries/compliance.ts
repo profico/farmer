@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import {
+	getMyMonthPace,
 	getMyTargets,
 	getPingStates,
 	getTrackingReport,
@@ -45,4 +46,13 @@ export const myTargetsQuery = (org: string, today: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "my-targets", today],
 		queryFn: () => getMyTargets(),
+	});
+
+// The month tile's pace line and the projects list beside it. Under the same
+// time-entries root as `myTargetsQuery`, so every save that refreshes the
+// targets refreshes this one.
+export const myMonthPaceQuery = (org: string, today: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "my-month-pace", today],
+		queryFn: () => getMyMonthPace(),
 	});
