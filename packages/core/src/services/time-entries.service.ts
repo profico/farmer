@@ -55,6 +55,7 @@ import {
 } from "../lib/time";
 import { UserFacingError } from "../lib/user-facing-error";
 import {
+	absenceDaySeconds,
 	type HolidayLookup,
 	MAX_DAY_SECONDS,
 	type WorkingHoursDay,
@@ -83,7 +84,7 @@ import type {
 import { AccessError } from "./access.service";
 import { diffFields, recordAudit } from "./audit";
 import { shownNameOf } from "./claim-name";
-import { ctxAccess, ctxDb, ctxTimezone, withCtxTx } from "./context";
+import { ctxAccess, ctxDb, ctxTimezone, personCtx, withCtxTx } from "./context";
 import {
 	computeDayFillSeconds,
 	recomputeDayFill,
@@ -131,7 +132,7 @@ import {
 } from "./pr-reviews";
 import { recurringBlockRulesService } from "./recurring-block-rules.service";
 import { tasksService } from "./tasks.service";
-import { CTX_MEMO, type Ctx, type CtxMemo } from "./types";
+import type { Ctx } from "./types";
 import { workingHoursService } from "./working-hours.service";
 
 /**
@@ -2261,29 +2262,6 @@ export const assertDayHasRoom = async (
 	}
 };
 
-/**
- * A Ctx for another person in the caller's organization, for the one write
- * that touches somebody else's day: a PM correcting their absence.
- *
- * It carries the caller's transaction, so the absence write and the fill block
- * it resizes land together, and the org timezone, which is the same for both.
- * It deliberately does NOT carry the caller's Access: that picture is the PM's,
- * and nothing done on the person's behalf may answer a question with it.
- */
-const personCtx = (ctx: Ctx, userId: string): Ctx => {
-	const person: Ctx = { organizationId: ctx.organizationId, userId };
-	const memo = ctx[CTX_MEMO];
-	if (memo) {
-		Object.defineProperty(person, CTX_MEMO, {
-			value: { timezone: memo.timezone, tx: memo.tx } satisfies CtxMemo,
-			enumerable: false,
-			writable: true,
-			configurable: true,
-		});
-	}
-	return person;
-};
-
 /** One audit row for a PM's absence write on ANOTHER person's day. Written
  *  through the caller's own Ctx (the PM is the actor), never `personCtx`. A
  *  person's own absence is their own time and is not recorded. */
@@ -3995,19 +3973,19 @@ export const timeEntriesService = {
 				skipped.push({ date, reason: "public holiday" });
 				continue;
 			}
-			// The zero check comes BEFORE the snap, not after: `snapToQuarterHour`
-			// has a 15-minute floor (so a 3-minute meeting becomes a real block
-			// rather than vanishing), which turns "this person does not work
-			// Saturdays" into a quarter hour of vacation booked on a Saturday.
-			const targetSeconds = targetSecondsFor(workingHours, date, tz, holidays);
-			if (targetSeconds === 0) {
+			// Snapped (zero check first) because a schedule is stored as two clock
+			// times and can describe a day that is not a whole number of quarter
+			// hours, which every other duration in the system is.
+			const durationSeconds = absenceDaySeconds(
+				workingHours,
+				date,
+				tz,
+				holidays,
+			);
+			if (durationSeconds === 0) {
 				skipped.push({ date, reason: "not a working day for this person" });
 				continue;
 			}
-			// Snapped because a schedule is stored as two clock times and can
-			// describe a day that is not a whole number of quarter hours, which
-			// every other duration in the system is.
-			const durationSeconds = snapToQuarterHour(targetSeconds);
 			if (alreadyOff.has(date)) {
 				skipped.push({ date, reason: "absence already logged" });
 				continue;

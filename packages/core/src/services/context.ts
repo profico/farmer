@@ -89,6 +89,30 @@ export const requireAdmin = async (ctx: Ctx): Promise<Access> => {
 	return access;
 };
 
+/**
+ * A Ctx for another person in the caller's organization, for a write that
+ * touches somebody else's day: a PM correcting their absence, the absence.io
+ * sync.
+ *
+ * It carries the caller's transaction, so the absence write and the fill block
+ * it resizes land together, and the org timezone, which is the same for both.
+ * It deliberately does NOT carry the caller's Access: that picture is the PM's,
+ * and nothing done on the person's behalf may answer a question with it.
+ */
+export const personCtx = (ctx: Ctx, userId: string): Ctx => {
+	const person: Ctx = { organizationId: ctx.organizationId, userId };
+	const memo = ctx[CTX_MEMO];
+	if (memo) {
+		Object.defineProperty(person, CTX_MEMO, {
+			value: { timezone: memo.timezone, tx: memo.tx } satisfies CtxMemo,
+			enumerable: false,
+			writable: true,
+			configurable: true,
+		});
+	}
+	return person;
+};
+
 /** The raw memo slot, for a service that owns a per-Ctx cache of its own
  *  (today: `holidays.service`). Everything else should go through one of the
  *  named helpers above rather than reaching in here. */
