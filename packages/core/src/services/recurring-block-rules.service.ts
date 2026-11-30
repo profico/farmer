@@ -45,6 +45,7 @@ import {
 	assertProjectInOrg,
 	assertTaskAvailable,
 } from "./guards";
+import { holidaysService } from "./holidays.service";
 import { orgSettingsService } from "./org-settings.service";
 import { tasksService } from "./tasks.service";
 import type { Ctx } from "./types";
@@ -684,9 +685,14 @@ export const recurringBlockRulesService = {
 		// with 8h of vacation plus the daily break.
 		//
 		// Any absence counts, not only a full day of it: the materializer has no
-		// way to tell which half of a half day was worked.
+		// way to tell which half of a half day was worked. An enabled public
+		// holiday is a day off too.
+		const holidays = await holidaysService.holidaySetForRange(ctx, from, to);
 		const daysOff = [
-			...new Set(held.filter((e) => e.task.isAbsence).map((e) => e.date)),
+			...new Set([
+				...held.filter((e) => e.task.isAbsence).map((e) => e.date),
+				...holidays.keys(),
+			]),
 		];
 		const takenBack =
 			daysOff.length === 0
