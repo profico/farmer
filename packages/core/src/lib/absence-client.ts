@@ -112,7 +112,7 @@ type AbsenceFilter = {
 	end?: { $gte: string };
 	_id?: { $in: string[] };
 };
-type AbsenceQuery = { filter: AbsenceFilter; relations?: string[] };
+type AbsenceQuery = { filter: AbsenceFilter };
 type Page = z.infer<typeof pageSchema>;
 
 const postOnce = async (
@@ -215,7 +215,6 @@ export const absenceClient = {
 					start: { $lte: startOfDay(query.to) },
 					end: { $gte: startOfDay(query.from) },
 				},
-				relations: ["assignedToId", "reasonId"],
 			},
 			absenceSchema,
 		);
