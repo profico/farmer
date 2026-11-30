@@ -415,11 +415,11 @@ export function WeekView({
 			{/* Gutter reserved: the table's columns are percentage-width, so a week
 			    that overflows and one that doesn't would lay them out 10px apart
 			    and shift every column on each navigation. */}
-			<div className="scrollbar-stable -mx-4 mt-5 min-h-0 flex-1 overflow-auto sm:-mx-8">
+			<div className="scrollbar-stable -mx-(--island-px) mt-5 min-h-0 flex-1 overflow-auto">
 				<table ref={gridRef} className="w-full min-w-[900px] border-collapse">
 					<thead>
 						<tr className="border-b">
-							<th className="w-[34%] px-4 py-2 text-left sm:pl-8" />
+							<th className="w-[34%] px-4 py-2 text-left sm:pl-(--island-px)" />
 							<th className="w-10" />
 							{dates.map((date) => {
 								const holidayName = holidays.get(date);
@@ -452,7 +452,9 @@ export function WeekView({
 									</th>
 								);
 							})}
-							<th className="eyebrow px-3 py-2 text-right sm:pr-8">Total</th>
+							<th className="eyebrow px-3 py-2 text-right sm:pr-(--island-px)">
+								Total
+							</th>
 							<th className="w-8" />
 						</tr>
 					</thead>
@@ -478,7 +480,7 @@ export function WeekView({
 									key={row.key}
 									className="border-b border-line2 transition-colors duration-(--dur-fast) hover:bg-[var(--sel)]"
 								>
-									<td className="px-4 py-2 sm:pl-8">
+									<td className="px-4 py-2 sm:pl-(--island-px)">
 										<div className="flex items-start gap-2">
 											<EntryMark
 												project={row.project}
@@ -590,7 +592,7 @@ export function WeekView({
 											</td>
 										);
 									})}
-									<td className="mono px-3 py-2 text-right text-sm sm:pr-8">
+									<td className="mono px-3 py-2 text-right text-sm sm:pr-(--island-px)">
 										{rowTotal > 0 ? (
 											formatClock(rowTotal)
 										) : (
@@ -618,7 +620,10 @@ export function WeekView({
 						})}
 						{rows.length === 0 && (
 							<tr>
-								<td colSpan={dates.length + 4} className="px-4 py-10 sm:px-8">
+								<td
+									colSpan={dates.length + 4}
+									className="px-(--island-px) py-10"
+								>
 									<p className="h2">Nothing logged this week</p>
 									<p className="lede mt-2">Add a row to start filling it in.</p>
 								</td>
@@ -627,14 +632,14 @@ export function WeekView({
 					</tbody>
 					<tfoot>
 						<tr>
-							<td className="px-4 py-3.5 sm:pl-8" />
+							<td className="px-4 py-3.5 sm:pl-(--island-px)" />
 							<td />
 							{dates.map((date) => (
 								<td key={date} className="mono px-1 py-3.5 text-center text-sm">
 									{formatClock(dayTotals.get(date) ?? 0)}
 								</td>
 							))}
-							<td className="mono px-3 py-3.5 text-right text-md sm:pr-8">
+							<td className="mono px-3 py-3.5 text-right text-md sm:pr-(--island-px)">
 								{formatClock(weekTotal)}
 							</td>
 							<td />
@@ -646,7 +651,7 @@ export function WeekView({
 			{/* Bleeds to the island's edge like the grid above it — this rule used to
 			    stop at the padding while the table's did not. Same footer geometry
 			    as Day, so stepping between the two tabs doesn't move the rule. */}
-			<div className="-mx-4 -mb-4 flex h-(--footer-h) shrink-0 items-center gap-2 border-t px-4 sm:-mx-8 sm:-mb-7 sm:px-8">
+			<div className="-mx-(--island-px) -mb-(--island-py) flex h-(--footer-h) shrink-0 items-center gap-2 border-t px-(--island-px)">
 				<AddRowDialog
 					existingKeys={new Set(rows.map((r) => r.key))}
 					onAdd={(row) => setDraftRows((current) => [...current, row])}

@@ -295,7 +295,7 @@ const measureColumns = (
 };
 
 /** Compact, and deliberately NOT `components/ui/table.tsx`: that one bleeds to
- *  its island's edges and carries 32px gutters, which is right for a screen
+ *  its island's edges and carries island-wide gutters, which is right for a screen
  *  whose subject is the table and wrong for four rows inside a sentence. Same
  *  tokens, so it still reads as the same furniture. */
 function AnswerTable({

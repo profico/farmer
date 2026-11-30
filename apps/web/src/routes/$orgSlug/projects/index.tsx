@@ -298,7 +298,7 @@ function ProjectsPage() {
 						/>
 					</div>
 				) : active.length === 0 && archived.length === 0 ? (
-					<p className="border-t px-4 py-8 text-base text-muted-foreground sm:px-8">
+					<p className="border-t px-(--island-px) py-8 text-base text-muted-foreground">
 						No projects match your search.
 					</p>
 				) : (

@@ -77,7 +77,7 @@ export function WorkingHoursRow({ day }: { day: WorkingHoursDay }) {
 		// tinted rows out of seven is not a highlight, it's a background.
 		<div
 			className={cn(
-				"flex min-h-8 items-center gap-3 px-4 py-2.5 sm:px-8",
+				"flex min-h-8 items-center gap-3 px-(--island-px) py-2.5",
 				!day.enabled && "text-muted-foreground",
 			)}
 		>

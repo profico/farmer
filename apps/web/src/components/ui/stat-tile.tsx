@@ -38,8 +38,8 @@ import { cn } from "#/lib/utils.ts";
  *  these went three-across at 640px, where the band is 380px — three figures in
  *  a row, each clipped mid-digit. */
 const COLUMNS = {
-	2: "@xl/page:grid-cols-2 [--stat-tile-px:2rem] [--stat-value-size:26px]",
-	3: "@xl/page:grid-cols-3 [--stat-tile-px:2rem] [--stat-value-size:26px]",
+	2: "@xl/page:grid-cols-2 [--stat-tile-px:var(--island-px)] [--stat-value-size:26px]",
+	3: "@xl/page:grid-cols-3 [--stat-tile-px:var(--island-px)] [--stat-value-size:26px]",
 	4: "@xl/page:grid-cols-2 @4xl/page:grid-cols-4 [--stat-tile-px:1.5rem] [--stat-value-size:22px]",
 } as const satisfies Record<2 | 3 | 4, string>;
 
@@ -56,7 +56,7 @@ export function StatTiles({
 		<div
 			data-slot="stat-tiles"
 			className={cn(
-				"-mx-4 grid gap-px border-y border-line bg-line2 sm:-mx-8",
+				"-mx-(--island-px) grid gap-px border-y border-line bg-line2",
 				COLUMNS[columns],
 				className,
 			)}

@@ -211,11 +211,11 @@ function OrgHome() {
 			    band's own division rather than at some width of its own — the week
 			    chart sits under "This month", which is the figure it explains.
 
-			    The gutter is 64px because that is the width at which the two
-			    grids agree. `StatTiles` bleeds 32px each side and pads each cell
-			    32px, so its third cell's text starts at `2W/3 + 128/3` from the
+			    The gutter is twice `--island-px`, because that is the width at which
+			    the two grids agree. `StatTiles` bleeds p each side and pads each cell
+			    p, so its third cell's text starts at `2W/3 + 4p/3` from the
 			    content edge; a three-column grid with gutter g starts its third
-			    column at `2W/3 + 2g/3`. Those are equal at g = 64, at every
+			    column at `2W/3 + 2g/3`. Those are equal at g = 2p, at every
 			    width — so "This week by day" sits exactly under "This month"
 			    rather than near it. Change the tiles' padding and this number
 			    changes with it.
@@ -223,14 +223,14 @@ function OrgHome() {
 			    **One vertical rule divides them, and it is the band's own rule
 			    turned a corner.** It hangs from the hairline that closes the band
 			    (`@4xl/page:-mt-7 @4xl/page:pt-7`) and runs to the island's bottom edge
-			    (`@4xl/page:-mb-7`, the island's own bottom padding), so the two halves of
+			    (`@4xl/page:-mb-(--island-py)`, the island's own bottom padding), so the two halves of
 			    the screen are separated for their whole height rather than for as
-			    far as the shorter one happens to reach. `@4xl/page:-mr-8` widens the left
-			    column by half the 64px gutter, which is what puts the rule at the
-			    gutter's centre; `@4xl/page:pr-8` pads the text back off it. The chart's
+			    far as the shorter one happens to reach. `@4xl/page:-mr-(--island-px)` widens the left
+			    column by half the gutter, which is what puts the rule at the
+			    gutter's centre; `@4xl/page:pr-(--island-px)` pads the text back off it. The chart's
 			    baseline and its target rule are axes, not page furniture. */}
-			<div className="mt-7 grid gap-x-16 gap-y-8 @4xl/page:flex-1 @4xl/page:grid-cols-3">
-				<div className="min-w-0 @4xl/page:col-span-2 @4xl/page:-mt-7 @4xl/page:-mr-8 @4xl/page:-mb-7 @4xl/page:border-r @4xl/page:border-line2 @4xl/page:pt-7 @4xl/page:pr-8 @4xl/page:pb-7">
+			<div className="mt-7 grid gap-x-[calc(2*var(--island-px))] gap-y-8 @4xl/page:flex-1 @4xl/page:grid-cols-3">
+				<div className="min-w-0 @4xl/page:col-span-2 @4xl/page:-mt-7 @4xl/page:-mr-(--island-px) @4xl/page:-mb-(--island-py) @4xl/page:border-r @4xl/page:border-line2 @4xl/page:pt-7 @4xl/page:pr-(--island-px) @4xl/page:pb-(--island-py)">
 					<SelectedDayEntries
 						entries={selectedEntries}
 						total={selectedTotal}

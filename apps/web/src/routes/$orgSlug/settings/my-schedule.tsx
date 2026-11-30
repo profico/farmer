@@ -38,18 +38,18 @@ function MySchedulePage() {
 
 			{/* A standard band, with one deviation the vocabulary supports: the
 			    body un-pads itself back to the island edge, because its rows are a
-			    ruled list. That is the same `-mx-4 sm:-mx-8` a bleeding <Table>
+			    ruled list. That is the same `-mx-(--island-px)` a bleeding <Table>
 			    carries, so the two read as one construct. */}
 			<PageSection
 				title="Working hours"
-				contentClassName="-mx-4 border-t border-line2 sm:-mx-8"
+				contentClassName="-mx-(--island-px) border-t border-line2"
 			>
 				<div className="divide-y divide-line2">
 					{orderedDays.map(
 						(day) => day && <WorkingHoursRow key={day.dayOfWeek} day={day} />,
 					)}
 				</div>
-				<div className="border-t border-line2 px-4 py-4 sm:px-8">
+				<div className="border-t border-line2 px-(--island-px) py-4">
 					<Link
 						to="/$orgSlug/settings/recurring-blocks"
 						params={{ orgSlug: organization.slug }}

@@ -98,6 +98,7 @@ export function PromptBar({
 	autoFocus,
 	focusKey,
 	restore,
+	flat,
 }: {
 	/**
 	 * Sends the draft. Resolving FALSE means the message never reached the
@@ -114,6 +115,8 @@ export function PromptBar({
 	/** A text to put back, as after a send that never landed. A new object
 	 *  each time. */
 	restore?: { text: string } | null;
+	/** For a side panel: no lift shadow, and a card radius instead of a pill. */
+	flat?: boolean;
 }) {
 	const [draft, setDraft] = useState("");
 	const [dismissed, setDismissed] = useState(false);
@@ -308,7 +311,8 @@ export function PromptBar({
 				    what makes that pass legible instead of just overlapping. */}
 				<div
 					className={cn(
-						"relative isolate flex flex-col gap-1.5 overflow-hidden rounded-[22px] border border-line p-2 shadow-lift",
+						"relative isolate flex flex-col gap-1.5 overflow-hidden border border-line p-2",
+						{ "rounded-[14px]": flat, "rounded-[22px] shadow-lift": !flat },
 						"bg-[color-mix(in_srgb,var(--surface)_82%,transparent)] backdrop-blur-xl",
 						"transition-[border-color] duration-(--dur-base) focus-within:border-line-strong",
 					)}

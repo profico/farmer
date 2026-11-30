@@ -11,10 +11,10 @@ import { cn } from "#/lib/utils.ts";
  *
  * That geometry lives here rather than at the call sites. It used to be written
  * out by hand in ten places and had split into two dialects: five screens
- * carried the full `-mx-4 border-y sm:-mx-8` bleed plus `pl-8` gutters, while
+ * carried the full `-mx-(--island-px) border-y` bleed plus island-wide gutters, while
  * Clients, Tasks and Hour fund wrapped a bare `<Table>` in a bleeding div and so
  * kept the default `px-2` cells — their first column landed 8px off the island
- * edge instead of 32px, which is the "way nicer padding" difference between
+ * edge instead of a full padding, which is the "way nicer padding" difference between
  * those screens and Holidays.
  */
 function Table({
@@ -56,7 +56,7 @@ function Table({
 			className={cn(
 				"relative",
 				!stickyHeader && "overflow-x-auto",
-				bleed && "-mx-4 border-y sm:-mx-8",
+				bleed && "-mx-(--island-px) border-y",
 				containerClassName,
 			)}
 		>
@@ -64,7 +64,7 @@ function Table({
 				data-slot="table"
 				className={cn(
 					"w-full caption-bottom text-base",
-					"[&>*>tr>:first-child]:pl-4 [&>*>tr>:last-child]:pr-4 sm:[&>*>tr>:first-child]:pl-8 sm:[&>*>tr>:last-child]:pr-8",
+					"[&>*>tr>:first-child]:pl-(--island-px) [&>*>tr>:last-child]:pr-(--island-px)",
 					stickyHeader &&
 						"[&>thead>tr]:border-b-0 [&>thead_th]:sticky [&>thead_th]:top-0 [&>thead_th]:z-20 [&>thead_th]:bg-background [&>thead_th]:shadow-[inset_0_1px_0_var(--color-border),inset_0_-1px_0_var(--color-border)]",
 					className,
@@ -88,14 +88,14 @@ function Table({
  * The bottom bleeds too, and gives the island's padding back inside: rows then
  * run under the island's bottom edge instead of being cut off a padding's
  * height above it, and the end of the list still has room below its last row.
- * The values are `island-pad`'s (1rem, then 1.75rem from `sm`).
+ * The values are the island's `--island-px` and `--island-py`.
  */
 function TableScroll({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="table-scroll"
 			className={cn(
-				"-mx-4 -mb-4 min-h-0 flex-1 overflow-y-auto pb-4 sm:-mx-8 sm:-mb-7 sm:pb-7",
+				"-mx-(--island-px) -mb-(--island-py) min-h-0 flex-1 overflow-y-auto pb-(--island-py)",
 				className,
 			)}
 			{...props}

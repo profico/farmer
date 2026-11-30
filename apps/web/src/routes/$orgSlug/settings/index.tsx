@@ -154,10 +154,10 @@ function SettingsIndex() {
 			    band sized for a 240px rail reads as a fragment in a page's measure.
 
 			    Bled to the island's own edges, so its rule ends where a
-			    `PageSection`'s does — the numbers are `.island-pad`'s, and the
+			    `PageSection`'s does — the number is the island's `--island-px`, and the
 			    inner margin it hands back is the same pair. This renders below
 			    `md` only, so the `sm` step is the only one it can meet. */}
-			<ContributorsCard className="mt-2 -mx-4 sm:-mx-8 sm:[--colophon-px:2rem] md:hidden" />
+			<ContributorsCard className="mt-2 -mx-(--island-px) sm:[--colophon-px:var(--island-px)] md:hidden" />
 		</Page>
 	);
 }

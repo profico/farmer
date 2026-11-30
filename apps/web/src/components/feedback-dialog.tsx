@@ -64,6 +64,13 @@ function isSupported(question: Survey["questions"][number]) {
 	);
 }
 
+/** The bug choice is selected until the person picks another. */
+function defaultChoice(question: Survey["questions"][number]) {
+	return question.type === SurveyQuestionType.SingleChoice
+		? question.choices.find((choice) => /bug/i.test(choice))
+		: undefined;
+}
+
 /** The person property that marks a response, as the SDK writes it. */
 function respondedKey(survey: Survey) {
 	const iteration = survey.current_iteration;
@@ -130,8 +137,10 @@ export function FeedbackDialog({
 			? [{ ...question, id: question.id }]
 			: [],
 	);
+	const answerOf = (question: (typeof questions)[number]) =>
+		answers[question.id] ?? defaultChoice(question);
 	const complete = questions.every(
-		(question) => question.optional || answers[question.id]?.trim(),
+		(question) => question.optional || answerOf(question)?.trim(),
 	);
 
 	const submit = (event: React.SyntheticEvent) => {
@@ -141,7 +150,7 @@ export function FeedbackDialog({
 		const responses = questions.map((question) => ({
 			id: question.id,
 			question: question.question,
-			response: answers[question.id]?.trim() || undefined,
+			response: answerOf(question)?.trim() || undefined,
 		}));
 		posthog.capture(SurveyEventName.SENT, {
 			// First, so a context key cannot replace a survey property.
@@ -193,8 +202,8 @@ export function FeedbackDialog({
 									{question.choices.map((choice) => (
 										<SegmentedControlItem
 											key={choice}
-											aria-pressed={answers[question.id] === choice}
-											active={answers[question.id] === choice}
+											aria-pressed={answerOf(question) === choice}
+											active={answerOf(question) === choice}
 											onClick={() =>
 												setAnswers((prev) => ({
 													...prev,
