@@ -16,16 +16,19 @@ import {
 	absenceIoConnection,
 	absenceIoReason,
 } from "../db/schema/absence";
+import { organization } from "../db/schema/auth";
 import { task, timeEntry } from "../db/schema/domain";
 import {
 	AbsenceIoError,
 	type AbsenceIoCredentials,
 } from "../lib/absence-client";
+import { groupNotices, noticeText } from "../lib/absence-sync-notice";
 import {
 	type AbsenceSyncPlan,
 	type HistoryRow,
 	type PlanAbsence,
 	type PlanInput,
+	type SyncedRow,
 	dayKey,
 	historyCheck,
 	planAbsenceSync,
@@ -48,6 +51,7 @@ import {
 import { diffFields, recordAudit } from "./audit";
 import {
 	ctxDb,
+	ctxMemo,
 	ctxTimezone,
 	personCtx,
 	requireAdmin,
@@ -56,6 +60,7 @@ import {
 import { recomputeDayFill } from "./day-fill";
 import { holidaysService } from "./holidays.service";
 import { membersService } from "./members.service";
+import { notify } from "./notify";
 import { orgSettingsService } from "./org-settings.service";
 import { absenceSource } from "./ports";
 import type { Ctx } from "./types";
@@ -462,7 +467,12 @@ const planPass = async (ctx: Ctx, pass: PassContext, withHistory: boolean) => {
 				farmerAbsence: await readFarmerHistory(ctx, syncStart),
 			})
 		: null;
-	return { plan: planAbsenceSync(input), history, users: remote.users };
+	return {
+		plan: planAbsenceSync(input),
+		history,
+		users: remote.users,
+		synced: local.synced,
+	};
 };
 
 const readFarmerHistory = (ctx: Ctx, syncStart: string) =>
@@ -546,6 +556,62 @@ const commitPass = (
 			await recordPass(tx, pass.row, done.counts);
 		}
 	});
+
+/** Tell each person whose absence days the pass added or removed, once. The
+ *  pass is committed already, so a failure here is logged and nothing else. */
+const notifyPeople = async (
+	ctx: Ctx,
+	plan: AbsenceSyncPlan,
+	synced: SyncedRow[],
+) => {
+	const taskOfRow = new Map(synced.map((row) => [row.id, row.taskId]));
+	const notices = groupNotices({
+		added: plan.add,
+		removed: plan.remove.flatMap((row) => {
+			const taskId = taskOfRow.get(row.id);
+			return taskId ? [{ userId: row.userId, taskId }] : [];
+		}),
+	});
+	if (notices.size === 0) return;
+	try {
+		const taskIds = [
+			...new Set(
+				[...notices.values()].flatMap((notice) => [
+					...notice.added.keys(),
+					...notice.removed.keys(),
+				]),
+			),
+		];
+		const [tasks, org] = await Promise.all([
+			db.query.task.findMany({
+				where: inArray(task.id, taskIds),
+				columns: { id: true, name: true },
+			}),
+			db.query.organization.findFirst({
+				where: eq(organization.id, ctx.organizationId),
+				columns: { slug: true },
+			}),
+		]);
+		const names = new Map(tasks.map((row) => [row.id, row.name]));
+		for (const [userId, notice] of notices) {
+			await notify(
+				{ organizationId: ctx.organizationId, userId },
+				{
+					kind: "absence-synced",
+					title: "Your time off changed",
+					body: noticeText(notice, (id) => names.get(id) ?? "time off"),
+					url: org ? `/${org.slug}/time` : undefined,
+					tag: "absence-synced",
+				},
+			);
+		}
+	} catch (error) {
+		console.error("[absence-io] could not tell people about the pass", {
+			organizationId: ctx.organizationId,
+			error: loggableError(error),
+		});
+	}
+};
 
 const assertAbsenceTasks = async (ctx: Ctx, taskIds: string[]) => {
 	if (taskIds.length === 0) return;
@@ -695,6 +761,7 @@ export const absenceIoService = {
 		await db
 			.delete(absenceIoReason)
 			.where(eq(absenceIoReason.organizationId, ctx.organizationId));
+		ctxMemo(ctx).holidayCalendar = undefined;
 		for (const row of removed) {
 			await recordAudit(ctx, {
 				kind: "absence_io.disconnected",
@@ -782,6 +849,7 @@ export const absenceIoService = {
 			.update(absenceIoConnection)
 			.set({ ...input, updatedAt: new Date() })
 			.where(eq(absenceIoConnection.id, row.id));
+		ctxMemo(ctx).holidayCalendar = undefined;
 		const changes = diffFields(row, { ...row, ...input }, [
 			"syncStart",
 			"manualMode",
@@ -852,6 +920,9 @@ export const absenceIoService = {
 			await recordFailure(ctx, row, message);
 			return { ok: false, error: message };
 		}
+		// The pass may have stored a new holiday set; this Ctx read the old one.
+		ctxMemo(ctx).holidayCalendar = undefined;
+		await notifyPeople(ctx, plan, planned.synced);
 		return { ok: true, dryRun, plan, counts, history: null };
 	},
 };

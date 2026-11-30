@@ -81,6 +81,7 @@ import type {
 	UpdateTimeEntryInput,
 	UseCalendarValuesInput,
 } from "../schema/time-entries";
+import { assertNotSynced, syncedEntryIds } from "./absence-io-block";
 import { AccessError } from "./access.service";
 import { diffFields, recordAudit } from "./audit";
 import { shownNameOf } from "./claim-name";
@@ -2867,6 +2868,7 @@ export const timeEntriesService = {
 			),
 		});
 		if (!existing) throw new Error("Time entry not found");
+		await assertNotSynced(ctx, [existing.id]);
 
 		// Commits and pull request events are evidence of work on the day they
 		// happened. An entry holding them stays on that day: moved, it would
@@ -3041,6 +3043,7 @@ export const timeEntriesService = {
 			},
 		});
 		if (!existing) throw new Error("Time entry not found");
+		await assertNotSynced(ctx, [existing.id]);
 
 		await assertProjectInOrg(ctx, input.projectId);
 		const access = await ctxAccess(ctx);
@@ -3186,6 +3189,7 @@ export const timeEntriesService = {
 			columns: { id: true, calendarEventId: true },
 		});
 		if (!existing) throw new Error("Time entry not found");
+		await assertNotSynced(ctx, [existing.id]);
 
 		const [updated] = await db
 			.update(timeEntry)
@@ -3231,6 +3235,7 @@ export const timeEntriesService = {
 			},
 		});
 		if (!existing) throw new Error("Time entry not found");
+		await assertNotSynced(ctx, [existing.id]);
 
 		// A fill block claims the rest of the working day, so its length is
 		// derived rather than entered — `recomputeDayFill` below would overwrite
@@ -3378,6 +3383,7 @@ export const timeEntriesService = {
 
 	/** Overtime is purely manual — this is the only thing that ever sets it. */
 	setOvertime: async (ctx: Ctx, input: SetTimeEntryOvertimeInput) => {
+		await assertNotSynced(ctx, [input.timeEntryId]);
 		const [updated] = await db
 			.update(timeEntry)
 			.set({ overtime: input.overtime, updatedAt: new Date() })
@@ -3399,6 +3405,7 @@ export const timeEntriesService = {
 	remove: async (ctx: Ctx, timeEntryId: string) => {
 		return withCtxTx(ctx, async (txCtx) => {
 			const tx = ctxDb(txCtx);
+			await assertNotSynced(txCtx, [timeEntryId]);
 			// Before the delete: the attachments cascade with the row.
 			const heldReviews = await reviewsHeldBy(txCtx, timeEntryId);
 			const holdsEvidence = await holdsCommitEvidence(txCtx, timeEntryId);
@@ -3526,6 +3533,10 @@ export const timeEntriesService = {
 				),
 				orderBy: [asc(timeEntry.createdAt)],
 			});
+			await assertNotSynced(
+				txCtx,
+				matches.map((row) => row.id),
+			);
 
 			const tz = await ctxTimezone(txCtx);
 			const [primary, ...duplicates] = matches;
@@ -3605,6 +3616,7 @@ export const timeEntriesService = {
 	 *    day assembler makes this shape).
 	 *  - Copying twice is a no-op. An entry whose (project, task, duration, note)
 	 *    is already on the target day is skipped.
+	 *  - A row that absence.io booked is skipped while the workspace is connected.
 	 *  - The result must fit in a day. */
 	copyDay: async (ctx: Ctx, input: CopyTimeEntriesInput) => {
 		if (input.fromDate === input.toDate) return { copied: 0, skipped: 0 };
@@ -3643,9 +3655,17 @@ export const timeEntriesService = {
 			const alreadyThere = new Set(
 				target.filter((e) => !e.fillsDay).map(sameWork),
 			);
+			// A row absence.io booked is not copied, neither as a synced row nor as
+			// a plain one: the sync would replace the copy. It counts as skipped.
+			const synced = new Set(
+				await syncedEntryIds(
+					txCtx,
+					source.map((e) => e.id),
+				),
+			);
 			const copyable: typeof source = [];
 			for (const entry of source) {
-				if (entry.fillsDay) continue;
+				if (entry.fillsDay || synced.has(entry.id)) continue;
 				const key = sameWork(entry);
 				if (alreadyThere.has(key)) continue;
 				// Guards against a source day that itself holds two identical rows.
@@ -4036,6 +4056,7 @@ export const timeEntriesService = {
 		if (!access.canOverrideAbsenceFor(shared)) {
 			throw new AccessError("You cannot correct this person's absence");
 		}
+		await assertNotSynced(ctx, [existing.id]);
 
 		const patch: Partial<typeof timeEntry.$inferInsert> = {
 			durationSeconds: input.durationSeconds,
@@ -4159,6 +4180,7 @@ export const timeEntriesService = {
 		if (!access.canOverrideAbsenceFor(shared)) {
 			throw new AccessError("You cannot correct this person's absence");
 		}
+		await assertNotSynced(ctx, [existing.id]);
 
 		const tz = await ctxTimezone(ctx);
 		await withCtxTx(ctx, async (txCtx) => {

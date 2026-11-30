@@ -118,7 +118,7 @@ an organization for each message and checks the membership first.
 | Kind | Channels |
 |---|---|
 | `log-reminder` | web push and native |
-| `timer-dropped` | Slack, web push and native |
+| `timer-dropped`, `absence-synced` | Slack, web push and native |
 | `compliance-nudge`, `month-end`, `admin-digest` | Slack, or native instead (see below) |
 
 **The app takes the Slack kinds from Slack.** A kind with `appInsteadOfSlack`

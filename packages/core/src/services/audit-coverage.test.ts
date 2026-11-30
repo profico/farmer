@@ -174,6 +174,7 @@ const SERVICES = {
 				"listForYear",
 				"listForYearWithStatus",
 				"holidaySetForRange",
+				"holidayAlignment",
 			],
 		},
 	},

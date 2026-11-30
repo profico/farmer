@@ -11,6 +11,7 @@ import {
 import { OpenRouterError } from "../lib/openrouter-client";
 import { ObjectStoreError } from "../lib/storage";
 import { UserFacingError } from "../lib/user-facing-error";
+import { AbsenceIoSyncedEntryError } from "./absence-io-block";
 import { AccessError, NotAMemberError } from "./access.service";
 import {
 	AssistantDisabledError,
@@ -81,6 +82,7 @@ describe("what a client may be told about a service error", () => {
 			new AssistantNotConfiguredError(),
 			new AssistantDisabledError(),
 			new NotAMemberError("org-1"),
+			new AbsenceIoSyncedEntryError(),
 		];
 		for (const error of facing) {
 			expect(error).toBeInstanceOf(UserFacingError);

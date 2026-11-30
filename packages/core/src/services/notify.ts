@@ -97,6 +97,7 @@ export type NotifyKind =
 	| "admin-digest"
 	| "webhook-disabled"
 	| "timer-dropped"
+	| "absence-synced"
 	| "ping"
 	| "test";
 
@@ -157,6 +158,16 @@ const KINDS = {
 	// notice `timersService.get` returns is what reaches a person with no push
 	// permission and no Slack identity. The phone gets it as well (ADR 0006).
 	"timer-dropped": {
+		channels: ["slack", "push", "native"],
+		preference: null,
+		reminder: false,
+		appInsteadOfSlack: false,
+	},
+	// The absence.io sync added or removed days off for the person
+	// (`absence-io.service.ts`), once per pass. Not a reminder: time off changed
+	// in the person's timesheet without them. Same three channels as
+	// `timer-dropped`, and no opt-out yet.
+	"absence-synced": {
 		channels: ["slack", "push", "native"],
 		preference: null,
 		reminder: false,
