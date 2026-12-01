@@ -335,7 +335,8 @@ function AuditLogPage() {
 													) : null}
 													<span>
 														<span className="font-medium">
-															{event.actorName ?? "Someone"}
+															{event.actorName ??
+																(event.via === "system" ? "System" : "Someone")}
 														</span>{" "}
 														{sentence}
 														{event.impersonatorName ? (
