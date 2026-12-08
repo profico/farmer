@@ -1,6 +1,7 @@
 import {
 	and,
 	eq,
+	exists,
 	gte,
 	inArray,
 	isNotNull,
@@ -9,6 +10,7 @@ import {
 	type SQL,
 	sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "../db";
 import {
@@ -63,6 +65,7 @@ import {
 } from "./context";
 import { recomputeDayFill } from "./day-fill";
 import { holidaysService } from "./holidays.service";
+import { takeBackMeetings } from "./meeting-take-back";
 import { membersService } from "./members.service";
 import { notify } from "./notify";
 import { orgSettingsService } from "./org-settings.service";
@@ -465,6 +468,47 @@ const applyPlan = async (
 	return applied;
 };
 
+/** A synced day books the whole day, so a calendar meeting on it counts twice.
+ *  Takes back the meetings under every synced day of the window, not only the
+ *  days this pass wrote: a meeting can land after the absence did. */
+const takeBackMeetingsUnderAbsence = async (
+	tx: Ctx,
+	range: { from: string; to: string; lockedThrough: string | null },
+	tz: string,
+) => {
+	const synced = alias(timeEntry, "synced");
+	const from =
+		range.lockedThrough && range.lockedThrough >= range.from
+			? addDaysToKey(range.lockedThrough, 1)
+			: range.from;
+	const removed = await takeBackMeetings(
+		tx,
+		and(
+			gte(timeEntry.date, from),
+			lte(timeEntry.date, range.to),
+			exists(
+				ctxDb(tx)
+					.select({ one: sql`1` })
+					.from(synced)
+					.where(
+						and(
+							eq(synced.organizationId, timeEntry.organizationId),
+							eq(synced.userId, timeEntry.userId),
+							eq(synced.date, timeEntry.date),
+							isNotNull(synced.absenceIoId),
+						),
+					),
+			),
+		),
+	);
+	const days = new Map(
+		removed.map((row) => [dayKey(row.userId, row.date), row]),
+	);
+	for (const day of days.values()) {
+		await recomputeDayFill(personCtx(tx, day.userId), day.date, tz);
+	}
+};
+
 const recordPass = (ctx: Ctx, row: Connection, counts: AbsenceIoCounts) =>
 	recordAudit(ctx, {
 		kind: "absence_io.synced",
@@ -794,8 +838,17 @@ const commitPass = (
 				.set({ holidays: done.holidays, holidaysFetchedAt: new Date() })
 				.where(eq(absenceIoConnection.id, pass.row.id));
 		}
-		const checked = recheckPlan(done.plan, await readFresh(tx, done.plan));
-		const plan = await applyPlan(tx, checked, pass.tz);
+		const fresh = await readFresh(tx, done.plan);
+		const plan = await applyPlan(tx, recheckPlan(done.plan, fresh), pass.tz);
+		await takeBackMeetingsUnderAbsence(
+			tx,
+			{
+				from: pass.row.syncStart,
+				to: pass.windowEnd,
+				lockedThrough: fresh.lockedThrough,
+			},
+			pass.tz,
+		);
 		const counts = countsOf(plan);
 		await ctxDb(tx)
 			.update(absenceIoConnection)

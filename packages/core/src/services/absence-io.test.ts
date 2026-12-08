@@ -376,6 +376,32 @@ describe("the pass", () => {
 		expect(left).toHaveLength(2);
 	});
 
+	test("a synced day takes back the calendar's meetings, not an edited one", async () => {
+		remote.absences = [absence("a1", "ref-admin", ["2026-06-03"])];
+		await pass();
+		// Meetings that land after the absence: the next pass still sees them.
+		const meeting = (calendarEventId: string, syncedDescription: string) => ({
+			organizationId: ORG,
+			userId: ADMIN,
+			date: "2026-06-03",
+			taskId: devId,
+			durationSeconds: 900,
+			description: "Standup",
+			calendarEventId,
+			syncedDate: "2026-06-03",
+			syncedDurationSeconds: 900,
+			syncedDescription,
+		});
+		await db
+			.insert(timeEntry)
+			.values([meeting("ev-1", "Standup"), meeting("ev-2", "Old title")]);
+		await pass();
+		expect((await rows()).map((r) => r.calendarEventId).sort()).toEqual([
+			"ev-2",
+			null,
+		]);
+	});
+
 	test("a locked month writes nothing and reports the day held back", async () => {
 		await db
 			.insert(orgSettings)
