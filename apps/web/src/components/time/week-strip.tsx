@@ -105,9 +105,7 @@ export function WeekStrip({
 								className="absolute -inset-x-1 -bottom-0.5 h-0.5 bg-primary"
 							/>
 						)}
-						<span className="eyebrow block">
-							{WEEKDAY_LABELS[weekday]}
-						</span>
+						<span className="eyebrow block">{WEEKDAY_LABELS[weekday]}</span>
 						<span
 							className={cn(
 								"mono mt-1 block text-sm",
