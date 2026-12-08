@@ -501,7 +501,9 @@ const takeBackMeetingsUnderAbsence = async (
 			),
 		),
 	);
-	const days = new Map(removed.map((row) => [dayKey(row.userId, row.date), row]));
+	const days = new Map(
+		removed.map((row) => [dayKey(row.userId, row.date), row]),
+	);
 	for (const day of days.values()) {
 		await recomputeDayFill(personCtx(tx, day.userId), day.date, tz);
 	}

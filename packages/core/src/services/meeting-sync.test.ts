@@ -36,13 +36,13 @@ import {
 	task,
 	timeEntry,
 } from "../db/schema/domain";
+import { memberWorkingHoursDay } from "../db/schema/schedule";
 import {
 	filingRule,
 	integrationSettings,
 	orgSettings,
 	syncedMeetingTombstone,
 } from "../db/schema/settings";
-import { memberWorkingHoursDay } from "../db/schema/schedule";
 import { fakeCalendar } from "../test/calendar";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { setCalendarSourceForTests } from "./ports";
