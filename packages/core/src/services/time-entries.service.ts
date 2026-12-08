@@ -119,7 +119,8 @@ import {
 import { holidaysService } from "./holidays.service";
 import { WORKING_DAY_SECONDS } from "./hour-fund.service";
 import { integrationSettingsService } from "./integration-settings.service";
-import { ledgerWhere } from "./ledger";
+import { ledgerByDay, ledgerWhere } from "./ledger";
+import { calendarOwnedWhere, takeBackMeetings } from "./meeting-take-back";
 import { orgSettingsService } from "./org-settings.service";
 import { calendarSource, commitSource, pullRequestSource } from "./ports";
 import {
@@ -239,16 +240,6 @@ const calendarChangeRecord = sql`jsonb_strip_nulls(jsonb_build_object(
 	'durationSeconds', case when ${durationWillChange} then ${timeEntry.durationSeconds} else null end,
 	'description', case when ${descriptionWillChange} then ${timeEntry.description} else null end
 ))`;
-
-// Does every field the calendar owns by default still say what the calendar
-// last said? A field that does is the calendar's; one that differs is the
-// person's. A null baseline never matches, which reads as "the person's" —
-// the safe side when nothing is known.
-const calendarOwnedWhere = and(
-	sql`${timeEntry.date} is not distinct from ${timeEntry.syncedDate}`,
-	sql`${timeEntry.durationSeconds} is not distinct from ${timeEntry.syncedDurationSeconds}`,
-	sql`${timeEntry.description} is not distinct from ${timeEntry.syncedDescription}`,
-);
 
 type MeetingEvents = NonNullable<
 	Awaited<ReturnType<ReturnType<typeof calendarSource>["listEventsForRange"]>>
@@ -718,6 +709,57 @@ const recomputeTouchedDays = async (
 	}
 };
 
+/** The days in `range` that absence covers whole: at least what a whole day
+ *  off books, which is the target snapped to the quarter hour. A half day off
+ *  can still hold a real meeting, so it is not here. */
+const fullAbsenceDays = async (
+	ctx: Ctx,
+	range: MeetingRange,
+	tz: string,
+): Promise<Set<string>> => {
+	const absence = await ledgerByDay(ctx, range, "absence", {
+		userId: ctx.userId,
+	});
+	if (absence.size === 0) return new Set();
+	const [workingHours, holidays] = await Promise.all([
+		workingHoursService.list(ctx),
+		holidaysService.holidaySetForRange(ctx, range.from, range.to),
+	]);
+	const days = new Set<string>();
+	for (const [date, seconds] of absence) {
+		const wholeDay = absenceDaySeconds(workingHours, date, tz, holidays);
+		if (wholeDay > 0 && seconds >= wholeDay) days.add(date);
+	}
+	return days;
+};
+
+/** No meeting on a full day off: the absence already books the whole day.
+ *  Takes back the rows on those days, and the rows of events that moved onto
+ *  one. Returns the days that lost a meeting. */
+const takeBackFromDaysOff = async (
+	ctx: Ctx,
+	range: MeetingRange,
+	daysOff: Set<string>,
+	movedEventIds: string[],
+): Promise<string[]> => {
+	if (daysOff.size === 0) return [];
+	const removed = await takeBackMeetings(
+		ctx,
+		and(
+			eq(timeEntry.userId, ctx.userId),
+			gte(timeEntry.date, range.from),
+			lte(timeEntry.date, range.to),
+			or(
+				inArray(timeEntry.date, [...daysOff]),
+				movedEventIds.length > 0
+					? inArray(timeEntry.calendarEventId, movedEventIds)
+					: undefined,
+			),
+		),
+	);
+	return removed.map((row) => row.date);
+};
+
 // Reconcile a range against Google Calendar so the user's meeting entries mirror
 // their calendar, FIELD BY FIELD. Google owns a meeting's day, length and title
 // until the person changes that field in Farmer; project, task and existence-
@@ -785,7 +827,8 @@ const syncMeetingsForRange = async (
 		tz,
 	);
 
-	const rows = meetingRowsFor(
+	const daysOff = await fullAbsenceDays(ctx, range, tz);
+	const allRows = meetingRowsFor(
 		ctx,
 		[...events, ...confirmedLive],
 		tombstoned,
@@ -795,6 +838,10 @@ const syncMeetingsForRange = async (
 		range,
 		tz,
 	);
+	const rows = allRows.filter((row) => !daysOff.has(row.date));
+	const onDaysOff = allRows
+		.filter((row) => daysOff.has(row.date))
+		.map((row) => row.calendarEventId);
 	const repointed = await repointReissuedEvents(ctx, rows, removable);
 	const touched = await upsertMeetings(rows, existing, repointed, range);
 	for (const date of await retireGoneRows(
@@ -802,6 +849,14 @@ const syncMeetingsForRange = async (
 		removable,
 		repointed,
 		vanished,
+	)) {
+		touched.add(date);
+	}
+	for (const date of await takeBackFromDaysOff(
+		ctx,
+		range,
+		daysOff,
+		onDaysOff,
 	)) {
 		touched.add(date);
 	}

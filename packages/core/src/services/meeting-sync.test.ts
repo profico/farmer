@@ -42,6 +42,7 @@ import {
 	orgSettings,
 	syncedMeetingTombstone,
 } from "../db/schema/settings";
+import { memberWorkingHoursDay } from "../db/schema/schedule";
 import { fakeCalendar } from "../test/calendar";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { setCalendarSourceForTests } from "./ports";
@@ -787,5 +788,119 @@ describe("the fallback project for a synced meeting", () => {
 		const rows = await meetingRows();
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.projectId).toBeNull();
+	});
+});
+
+// A full day off already books the whole day. A meeting on it made the day
+// read 8:45 or 9:45.
+describe("a synced meeting on a day off", () => {
+	const SATURDAY = "2026-08-15";
+	let vacationId: string;
+
+	beforeAll(async () => {
+		const [vacation] = await db
+			.insert(task)
+			.values({
+				scope: "site" as const,
+				name: "Meeting Sync Vacation",
+				isAbsence: true,
+			})
+			.returning({ id: task.id });
+		vacationId = present(vacation, "vacation task").id;
+	});
+
+	const addAbsence = (date: string, durationSeconds: number) =>
+		db.insert(timeEntry).values({
+			organizationId: ORG_ID,
+			userId: USER_ID,
+			taskId: vacationId,
+			projectId: null,
+			date,
+			durationSeconds,
+		});
+
+	const meetingIds = async () =>
+		(await meetingRows()).flatMap((row) =>
+			row.calendarEventId ? [row.calendarEventId] : [],
+		);
+
+	const sync = (events: Event[], range = RANGE) => {
+		setCalendarSourceForTests(fakeCalendar(events));
+		return timeEntriesService.syncMeetingsForUser({ ...ctx }, range);
+	};
+
+	test("is not written on a full day off", async () => {
+		await addAbsence(DATE, WORKDAY_SECONDS);
+		await sync([event("e1", "Standup", 1)]);
+		expect(await meetingIds()).toEqual([]);
+	});
+
+	test("is taken back when the day off comes after it", async () => {
+		await sync([event("e1", "Standup", 1)]);
+		await addAbsence(DATE, WORKDAY_SECONDS);
+		await sync([event("e1", "Standup", 1)]);
+		expect(await meetingIds()).toEqual([]);
+	});
+
+	test("comes back when the day off is cancelled", async () => {
+		await addAbsence(DATE, WORKDAY_SECONDS);
+		await sync([event("e1", "Standup", 1)]);
+		await db.delete(timeEntry);
+		await sync([event("e1", "Standup", 1)]);
+		expect(await meetingIds()).toEqual(["e1"]);
+	});
+
+	test("stays on a half day off", async () => {
+		await addAbsence(DATE, WORKDAY_SECONDS / 2);
+		await sync([event("e1", "Standup", 1)]);
+		expect(await meetingIds()).toEqual(["e1"]);
+	});
+
+	test("is taken back when the calendar moves it onto a day off", async () => {
+		await sync([shortEventOn("e1", "Standup", DATE, 15)], TWO_DAY_RANGE);
+		await addAbsence(NEXT_DATE, WORKDAY_SECONDS);
+		await sync([shortEventOn("e1", "Standup", NEXT_DATE, 15)], TWO_DAY_RANGE);
+		expect(await meetingIds()).toEqual([]);
+	});
+
+	test("stays when the person edited it", async () => {
+		await sync([event("e1", "Standup", 1)]);
+		await db
+			.update(timeEntry)
+			.set({ description: "Standup, ran long" })
+			.where(eq(timeEntry.calendarEventId, "e1"));
+		await addAbsence(DATE, WORKDAY_SECONDS);
+		await sync([event("e1", "Standup", 1)]);
+		expect(await meetingIds()).toEqual(["e1"]);
+	});
+
+	test("is taken back when the day's target is off the quarter-hour grid", async () => {
+		// 7:50 a day books 7:45 of leave, which still is the whole day.
+		await db.insert(memberWorkingHoursDay).values(
+			[1, 2, 3, 4, 5].map((dayOfWeek) => ({
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				dayOfWeek,
+				enabled: true,
+				startTime: "09:00",
+				endTime: "16:50",
+			})),
+		);
+		try {
+			await addAbsence(DATE, 7 * 3600 + 45 * 60);
+			await sync([event("e1", "Standup", 1)]);
+			expect(await meetingIds()).toEqual([]);
+		} finally {
+			await db.delete(memberWorkingHoursDay);
+		}
+	});
+
+	test("stays on a day with no working hours", async () => {
+		await addAbsence(SATURDAY, WORKDAY_SECONDS);
+		await sync([shortEventOn("e1", "Standup", SATURDAY, 15)], {
+			from: SATURDAY,
+			to: SATURDAY,
+		});
+		expect(await meetingIds()).toEqual(["e1"]);
 	});
 });
