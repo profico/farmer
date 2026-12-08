@@ -156,10 +156,10 @@ export function DayView({
 					<Link
 						to="/$orgSlug/time"
 						params={{ orgSlug }}
-						search={dateSearch(previousDay, today)}
+						search={dateSearch(addDaysToKey(date, -7), today)}
 						activeOptions={EXACT_LINK}
 						className={stepperClass}
-						aria-label="Previous day"
+						aria-label="Previous week"
 					>
 						<ArrowLeftIcon weight="regular" className="size-4" />
 					</Link>
@@ -178,10 +178,10 @@ export function DayView({
 					<Link
 						to="/$orgSlug/time"
 						params={{ orgSlug }}
-						search={dateSearch(addDaysToKey(date, 1), today)}
+						search={dateSearch(addDaysToKey(date, 7), today)}
 						activeOptions={EXACT_LINK}
 						className={stepperClass}
-						aria-label="Next day"
+						aria-label="Next week"
 					>
 						<ArrowRightIcon weight="regular" className="size-4" />
 					</Link>
