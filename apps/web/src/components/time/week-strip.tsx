@@ -64,9 +64,12 @@ export function WeekStrip({
 				const isActive = date === activeDate;
 				const holidayName = holidays.get(date);
 				const mark = marks?.get(date);
+				const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
 				return (
 					<Link
-						key={date}
+						// By weekday, not date: a week step keeps the cells mounted, so
+						// the underscore does not fly in from an unmounted cell.
+						key={weekday}
 						to="/$orgSlug/time"
 						params={{ orgSlug }}
 						search={dateSearch(date, today)}
@@ -103,7 +106,7 @@ export function WeekStrip({
 							/>
 						)}
 						<span className="eyebrow block">
-							{WEEKDAY_LABELS[new Date(`${date}T12:00:00Z`).getUTCDay()]}
+							{WEEKDAY_LABELS[weekday]}
 						</span>
 						<span
 							className={cn(
