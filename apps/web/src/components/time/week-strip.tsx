@@ -1,9 +1,7 @@
 import { weekDayMarks } from "@farmer/core/lib/day-marks";
 import { Link } from "@tanstack/react-router";
-import { motion } from "motion/react";
 
 import { formatClock } from "#/lib/format-hours.ts";
-import { springLayout } from "#/lib/motion.ts";
 import { dateSearch, EXACT_LINK } from "#/lib/time-search.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -67,8 +65,8 @@ export function WeekStrip({
 				const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
 				return (
 					<Link
-						// By weekday, not date: a week step keeps the cells mounted, so
-						// the underscore does not fly in from an unmounted cell.
+						// By weekday, not date: a week step keeps the cells mounted, and
+						// the underscore of the same weekday does not animate.
 						key={weekday}
 						to="/$orgSlug/time"
 						params={{ orgSlug }}
@@ -78,12 +76,8 @@ export function WeekStrip({
 						// The active day is marked by a 2px accent underscore sitting on
 						// the strip's own hairline, not by a filled tab — the strip is
 						// context, and a filled cell would out-weigh the day below it.
-						//
-						// The underscore is drawn by the shared-layout span below rather
-						// than by this element's own border, so stepping to another day
-						// slides it instead of blinking it off one cell and on at another.
-						// The `border-b-2 border-transparent` stays to hold the 2px the
-						// underscore sits in, so no row changes height.
+						// The `border-b-2 border-transparent` holds the 2px the underscore
+						// below sits in, so no row changes height.
 						className={cn(
 							// No minimum on a phone: seven days have to fit the viewport or
 							// the strip becomes a horizontal scroller, and a context bar you
@@ -92,19 +86,17 @@ export function WeekStrip({
 							!isActive && "hover:bg-muted",
 						)}
 					>
-						{isActive && (
-							<motion.span
-								aria-hidden
-								layoutId="week-strip-active-day"
-								// Same shared-element move, same spring, as the Day/Week/Month
-								// pill in the SegmentedControl directly above this strip —
-								// `reducedMotion="user"` on the root <MotionConfig> makes it
-								// jump instead of glide. Negative insets pull it back out to
-								// the border box the border-b-2 used to occupy.
-								transition={springLayout}
-								className="absolute -inset-x-1 -bottom-0.5 h-0.5 bg-primary"
-							/>
-						)}
+						{/* One underscore per cell, grown in place. A shared-layout one
+						    moved with any change of the strip's size (a holiday line,
+						    a remount on a week step), not only with the day. Negative
+						    insets pull it out to the border box of the border-b-2. */}
+						<span
+							aria-hidden
+							className={cn(
+								"absolute -inset-x-1 -bottom-0.5 h-0.5 bg-primary transition-[scale,opacity] duration-(--dur-base) ease-(--ease-out)",
+								isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0",
+							)}
+						/>
 						<span className="eyebrow block">{WEEKDAY_LABELS[weekday]}</span>
 						<span
 							className={cn(
