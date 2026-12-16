@@ -38,7 +38,7 @@ type PersonCtx = Pick<Ctx, "userId" | "actor">;
 export type MySession = {
 	id: string;
 	createdAt: Date;
-	/** better-auth moves this when it renews the session (at most once a day,
+	/** better-auth moves this when it renews the session (at most once a week,
 	 *  `updateAge`), so it is "active by then", not "last request". */
 	updatedAt: Date;
 	expiresAt: Date;

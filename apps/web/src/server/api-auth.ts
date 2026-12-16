@@ -194,7 +194,7 @@ export type CliUser = {
  *
  * **The session is refreshed here, by hand.** better-auth slides the expiry in
  * its `/get-session` endpoint, not in `findSession`, so a CLI token would die
- * seven days after `farmer login` even with daily use. The rule below is a
+ * `expiresIn` after `farmer login` even with daily use. The rule below is a
  * copy of the `shouldBeUpdated` / `internalAdapter.updateSession` branch of
  * `getSession` (better-auth 1.6.23, `dist/api/routes/session.mjs`). The copy
  * leaves out the `session.disableSessionRefresh` check, because this app does

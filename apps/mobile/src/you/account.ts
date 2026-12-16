@@ -19,8 +19,8 @@ export const sessionIcon = (kind: string): IconName =>
 	kind === "mobile" ? "phone" : kind === "cli" ? "terminal" : "browser";
 
 /** Two lines under the name of a device: when it signed in, and when the
- *  server last renewed the session. The server renews at most once a day,
- *  so "Last active" is the day and not the minute. */
+ *  server last renewed the session. The server renews at most once a week,
+ *  so "Last active" can be up to a week old. */
 export const sessionSubtitle = (session: Session, format: Format): string =>
 	[
 		`Signed in ${format(session.createdAt)}${session.ipAddress ? ` from ${session.ipAddress}` : ""}`,
