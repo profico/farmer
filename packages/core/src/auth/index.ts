@@ -364,6 +364,10 @@ const buildAuth = () => {
 			},
 		},
 		session: {
+			// Sliding: a session ends after 90 days without a visit. The default
+			// 7 days signed out everybody who logs time once a week.
+			expiresIn: 60 * 60 * 24 * 90,
+			updateAge: 60 * 60 * 24 * 7,
 			// better-auth guards unlink-account / session-management behind a "fresh
 			// session" check (freshSessionMiddleware) that 403s SESSION_NOT_FRESH once
 			// the session is older than freshAge (default 1 day). We have no step-up
