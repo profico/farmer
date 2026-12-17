@@ -488,7 +488,9 @@ function McpSection({ appOrigin }: { appOrigin: string }) {
 	const orgSlug = useOrgSlug();
 	const url = `${appOrigin}/api/mcp/${orgSlug}`;
 	// Quoted: a workspace admin sets the slug, and this runs in a member's shell.
-	const command = `claude mcp add --transport http farmer ${shellQuote(url)}`;
+	// User scope, so the server is in every project; the slug in the name keeps
+	// a second workspace from a clash with the first.
+	const command = `claude mcp add --transport http --scope user ${shellQuote(`farmer-${orgSlug}`)} ${shellQuote(url)}`;
 
 	return (
 		<PageSection>
