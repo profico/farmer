@@ -2,7 +2,14 @@ import type { WeekStartsOn } from "@farmer/core/lib/time";
 import { XIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 
 import { useAssistantActions } from "#/components/assistant/assistant-runs.tsx";
@@ -25,7 +32,7 @@ import { queryKeys } from "#/queries/keys.ts";
 import { projectQuery } from "#/queries/projects.ts";
 import { createConversation } from "#/server/assistant.ts";
 
-// Ask the assistant from any page. The shortcut opens one small dialog. Send
+// Ask the assistant from any page. The command bar opens one small dialog. Send
 // starts a new chat in the run store of the layout, so the answer keeps
 // streaming after the dialog closes.
 
@@ -62,36 +69,39 @@ type ProviderProps = {
 	children: React.ReactNode;
 };
 
+const AskContext = createContext<((text?: string) => void) | null>(null);
+
+/** Opens the Ask dialog with the text filled in. Null when the assistant is off. */
+export const useOpenAsk = () => useContext(AskContext);
+
 export function AskAssistantProvider({
 	available,
 	children,
 	...page
 }: ProviderProps) {
 	const [isOpen, setOpen] = useState(false);
-
-	useEffect(() => {
-		if (!available) return;
-		const onKeyDown = (event: KeyboardEvent) => {
-			const chord = event.metaKey || event.ctrlKey;
-			if (!chord || event.shiftKey || event.altKey || event.isComposing) return;
-			if (event.key.toLowerCase() !== "k") return;
-			event.preventDefault();
-			setOpen((current) => !current);
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [available]);
+	const [initialText, setInitialText] = useState("");
+	const openAsk = useCallback((text = "") => {
+		setInitialText(text);
+		setOpen(true);
+	}, []);
 
 	if (!available) return children;
 	return (
-		<>
+		<AskContext.Provider value={openAsk}>
 			{children}
-			<AskDialog open={isOpen} onOpenChange={setOpen} {...page} />
-		</>
+			<AskDialog
+				open={isOpen}
+				onOpenChange={setOpen}
+				initialText={initialText}
+				{...page}
+			/>
+		</AskContext.Provider>
 	);
 }
 
 type DialogProps = Omit<ProviderProps, "available" | "children"> & {
+	initialText?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 };
@@ -117,6 +127,7 @@ function AskForm({
 	orgSlug,
 	timezone,
 	weekStartsOn,
+	initialText = "",
 	close,
 	inputRef,
 }: Omit<DialogProps, "open" | "onOpenChange"> & {
@@ -142,7 +153,7 @@ function AskForm({
 		projectName: project?.name,
 	});
 	const [chip, setChip] = useState(true);
-	const [text, setText] = useState("");
+	const [text, setText] = useState(initialText);
 	const [busy, setBusy] = useState(false);
 
 	const send = async () => {

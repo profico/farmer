@@ -6,6 +6,7 @@ import {
 	CaretUpDownIcon,
 	ChatCircleDotsIcon,
 	GithubLogoIcon,
+	MagnifyingGlassIcon,
 	MoonIcon,
 	RewindIcon,
 	SignOutIcon,
@@ -30,6 +31,7 @@ import { AskShortcutHint } from "#/components/assistant/ask-assistant.tsx";
 import { ReopenRailButton } from "#/components/assistant/assistant-rail.tsx";
 import { ConversationList } from "#/components/assistant/chat-rail.tsx";
 import { useRailReopenRow } from "#/components/assistant/rail-state.ts";
+import { useCommandBar } from "#/components/command-bar.tsx";
 import { ContributorsCard } from "#/components/contributors-card.tsx";
 import {
 	FeedbackDialog,
@@ -346,12 +348,6 @@ export function AppSidebar({
 								<span className="min-w-0 flex-1 truncate text-base">
 									{item.label}
 								</span>
-								{item.to === ASSISTANT_ITEM.to && (
-									// The reopen button takes this place.
-									<span hidden={reopen}>
-										<AskShortcutHint />
-									</span>
-								)}
 								{badge !== undefined && badge > 0 && (
 									<Badge
 										variant="secondary"
@@ -470,6 +466,7 @@ export function AppSidebar({
 								"scroll-fade mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden px-2",
 							)}
 						>
+							<SearchRow collapsed={collapsed} />
 							{navItems.map((item) =>
 								navRow(
 									item,
@@ -749,6 +746,34 @@ const navRowBase =
  * transition is silently dropped and the element snaps.
  */
 const navRowClass = `${navRowBase} transition-[color,transform] duration-(--dur-base)`;
+
+/** Opens the command bar. A row like the others, so it folds to its icon. */
+function SearchRow({ collapsed }: { collapsed: boolean }) {
+	const openCommandBar = useCommandBar();
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						type="button"
+						onClick={() => openCommandBar(true)}
+						aria-label="Search"
+						className={cn(navRowClass, "text-left")}
+					>
+						<MagnifyingGlassIcon className="relative size-4.5 shrink-0" />
+						<span className="nav-label">
+							<span className="min-w-0 flex-1 truncate text-base">Search</span>
+							<AskShortcutHint />
+						</span>
+					</button>
+				}
+			/>
+			<TooltipContent side="right" sideOffset={8} hidden={!collapsed}>
+				Search
+			</TooltipContent>
+		</Tooltip>
+	);
+}
 
 /**
  * "You are not you" — the one row in the column that is a warning.
