@@ -86,7 +86,8 @@ export function BudgetCard({
 	const { pace } = usage;
 	const cells = 1 + (pace ? 1 : 0) + (moneyUsed != null ? 1 : 0);
 	return (
-		<StatTiles columns={cells === 3 ? 3 : 2} className="mb-6">
+		// The stats band below draws the line between the two bands.
+		<StatTiles columns={cells === 3 ? 3 : 2} className="border-b-0">
 			<StatTile
 				label={`Budget · ${budgetWindowLabel(usage)}`}
 				aside={
