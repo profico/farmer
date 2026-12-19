@@ -9,6 +9,7 @@ import {
 import { AnimatePresence, motion, type Transition } from "motion/react";
 import type { ControllerRenderProps, UseFormReturn } from "react-hook-form";
 
+import { BudgetLine } from "#/components/budget-meter.tsx";
 import { ProjectPicker } from "#/components/pickers/project-picker.tsx";
 import { TaskPicker } from "#/components/pickers/task-picker.tsx";
 import { DateJump, stepperClass } from "#/components/time/time-toolbar.tsx";
@@ -147,6 +148,7 @@ export function ProjectTaskFields({
 	pickableTasks,
 	recentIds,
 }: ProjectTaskFieldsProps) {
+	const chosen = form.watch("projectId");
 	return (
 		<div className="grid gap-1.5">
 			<div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_10.75rem]">
@@ -208,6 +210,11 @@ export function ProjectTaskFields({
 					)}
 				/>
 			</div>
+			<BudgetLine
+				projectId={
+					chosen === TIME_OFF || chosen === NO_PROJECT_YET ? null : chosen
+				}
+			/>
 		</div>
 	);
 }

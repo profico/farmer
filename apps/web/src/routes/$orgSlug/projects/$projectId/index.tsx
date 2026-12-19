@@ -7,6 +7,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Suspense, useDeferredValue } from "react";
 import { z } from "zod";
 
+import { BudgetCard } from "#/components/budget-meter.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import {
 	EntriesDrilldown,
@@ -28,6 +29,7 @@ import { formatDateKeyLong } from "#/lib/format-date.ts";
 import { projectPageAccess } from "#/lib/project-access.ts";
 import { myAccessQuery } from "#/queries/access.ts";
 import {
+	projectBudgetQuery,
 	projectMembersQuery,
 	projectOverviewQuery,
 	projectQuery,
@@ -201,6 +203,8 @@ function ProjectPage() {
 				}
 			/>
 
+			<ProjectBudget orgSlug={orgSlug} projectId={projectId} />
+
 			{!access.canView ? (
 				<p className="max-w-[62ch] text-base text-muted-foreground">
 					You're on {project.name} as a member. Its page — everyone's entries
@@ -337,6 +341,19 @@ function OverviewStrip({
 			/>
 		</StatTiles>
 	);
+}
+
+/** The hours budget. Nothing is drawn for a project that has none. */
+function ProjectBudget({
+	orgSlug,
+	projectId,
+}: {
+	orgSlug: string;
+	projectId: string;
+}) {
+	const { data } = useQuery(projectBudgetQuery(orgSlug, projectId));
+	if (!data) return null;
+	return <BudgetCard usage={data} moneyUsed={data.moneyUsed} />;
 }
 
 function StripPending() {

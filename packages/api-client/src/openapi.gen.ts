@@ -1795,6 +1795,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgSlug}/projects/{id}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the hours budget of a project
+         * @description The usage in the current window. The answer is null when the project has no hours budget.
+         *
+         *     **Who:** Anyone who may log time on the project.
+         */
+        get: operations["getProjectBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgSlug}/projects/{id}/overview": {
         parameters: {
             query?: never;
@@ -4006,8 +4028,15 @@ export interface components {
             icon: string | null;
             /** @description Every member may log time on it without an assignment. */
             openToOrg: boolean;
-            /** @description Fixed scope only. Null also for a caller who may not see money. */
+            /** @description The hours budget, on any project type. Null when there is none. */
             budgetSeconds: number | null;
+            /**
+             * @description The window the hours budget counts in.
+             * @enum {string}
+             */
+            budgetCadence?: "total" | "monthly" | "yearly";
+            startDate?: string | null;
+            deliveryDate?: string | null;
             /** @description A decimal. Null for a caller who may not see money. */
             budgetAmount: string | null;
             /** @description A decimal. Null for a caller who may not see money. */
@@ -4028,6 +4057,24 @@ export interface components {
                     name: string;
                 }[];
             };
+        };
+        BudgetUsage: {
+            /** @description A UUID. */
+            projectId: string;
+            /** @enum {string} */
+            cadence: "total" | "monthly" | "yearly";
+            budgetSeconds: number;
+            usedSeconds: number;
+            /** @description Negative when the project is over budget. */
+            remainingSeconds: number;
+            /** @description A day, yyyy-MM-dd. */
+            windowFrom: string;
+            /** @description A day, yyyy-MM-dd. */
+            windowTo: string;
+            paceUsedPct: number | null;
+            paceTimePct: number | null;
+            /** @description A decimal. Null for a caller who may not see money. */
+            moneyUsed: string | null;
         };
         ProjectOverview: {
             allTimeSeconds: number;
@@ -4622,6 +4669,10 @@ export interface components {
             type: "product_team" | "fixed_scope" | "hourly" | "maintenance" | "internal";
             icon?: (string) | null;
             budgetHours?: number | null;
+            /** @enum {string} */
+            budgetCadence?: "total" | "monthly" | "yearly";
+            startDate?: string | null;
+            deliveryDate?: string | null;
             budgetAmount?: string | null;
             hourlyPrice?: string | null;
         };
@@ -4635,6 +4686,10 @@ export interface components {
             icon?: (string) | null;
             openToOrg?: boolean;
             budgetHours?: number | null;
+            /** @enum {string} */
+            budgetCadence?: "total" | "monthly" | "yearly";
+            startDate?: string | null;
+            deliveryDate?: string | null;
             budgetAmount?: string | null;
             hourlyPrice?: string | null;
         };
@@ -4796,6 +4851,7 @@ export interface components {
             notificationsAllowed?: boolean;
             appVersion?: string;
         };
+        BudgetUsageOrNull: components["schemas"]["BudgetUsage"] | null;
     };
     responses: never;
     parameters: never;
@@ -10924,6 +10980,58 @@ export interface operations {
                 };
             };
             /** @description Not allowed, or a read-only API token. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProjectBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organization's slug, from `GET /me`. */
+                orgSlug: string;
+                /** @description The row's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetUsageOrNull"];
+                };
+            };
+            /** @description No token, or a bad or expired one. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The caller's role does not allow this. */
             403: {
                 headers: {
                     [name: string]: unknown;

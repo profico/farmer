@@ -28,6 +28,7 @@ import { membersService } from "./members.service";
 import { mobileDevicesService } from "./mobile-devices.service";
 import { orgSettingsService } from "./org-settings.service";
 import { organizationService } from "./organization.service";
+import { projectBudgetsService } from "./project-budgets.service";
 import { projectsService } from "./projects.service";
 import { reminderSettingsService } from "./reminder-settings.service";
 import { sessionsService } from "./sessions.service";
@@ -87,6 +88,14 @@ const SERVICES = {
 				"listAssignable",
 				"listForUser",
 			],
+		},
+	},
+	projectBudgetsService: {
+		service: projectBudgetsService,
+		coverage: {
+			recorded: {},
+			exempt: {},
+			reads: ["usage", "usageMany"],
 		},
 	},
 	tasksService: {

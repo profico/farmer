@@ -179,7 +179,7 @@ The five canonical triage roles, each label string equal to its name. See `docs/
 
 ### Domain docs
 
-Single-context — one root `CONTEXT.md` plus `docs/adr/`. Neither `CONTEXT.md` nor a `CONTEXT-MAP.md` exists yet; that is expected, and their absence should not be flagged. See `docs/agents/domain.md`. This is the domain glossary, and it is not `docs/domains/` above — that is this repo's own subsystem documentation.
+Single-context — one root `CONTEXT.md` plus `docs/adr/`. `CONTEXT.md` exists and holds the glossary. There is no `CONTEXT-MAP.md`, and its absence should not be flagged. See `docs/agents/domain.md`. This is the domain glossary, and it is not `docs/domains/` above — that is this repo's own subsystem documentation.
 
 ### Skills in this repo
 

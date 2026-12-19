@@ -11,6 +11,16 @@ import type {
 } from "@farmer/api-client";
 
 export type ProjectType = NonNullable<ProjectPatch["type"]>;
+export type BudgetCadence = NonNullable<ProjectPatch["budgetCadence"]>;
+
+export const BUDGET_CADENCES: { value: BudgetCadence; label: string }[] = [
+	{ value: "total", label: "Total" },
+	{ value: "monthly", label: "Each month" },
+	{ value: "yearly", label: "Each year" },
+];
+
+const asCadence = (cadence: string | undefined): BudgetCadence =>
+	BUDGET_CADENCES.find((item) => item.value === cadence)?.value ?? "total";
 
 export const PROJECT_TYPES: {
 	value: ProjectType;
@@ -31,7 +41,7 @@ export const PROJECT_TYPES: {
 	{
 		value: "maintenance",
 		label: "Maintenance",
-		hint: "Ongoing upkeep. No budget or price configuration in v1.",
+		hint: "Ongoing upkeep.",
 	},
 	{ value: "internal", label: "Internal", hint: "Our own work. Never billed." },
 ];
@@ -139,6 +149,10 @@ export type ProjectForm = {
 	type: ProjectType;
 	icon: string;
 	budgetHours: string;
+	budgetCadence: BudgetCadence;
+	/** A day key, or "" for none. */
+	startDate: string;
+	deliveryDate: string;
 	budgetAmount: string;
 	hourlyPrice: string;
 };
@@ -150,6 +164,9 @@ export const EMPTY_FORM: ProjectForm = {
 	type: "product_team",
 	icon: "",
 	budgetHours: "",
+	budgetCadence: "total",
+	startDate: "",
+	deliveryDate: "",
 	budgetAmount: "",
 	hourlyPrice: "",
 };
@@ -166,6 +183,9 @@ export const formOf = (project: ProjectDetail): ProjectForm => ({
 	icon: project.icon ?? "",
 	budgetHours:
 		project.budgetSeconds !== null ? String(project.budgetSeconds / 3600) : "",
+	budgetCadence: asCadence(project.budgetCadence),
+	startDate: project.startDate ?? "",
+	deliveryDate: project.deliveryDate ?? "",
 	budgetAmount: project.budgetAmount ?? "",
 	hourlyPrice: project.hourlyPrice ?? "",
 });
@@ -181,15 +201,22 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 	const errors: FormErrors = {};
 	if (!form.name.trim()) errors.name = "Required";
 	if (!form.clientId) errors.clientId = "Required";
-	if (form.type === "fixed_scope") {
-		const hours = form.budgetHours.trim();
-		if (hours) {
-			const value = Number(hours);
-			if (!HOURS.test(hours)) errors.budgetHours = "Must be an amount";
-			else if (!(value > 0 && value <= 100_000)) {
-				errors.budgetHours = "Must be 1 to 100,000";
-			}
+	const hours = form.budgetHours.trim();
+	if (hours) {
+		const value = Number(hours);
+		if (!HOURS.test(hours)) errors.budgetHours = "Must be an amount";
+		else if (!(value > 0 && value <= 100_000)) {
+			errors.budgetHours = "Must be 1 to 100,000";
 		}
+	}
+	if (
+		form.startDate &&
+		form.deliveryDate &&
+		form.deliveryDate < form.startDate
+	) {
+		errors.deliveryDate = "The delivery date cannot be before the start date";
+	}
+	if (form.type === "fixed_scope") {
 		const amount = form.budgetAmount.trim();
 		if (amount && !AMOUNT.test(amount)) {
 			errors.budgetAmount = "Must be an amount";
@@ -202,13 +229,9 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 	return errors;
 };
 
-/** The money of the chosen type. The server refuses a budget on a type
- *  that has none, so the fields of the other types are not sent. */
+/** The money of the chosen type. The server refuses an amount or a price
+ *  on a type that has none, so the fields of the other types are not sent. */
 const moneyOf = (form: ProjectForm) => ({
-	budgetHours:
-		form.type === "fixed_scope" && form.budgetHours.trim()
-			? Number(form.budgetHours.trim())
-			: undefined,
 	budgetAmount:
 		form.type === "fixed_scope"
 			? form.budgetAmount.trim() || undefined
@@ -223,6 +246,12 @@ export const newProjectOf = (form: ProjectForm): NewProject => ({
 	clientId: form.clientId,
 	type: form.type,
 	icon: form.icon.trim() || null,
+	budgetHours: form.budgetHours.trim()
+		? Number(form.budgetHours.trim())
+		: undefined,
+	budgetCadence: form.budgetCadence,
+	startDate: form.startDate || undefined,
+	deliveryDate: form.deliveryDate || undefined,
 	...moneyOf(form),
 });
 
@@ -240,9 +269,23 @@ export const patchOf = (
 	if (after.code.trim() !== before.code) patch.code = after.code.trim();
 	if (after.clientId !== before.clientId) patch.clientId = after.clientId;
 	if (after.icon.trim() !== before.icon) patch.icon = after.icon.trim() || null;
+	// The hours budget, its cadence and the dates do not depend on the type.
+	if (after.budgetHours.trim() !== before.budgetHours) {
+		patch.budgetHours = after.budgetHours.trim()
+			? Number(after.budgetHours.trim())
+			: null;
+	}
+	if (after.budgetCadence !== before.budgetCadence) {
+		patch.budgetCadence = after.budgetCadence;
+	}
+	if (after.startDate !== before.startDate) {
+		patch.startDate = after.startDate || null;
+	}
+	if (after.deliveryDate !== before.deliveryDate) {
+		patch.deliveryDate = after.deliveryDate || null;
+	}
 	if (
 		after.type !== before.type ||
-		after.budgetHours.trim() !== before.budgetHours ||
 		after.budgetAmount.trim() !== before.budgetAmount ||
 		after.hourlyPrice.trim() !== before.hourlyPrice
 	) {

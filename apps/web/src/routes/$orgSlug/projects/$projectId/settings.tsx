@@ -16,6 +16,10 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import {
+	BudgetFields,
+	budgetFieldsSchema,
+} from "#/components/projects/budget-fields.tsx";
 import { ProjectGithubRepos } from "#/components/projects/project-github-repos.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
@@ -53,6 +57,7 @@ import {
 import { projectPageAccess } from "#/lib/project-access.ts";
 import { clientsQuery } from "#/queries/clients.ts";
 import {
+	invalidateBudgets,
 	myProjectsQuery,
 	projectQuery,
 	projectsQuery,
@@ -110,17 +115,7 @@ const formSchema = z.object({
 	clientId: z.uuid("Required"),
 	type: projectTypeEnum,
 	icon: z.string().nullable(),
-	budgetHours: z.union([
-		z.literal(""),
-		z
-			.string()
-			.trim()
-			.regex(/^\d+(\.\d+)?$/, "Must be an amount")
-			.refine((v) => {
-				const n = Number(v);
-				return n > 0 && n <= 100_000;
-			}, "Must be 1 to 100,000"),
-	]),
+	...budgetFieldsSchema,
 	budgetAmount: optionalMoney,
 	hourlyPrice: optionalMoney,
 });
@@ -165,6 +160,9 @@ function SettingsPage() {
 				project.budgetSeconds != null
 					? String(project.budgetSeconds / 3600)
 					: "",
+			budgetCadence: project.budgetCadence,
+			startDate: project.startDate,
+			deliveryDate: project.deliveryDate,
 			budgetAmount: project.budgetAmount ?? "",
 			hourlyPrice: project.hourlyPrice ?? "",
 		},
@@ -183,6 +181,7 @@ function SettingsPage() {
 			queryClient.invalidateQueries({
 				queryKey: myProjectsQuery(orgSlug).queryKey,
 			}),
+			invalidateBudgets(queryClient, orgSlug),
 		]);
 
 	const save = useMutation({
@@ -202,17 +201,17 @@ function SettingsPage() {
 			// projects.service.ts). So a caller who only edits the budget still
 			// carries the current type along, and a caller who only changes the
 			// type carries the money they just typed for it.
-			if (
-				dirty.type ||
-				dirty.budgetHours ||
-				dirty.budgetAmount ||
-				dirty.hourlyPrice
-			) {
+			// The hours budget, its cadence and the dates are not tied to the type.
+			if (dirty.budgetHours) {
+				patch.budgetHours = values.budgetHours
+					? Number(values.budgetHours)
+					: null;
+			}
+			if (dirty.budgetCadence) patch.budgetCadence = values.budgetCadence;
+			if (dirty.startDate) patch.startDate = values.startDate;
+			if (dirty.deliveryDate) patch.deliveryDate = values.deliveryDate;
+			if (dirty.type || dirty.budgetAmount || dirty.hourlyPrice) {
 				patch.type = values.type;
-				patch.budgetHours =
-					values.type === "fixed_scope" && values.budgetHours
-						? Number(values.budgetHours)
-						: undefined;
 				patch.budgetAmount =
 					values.type === "fixed_scope"
 						? values.budgetAmount || undefined
@@ -440,28 +439,9 @@ function SettingsPage() {
 									)}
 								/>
 							</div>
+							<BudgetFields />
 							{typeNow === "fixed_scope" && (
-								<div className="grid grid-cols-2 gap-4 border-t pt-3.5">
-									<FormField
-										control={form.control}
-										name="budgetHours"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Budget, hours</FormLabel>
-												<InputGroup>
-													<FormControl>
-														<InputGroupInput
-															inputMode="decimal"
-															placeholder="e.g. 400"
-															{...field}
-															value={field.value ?? ""}
-														/>
-													</FormControl>
-													<FormMessage />
-												</InputGroup>
-											</FormItem>
-										)}
-									/>
+								<div className="grid gap-4 border-t pt-3.5">
 									<FormField
 										control={form.control}
 										name="budgetAmount"
@@ -480,8 +460,8 @@ function SettingsPage() {
 													<FormMessage />
 												</InputGroup>
 												<p className="text-sm text-muted-foreground">
-													Shown as context beside the hours. Nothing is computed
-													from it.
+													The project page shows how much of it is used, in
+													proportion to the hours.
 												</p>
 											</FormItem>
 										)}

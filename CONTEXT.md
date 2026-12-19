@@ -34,3 +34,19 @@ _Avoid_: push server, notification proxy
 **Relay id**:
 The opaque id that the **Push relay** gives one installation of the **Mobile app**. A **Server** sends a push to a relay id, never to an APNs or FCM token.
 _Avoid_: push token, device token (those are the APNs and FCM values that only the relay holds)
+
+**Budget**:
+The hours a project may use, set on the project. Any project type may have one. Money is not part of it, and a member sees it.
+_Avoid_: burn, allowance, quota
+
+**Budget cadence**:
+How long one **Budget** lasts: total (all time), monthly or yearly. The project type is only a preset for it.
+_Avoid_: period, interval, frequency
+
+**Budget window**:
+The span of days that the **Budget** counts now. For a monthly cadence it is the calendar month in the organization time zone. For a yearly cadence it is the year that starts on the project start date.
+_Avoid_: period, cycle
+
+**Budget meter**:
+What a person reads to see how much of the **Budget** is used in the **Budget window**: the hours used, the hours left and the share used.
+_Avoid_: burn, progress bar

@@ -140,6 +140,7 @@ import {
 	integrationsSchema,
 	notificationSettingsSchema,
 	overtimeReportSchema,
+	budgetUsageSchema,
 	projectDetailSchema,
 	projectOverviewSchema,
 	recurringBlockSchema,
@@ -743,6 +744,15 @@ export class FarmerClient {
 			"GET",
 			orgPath(slug, `/projects/${encodeURIComponent(id)}/overview`),
 			projectOverviewSchema,
+		);
+	}
+
+	/** Get the hours budget of a project. Null when it has none. */
+	getProjectBudget(slug: string, id: string) {
+		return this.#request(
+			"GET",
+			orgPath(slug, `/projects/${encodeURIComponent(id)}/budget`),
+			budgetUsageSchema.nullable(),
 		);
 	}
 

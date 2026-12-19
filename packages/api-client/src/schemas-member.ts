@@ -496,8 +496,13 @@ export const projectDetailSchema = z.object({
 	icon: z.string().nullable(),
 	/** Every member may log time on it without an assignment. */
 	openToOrg: z.boolean(),
-	/** Fixed scope only. Null also for a caller who may not see money. */
+	/** The hours budget, on any project type. Null when there is none. */
 	budgetSeconds: z.number().nullable(),
+	/** `total`, `monthly` or `yearly`. Absent on an older server. */
+	budgetCadence: z.string().optional(),
+	/** A day, yyyy-MM-dd. Absent on an older server. */
+	startDate: z.string().nullable().optional(),
+	deliveryDate: z.string().nullable().optional(),
 	/** A decimal. Null for a caller who may not see money. */
 	budgetAmount: z.string().nullable(),
 	/** A decimal. Null for a caller who may not see money. */
@@ -550,6 +555,24 @@ export const projectOverviewSchema = z.object({
 });
 export type ProjectOverview = z.output<typeof projectOverviewSchema>;
 
+export const budgetUsageSchema = z.object({
+	projectId: z.string(),
+	/** `total`, `monthly` or `yearly`. */
+	cadence: z.string(),
+	budgetSeconds: z.number(),
+	usedSeconds: z.number(),
+	/** Negative when the project is over budget. */
+	remainingSeconds: z.number(),
+	/** A day, yyyy-MM-dd. */
+	windowFrom: z.string(),
+	windowTo: z.string(),
+	paceUsedPct: z.number().nullable(),
+	paceTimePct: z.number().nullable(),
+	/** A decimal. Null for a caller who may not see money. */
+	moneyUsed: z.string().nullable(),
+});
+export type BudgetUsage = z.output<typeof budgetUsageSchema>;
+
 // Each answer the document describes must parse with the schema above.
 export type MemberContractChecks = [
 	Expect<Parses<Schemas["FileResult"], typeof fileResultSchema>>,
@@ -580,4 +603,5 @@ export type MemberContractChecks = [
 	Expect<Parses<Schemas["ProjectDetail"], typeof projectDetailSchema>>,
 	Expect<Parses<Schemas["SyncResult"], typeof syncResultSchema>>,
 	Expect<Parses<Schemas["ProjectOverview"], typeof projectOverviewSchema>>,
+	Expect<Parses<Schemas["BudgetUsage"], typeof budgetUsageSchema>>,
 ];

@@ -130,7 +130,7 @@ afterAll(async () => {
 });
 
 describe("what each role gets", () => {
-	test("a plain member gets no money and only their own hours", async () => {
+	test("a plain member gets the hours budget, no money and only their own hours", async () => {
 		const detail = await detailFor(PLAIN);
 		expect(detail.role).toBe("member");
 		expect(detail.stats.scope).toBe("own");
@@ -140,7 +140,7 @@ describe("what each role gets", () => {
 			detail.budgetSeconds,
 			detail.budgetAmount,
 			detail.hourlyPrice,
-		]).toEqual([null, null, null]);
+		]).toEqual([100 * HOUR, null, null]);
 	});
 
 	test("a team lead gets the project's hours and no money", async () => {

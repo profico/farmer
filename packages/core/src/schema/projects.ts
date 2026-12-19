@@ -1,6 +1,10 @@
 import { z } from "zod";
 
+import { dayKeySchema } from "./day-key";
 import { uploadedFilePath } from "./uploads";
+
+export const budgetCadenceEnum = z.enum(["total", "monthly", "yearly"]);
+export type BudgetCadenceValue = z.infer<typeof budgetCadenceEnum>;
 
 export const projectTypeEnum = z.enum([
 	"product_team",
@@ -42,38 +46,49 @@ const baseProject = {
 		.or(uploadedFilePath)
 		.optional()
 		.nullable(),
-	// Fixed Scope only: the hour budget is the ONLY budget burn is computed on.
+	// Any project type: the hours budget is the only budget that usage and the
+	// alerts are computed on.
 	budgetHours: z.coerce.number().positive().max(100_000).optional().nullable(),
+	budgetCadence: budgetCadenceEnum.optional(),
+	// yyyy-MM-dd. Null clears it.
+	startDate: dayKeySchema.optional().nullable(),
+	deliveryDate: dayKeySchema.optional().nullable(),
 	// Fixed Scope only, display-only context beside the hour figures.
 	budgetAmount: money,
 	// Hourly only, display-only, visible to that project's PMs and Admins.
 	hourlyPrice: money,
 };
 
-// Type-specific config is enforced here rather than in the UI so the REST route
-// and the server function get the same guarantees: a Maintenance project has no
-// config at all in v1, and an Internal project is always billed to nobody.
+// The money fields depend on the type and are enforced here rather than in the
+// UI, so the REST route and the server function get the same guarantees. The
+// hours budget, its cadence and the dates are valid on every type.
 const typeConfigRefinement = <
 	T extends {
 		type?: ProjectTypeValue;
-		budgetHours?: number | null;
 		budgetAmount?: string | null;
 		hourlyPrice?: string | null;
+		startDate?: string | null;
+		deliveryDate?: string | null;
 	},
 >(
 	data: T,
 	ctx: z.RefinementCtx,
 ) => {
-	// A patch that leaves `type` alone must also leave the type-specific config
-	// alone: without knowing the type there is nothing to validate the budget
-	// against, and silently accepting it is how a rename would come to carry an
-	// hour budget onto a Maintenance project.
+	if (
+		data.startDate != null &&
+		data.deliveryDate != null &&
+		data.deliveryDate < data.startDate
+	) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["deliveryDate"],
+			message: "The delivery date cannot be before the start date",
+		});
+	}
+	// A patch that leaves `type` alone must also leave the money fields alone:
+	// without the type there is nothing to validate them against.
 	if (data.type === undefined) {
-		for (const field of [
-			"budgetHours",
-			"budgetAmount",
-			"hourlyPrice",
-		] as const) {
+		for (const field of ["budgetAmount", "hourlyPrice"] as const) {
 			if (data[field] != null) {
 				ctx.addIssue({
 					code: "custom",
@@ -85,13 +100,6 @@ const typeConfigRefinement = <
 		return;
 	}
 	if (data.type !== "fixed_scope") {
-		if (data.budgetHours != null) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["budgetHours"],
-				message: "Only Fixed Scope projects carry an hour budget",
-			});
-		}
 		if (data.budgetAmount != null) {
 			ctx.addIssue({
 				code: "custom",
@@ -129,6 +137,9 @@ export const updateProjectInput = z
 		// Anyone in the organization may log time on it, assigned or not.
 		openToOrg: z.boolean().optional(),
 		budgetHours: baseProject.budgetHours,
+		budgetCadence: baseProject.budgetCadence,
+		startDate: baseProject.startDate,
+		deliveryDate: baseProject.deliveryDate,
 		budgetAmount: baseProject.budgetAmount,
 		hourlyPrice: baseProject.hourlyPrice,
 	})

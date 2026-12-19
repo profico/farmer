@@ -2,7 +2,7 @@
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
-**Layout for this repo: single-context** — one `CONTEXT.md` at the repo root plus `docs/adr/`. Neither exists yet; that's expected (see "Before exploring, read these" below).
+**Layout for this repo: single-context** — one `CONTEXT.md` at the repo root plus `docs/adr/`. `CONTEXT.md` exists and holds the glossary. There is no `CONTEXT-MAP.md`, and that is expected.
 
 ## Before exploring, read these
 

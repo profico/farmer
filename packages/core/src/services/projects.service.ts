@@ -47,9 +47,22 @@ const AUDITED_PROJECT_FIELDS = [
 	"icon",
 	"openToOrg",
 	"budgetSeconds",
+	"budgetCadence",
+	"startDate",
+	"deliveryDate",
 	"budgetAmount",
 	"hourlyPrice",
 ] as const;
+
+/** A patch can send one date only, so the order is checked on the merged row. */
+const assertDeliveryAfterStart = (
+	startDate: string | null | undefined,
+	deliveryDate: string | null | undefined,
+) => {
+	if (startDate && deliveryDate && deliveryDate < startDate) {
+		throw new Error("The delivery date cannot be before the start date");
+	}
+};
 
 const projectTarget = (row: { id: string; name: string }) => ({
 	type: "project",
@@ -218,9 +231,9 @@ const loadProjectStats = async (
 	return stats;
 };
 
-// The two money fields exist but are PM/Admin-visible only, so they are stripped
-// from the payload for anyone else rather than merely hidden in the UI — a
-// non-PM never receives them over the wire.
+// The two money fields are PM/Admin-visible only, so they are stripped from the
+// payload for anyone else rather than merely hidden in the UI — a non-PM never
+// receives them over the wire. The hours budget is not money: members see it.
 const redactMoney = <
 	T extends {
 		id: string;
@@ -233,7 +246,7 @@ const redactMoney = <
 	access: Access,
 ): T => {
 	if (access.canViewProjectMoney(row.id)) return row;
-	return { ...row, budgetSeconds: null, budgetAmount: null, hourlyPrice: null };
+	return { ...row, budgetAmount: null, hourlyPrice: null };
 };
 
 const enrichedProjects = async (
@@ -683,6 +696,9 @@ export const projectsService = {
 					budgetSeconds: input.budgetHours
 						? Math.round(input.budgetHours * 3600)
 						: null,
+					budgetCadence: input.budgetCadence ?? "total",
+					startDate: input.startDate ?? null,
+					deliveryDate: input.deliveryDate ?? null,
 					budgetAmount: input.budgetAmount ?? null,
 					hourlyPrice: input.hourlyPrice ?? null,
 				})
@@ -754,16 +770,32 @@ export const projectsService = {
 			if (input.code !== undefined) patch.code = input.code || null;
 			if (input.icon !== undefined) patch.icon = input.icon;
 			if (input.openToOrg !== undefined) patch.openToOrg = input.openToOrg;
-			// Project type is changeable after creation without history (e.g. a
-			// Fixed Scope engagement rolling into Maintenance). Close sheets render
-			// according to the type at the time of viewing. The type-specific config
-			// moves with it — the schema refuses a budget or price that arrives
-			// without its type — so the four are set together or not at all.
-			if (input.type !== undefined) {
-				patch.type = input.type;
+			// The hours budget, its cadence and the dates do not depend on the type.
+			if (input.budgetHours !== undefined) {
 				patch.budgetSeconds = input.budgetHours
 					? Math.round(input.budgetHours * 3600)
 					: null;
+			}
+			if (input.budgetCadence !== undefined) {
+				patch.budgetCadence = input.budgetCadence;
+			}
+			if (input.startDate !== undefined) patch.startDate = input.startDate;
+			if (input.deliveryDate !== undefined) {
+				patch.deliveryDate = input.deliveryDate;
+			}
+			assertDeliveryAfterStart(
+				patch.startDate === undefined ? before?.startDate : patch.startDate,
+				patch.deliveryDate === undefined
+					? before?.deliveryDate
+					: patch.deliveryDate,
+			);
+			// Project type is changeable after creation without history (e.g. a
+			// Fixed Scope engagement rolling into Maintenance). Close sheets render
+			// according to the type at the time of viewing. The money fields move
+			// with it — the schema refuses a budget amount or price that arrives
+			// without its type — so the three are set together or not at all.
+			if (input.type !== undefined) {
+				patch.type = input.type;
 				patch.budgetAmount = input.budgetAmount ?? null;
 				patch.hourlyPrice = input.hourlyPrice ?? null;
 			}
