@@ -54,15 +54,17 @@ export function GraphFrame({
 			</svg>
 			{/* The figures of the hover tip, for a screen reader: the drawing is
 			    decoration, and the tip needs a pointer. One row for each slot. */}
-			<table className="sr-only">
-				<tbody>
-					{Array.from({ length: count }, (_, i) => (
-						<tr key={i}>
-							<td>{tip(i)}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+			<div className="sr-only">
+				<table>
+					<tbody>
+						{Array.from({ length: count }, (_, i) => (
+							<tr key={i}>
+								<td>{tip(i)}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 			{hover && (
 				<>
 					<div
