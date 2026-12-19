@@ -69,9 +69,13 @@ export function GraphFrame({
 						className="tile-cross"
 						style={{ left: `${at(hover.i) * 100}%` }}
 					/>
-					<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
-						{tip(hover.i)}
-					</div>
+					{/* A portal: the page container contains fixed boxes. */}
+					{createPortal(
+						<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
+							{tip(hover.i)}
+						</div>,
+						document.body,
+					)}
 				</>
 			)}
 		</div>
