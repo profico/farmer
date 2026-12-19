@@ -19,6 +19,7 @@ import {
 	PROJECT_TYPES,
 	type ProjectForm,
 	type ProjectType,
+	withType,
 } from "../model";
 import { ProjectMark } from "./project-mark";
 
@@ -113,7 +114,9 @@ function BudgetFields({
 						fill
 						options={BUDGET_CADENCES}
 						value={form.budgetCadence}
-						onChange={(budgetCadence) => set({ budgetCadence })}
+						onChange={(budgetCadence) =>
+							set({ budgetCadence, cadenceTouched: true })
+						}
 					/>,
 					<Text variant="bodySmall" color={palette.onSurfaceVariant}>
 						{HOURS_HINT}
@@ -124,12 +127,15 @@ function BudgetFields({
 					value={form.startDate}
 					onChange={(startDate) => set({ startDate })}
 				/>
-				<OptionalDate
-					title="Delivery date"
-					value={form.deliveryDate}
-					minimum={form.startDate || undefined}
-					onChange={(deliveryDate) => set({ deliveryDate })}
-				/>
+				{/* Only a total budget uses it. A stored value stays. */}
+				{form.budgetCadence === "total" ? (
+					<OptionalDate
+						title="Delivery date"
+						value={form.deliveryDate}
+						minimum={form.startDate || undefined}
+						onChange={(deliveryDate) => set({ deliveryDate })}
+					/>
+				) : null}
 				{errors.deliveryDate && Platform.OS !== "ios" ? (
 					<Text variant="bodySmall" color={palette.error}>
 						{errors.deliveryDate}
@@ -142,8 +148,8 @@ function BudgetFields({
 
 /**
  * The fields of a project: the create form and the settings. The money
- * fields show only for the type that has them, and only when `showMoney`
- * is true: the server sends no money to a person who may not see it.
+ * fields show on every type, and only when `showMoney` is true: the server
+ * sends no money to a person who may not see it.
  */
 export function ProjectFields({
 	form,
@@ -228,7 +234,7 @@ export function ProjectFields({
 							fill
 							options={PROJECT_TYPES}
 							value={form.type}
-							onChange={(next) => set({ type: next })}
+							onChange={(next) => onChange(withType(form, next))}
 						/>,
 						<Text variant="bodySmall" color={palette.onSurfaceVariant}>
 							{type?.hint ?? ""}
@@ -303,7 +309,7 @@ export function ProjectFields({
 				</View>
 			) : null}
 			<BudgetFields form={form} set={set} errors={errors} />
-			{showMoney && form.type === "fixed_scope" ? (
+			{showMoney ? (
 				<FormCluster>
 					<FormPart
 						footerError={Boolean(errors.budgetAmount)}
@@ -321,7 +327,7 @@ export function ProjectFields({
 					</FormPart>
 				</FormCluster>
 			) : null}
-			{showMoney && form.type === "hourly" ? (
+			{showMoney ? (
 				<Field
 					label="Hourly price"
 					value={form.hourlyPrice}

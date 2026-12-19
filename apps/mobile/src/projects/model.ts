@@ -141,6 +141,30 @@ export const groupByClient = (
 export const sortProjects = (projects: ProjectDetail[], sort: ProjectSort) =>
 	[...projects].sort(compareProjects(sort));
 
+/** The starting budget cadence of a type. The type is only a preset. Mirrors
+ *  `PROJECT_TYPE_PRESETS` in the core (`lib/project-presets.ts`), which the
+ *  server also applies to a field that a create leaves out. */
+const PRESET_CADENCE = {
+	product_team: "monthly",
+	fixed_scope: "total",
+	hourly: "total",
+	maintenance: "monthly",
+	internal: "total",
+} satisfies Record<ProjectType, BudgetCadence>;
+
+/** The form after a change of the type: the preset fills the cadence, unless
+ *  the person already chose one. */
+export const withType = (
+	form: ProjectForm,
+	type: ProjectType,
+): ProjectForm => ({
+	...form,
+	type,
+	budgetCadence: form.cadenceTouched
+		? form.budgetCadence
+		: PRESET_CADENCE[type],
+});
+
 /** The fields of the project form, as text. */
 export type ProjectForm = {
 	name: string;
@@ -150,6 +174,8 @@ export type ProjectForm = {
 	icon: string;
 	budgetHours: string;
 	budgetCadence: BudgetCadence;
+	/** The person chose the cadence: a change of the type keeps it. */
+	cadenceTouched?: boolean;
 	/** A day key, or "" for none. */
 	startDate: string;
 	deliveryDate: string;
@@ -164,7 +190,7 @@ export const EMPTY_FORM: ProjectForm = {
 	type: "product_team",
 	icon: "",
 	budgetHours: "",
-	budgetCadence: "total",
+	budgetCadence: PRESET_CADENCE.product_team,
 	startDate: "",
 	deliveryDate: "",
 	budgetAmount: "",
@@ -184,6 +210,7 @@ export const formOf = (project: ProjectDetail): ProjectForm => ({
 	budgetHours:
 		project.budgetSeconds !== null ? String(project.budgetSeconds / 3600) : "",
 	budgetCadence: asCadence(project.budgetCadence),
+	cadenceTouched: true,
 	startDate: project.startDate ?? "",
 	deliveryDate: project.deliveryDate ?? "",
 	budgetAmount: project.budgetAmount ?? "",
@@ -195,8 +222,7 @@ const HOURS = /^\d+(\.\d+)?$/;
 
 export type FormErrors = { [field in keyof ProjectForm]?: string };
 
-/** The errors of the form, in the words of the web form. Only the fields
- *  of the chosen type count. */
+/** The errors of the form, in the words of the web form. */
 export const validateForm = (form: ProjectForm): FormErrors => {
 	const errors: FormErrors = {};
 	if (!form.name.trim()) errors.name = "Required";
@@ -216,29 +242,12 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 	) {
 		errors.deliveryDate = "The delivery date cannot be before the start date";
 	}
-	if (form.type === "fixed_scope") {
-		const amount = form.budgetAmount.trim();
-		if (amount && !AMOUNT.test(amount)) {
-			errors.budgetAmount = "Must be an amount";
-		}
-	}
-	if (form.type === "hourly") {
-		const price = form.hourlyPrice.trim();
-		if (price && !AMOUNT.test(price)) errors.hourlyPrice = "Must be an amount";
-	}
+	const amount = form.budgetAmount.trim();
+	if (amount && !AMOUNT.test(amount)) errors.budgetAmount = "Must be an amount";
+	const price = form.hourlyPrice.trim();
+	if (price && !AMOUNT.test(price)) errors.hourlyPrice = "Must be an amount";
 	return errors;
 };
-
-/** The money of the chosen type. The server refuses an amount or a price
- *  on a type that has none, so the fields of the other types are not sent. */
-const moneyOf = (form: ProjectForm) => ({
-	budgetAmount:
-		form.type === "fixed_scope"
-			? form.budgetAmount.trim() || undefined
-			: undefined,
-	hourlyPrice:
-		form.type === "hourly" ? form.hourlyPrice.trim() || undefined : undefined,
-});
 
 export const newProjectOf = (form: ProjectForm): NewProject => ({
 	name: form.name.trim(),
@@ -252,14 +261,11 @@ export const newProjectOf = (form: ProjectForm): NewProject => ({
 	budgetCadence: form.budgetCadence,
 	startDate: form.startDate || undefined,
 	deliveryDate: form.deliveryDate || undefined,
-	...moneyOf(form),
+	budgetAmount: form.budgetAmount.trim() || undefined,
+	hourlyPrice: form.hourlyPrice.trim() || undefined,
 });
 
-/**
- * Only what changed. A patch with `type` resets the money of the type on
- * the server, so a change of the type, the budget or the price sends the
- * type and its money together.
- */
+/** Only what changed. */
 export const patchOf = (
 	before: ProjectForm,
 	after: ProjectForm,
@@ -284,13 +290,12 @@ export const patchOf = (
 	if (after.deliveryDate !== before.deliveryDate) {
 		patch.deliveryDate = after.deliveryDate || null;
 	}
-	if (
-		after.type !== before.type ||
-		after.budgetAmount.trim() !== before.budgetAmount ||
-		after.hourlyPrice.trim() !== before.hourlyPrice
-	) {
-		patch.type = after.type;
-		Object.assign(patch, moneyOf(after));
+	if (after.type !== before.type) patch.type = after.type;
+	if (after.budgetAmount.trim() !== before.budgetAmount) {
+		patch.budgetAmount = after.budgetAmount.trim() || null;
+	}
+	if (after.hourlyPrice.trim() !== before.hourlyPrice) {
+		patch.hourlyPrice = after.hourlyPrice.trim() || null;
 	}
 	return patch;
 };

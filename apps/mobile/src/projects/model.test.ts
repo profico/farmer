@@ -13,6 +13,7 @@ import {
 	newProjectOf,
 	patchOf,
 	validateForm,
+	withType,
 } from "./model";
 
 const project = (
@@ -128,7 +129,7 @@ describe("the project form", () => {
 		});
 	});
 
-	test("a new project sends only the money of its type", () => {
+	test("a new project sends the money of any type", () => {
 		expect(
 			newProjectOf({
 				...EMPTY_FORM,
@@ -145,7 +146,7 @@ describe("the project form", () => {
 			type: "hourly",
 			icon: null,
 			budgetHours: 40,
-			budgetCadence: "total",
+			budgetCadence: "monthly",
 			startDate: undefined,
 			deliveryDate: undefined,
 			budgetAmount: undefined,
@@ -190,13 +191,21 @@ describe("the project form", () => {
 		).toBe("The delivery date cannot be before the start date");
 	});
 
-	test("a change of the amount sends the type and its money", () => {
+	test("a change of the amount sends only the amount", () => {
 		const before = formOf(project("Site", "Acme", 0));
 		expect(patchOf(before, { ...before, budgetAmount: "33000" })).toEqual({
-			type: "fixed_scope",
 			budgetAmount: "33000",
-			hourlyPrice: undefined,
 		});
+	});
+
+	test("a type fills the cadence unless the person chose one", () => {
+		expect(withType(EMPTY_FORM, "fixed_scope").budgetCadence).toBe("total");
+		const chosen = {
+			...EMPTY_FORM,
+			budgetCadence: "yearly",
+			cadenceTouched: true,
+		} as const;
+		expect(withType(chosen, "fixed_scope").budgetCadence).toBe("yearly");
 	});
 });
 
