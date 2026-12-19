@@ -14,7 +14,7 @@
  *      the first layer. Nothing sets these to a literal color.
  * Adding a palette therefore means writing layer 1 again and nothing else. */
 
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Geist+Mono:wght@400;500&display=swap');
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
@@ -27,18 +27,6 @@
    first paint by lib/display-prefs.ts, and lib/palette.ts for the colors.
    These rules are unlayered on purpose. A layered override would lose to the
    unlayered `:root` that sets `--serif`, whatever its selector. */
-
-/* "Boring font": the display face in the body face, whichever body face that
-   is (Preferences → Display → Font). The two corrections are the pair a sans
-   needs to hold a page title — the display rules below are set for a serif
-   drawn narrow and dark at 400, and a sans at those settings reads light and
-   loose. `lib/fonts.ts` leaves the display role alone while this is on, since
-   an inline property would beat this rule whatever its selector. */
-:root[data-font='sans'] {
-  --serif: var(--sans);
-  --display-weight: 500;
-  --display-tracking: -0.01em;
-}
 
 /* "Scale": the browser's own zoom, in one property. `lib/scale.ts` explains
    what it scales and what it gets wrong. */
@@ -294,7 +282,7 @@
      an unwritten correction is the design's own setting and there is no second
      place recording what that setting was. */
   --sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
-  --serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --serif: var(--sans);
   --mono: 'Geist Mono', ui-monospace, monospace;
 
   /* Motion. Three speeds, because the app only ever does three things: tint a
@@ -1211,8 +1199,8 @@ html {
   .font-display,
   .serif {
     font-family: var(--serif);
-    font-weight: var(--display-weight, 400);
-    letter-spacing: var(--display-tracking, 0.01em);
+    font-weight: var(--display-weight, 500);
+    letter-spacing: var(--display-tracking, -0.01em);
   }
 
   /* Tabular figures for any body-font numbers in tables. */
@@ -1265,19 +1253,19 @@ html {
 
   .h1 {
     font-family: var(--serif);
-    font-weight: var(--display-weight, 400);
+    font-weight: var(--display-weight, 500);
     font-size: 32px;
     line-height: 1.1;
-    letter-spacing: var(--display-tracking, 0.01em);
+    letter-spacing: var(--display-tracking, -0.01em);
     margin: 0;
   }
 
   .h2 {
     font-family: var(--serif);
-    font-weight: var(--display-weight, 400);
+    font-weight: var(--display-weight, 500);
     font-size: 23px;
     line-height: 1.2;
-    letter-spacing: var(--display-tracking, 0.01em);
+    letter-spacing: var(--display-tracking, -0.01em);
     margin: 0;
   }
 

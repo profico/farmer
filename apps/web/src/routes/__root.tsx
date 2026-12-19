@@ -177,7 +177,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 	useEffect(startThemeColorSync, []);
 
 	// `suppressHydrationWarning`: the script below writes `data-theme` (and the
-	// Display preferences' `data-font`, `data-motion`, `data-density`,
+	// Display preferences' `data-motion`, `data-density`,
 	// `data-contrast` and `data-palette`, the nav column's `data-nav`, and
 	// the inline properties
 	// carrying the color seed, the three faces and the scale) onto <html>
@@ -191,7 +191,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				{/* Before HeadContent, and therefore before the stylesheet: the
 				    reader's choices live in localStorage, so the server can't render
 				    them, and applying them on hydrate instead would flash the light
-				    palette and the serif on every cold load. See lib/theme.ts,
+				    palette and the chosen fonts on every cold load. See lib/theme.ts,
 				    lib/display-prefs.ts and lib/palette.ts. */}
 				{/* oxlint-disable-next-line react/no-danger -- fixed strings built from constants and the server's PostHog settings: the standard no-flash theme, display and color scripts, which have to be inline to run before paint */}
 				<script dangerouslySetInnerHTML={{ __html: headInitScript() }} />

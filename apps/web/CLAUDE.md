@@ -28,7 +28,7 @@ bun run generate-routes  # tsr generate — regenerates routeTree.gen.ts
 - **The week starts on the organization's `weekStartsOn`** (`organization.week_starts_on`, 1 = Monday by default, 0 = Sunday; Settings → Organization). `startOfWeekKey` and `resolveReportPeriod` take it as a required argument, so a new caller cannot forget it silently. Pages read it from the `/$orgSlug` route context (`useWeekStartsOn`, `useWeekdays`), services from `ctxWeekStartsOn`, and the CLI from `whoami`. Stored weekday numbers stay `Date#getDay()`'s (Sunday = 0); only the order a week is drawn in changes.
 - **Light/dark is `data-theme` on `<html>` and nothing else.** `lib/theme.ts` owns the attribute and the DOM is the state — no provider. `themeInitScript` runs inline in `<head>` (`__root.tsx`) before React exists, which is why `<html>` carries `suppressHydrationWarning`. Preferences → Display is the same design, per device, owned by `lib/display-prefs.ts`. Read `docs/domains/display.md` before you change a colour, a Display preference or a popup. The rules:
   - Change a lightness in `styles.css` and change it in `scripts/check-palette-contrast.ts` too (`bun run check:palette`).
-  - A new display rule reads `var(--serif)`. Never name Instrument Serif.
+  - A new display rule reads `var(--serif)`. Never name a font family.
   - Compact tables sets `--table-cell-py`, which only `TableCell`'s default padding reads.
 
 ## The client-bundle rule

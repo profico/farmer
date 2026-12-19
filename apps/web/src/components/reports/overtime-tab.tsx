@@ -88,7 +88,7 @@ export function OvertimeTab({
 				<ActiveOnlyToggle orgSlug={orgSlug} search={search} />
 				<Suspense
 					fallback={
-						<Button variant="outline" size="sm" disabled>
+						<Button variant="outline" disabled>
 							Export
 						</Button>
 					}

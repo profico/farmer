@@ -158,7 +158,7 @@ export function ProjectIconPicker({
 					onChange={(e) => setQuery(e.target.value)}
 					placeholder="Search emoji…"
 					aria-label="Search emoji"
-					className="h-8 w-full rounded-lg border border-input bg-transparent py-1 pr-2.5 pl-8 text-base outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/16"
+					className="h-7 w-full rounded-[8px] border border-input bg-transparent py-1 pr-2.5 pl-8 text-[13px] outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/16"
 				/>
 			</div>
 

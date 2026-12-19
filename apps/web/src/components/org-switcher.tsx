@@ -142,7 +142,7 @@ export function OrgSwitcher({
 							variant="outline"
 							title={organizationName}
 							aria-label={`Workspace: ${organizationName}`}
-							// `h-auto` because `Button`'s own `h-8` is 7.8px shorter than the
+							// `h-auto` because `Button`'s own `h-7` is shorter than the
 							// padding and mark here add up to, and the whole nav under the
 							// header stepped by that much whenever the height changed.
 							//

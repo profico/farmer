@@ -37,7 +37,7 @@ function SegmentedControl({
 				className={cn(
 					// The track is the sidebar's recessed ground and the pill is the page's own
 					// paper laid on it — the same two surfaces the nav uses to say "this one".
-					"inline-flex w-fit items-center gap-0.5 rounded-lg border border-border bg-secondary p-[3px] text-muted-foreground",
+					"inline-flex h-7 w-fit items-center gap-0.5 rounded-[8px] border border-border bg-secondary p-[2px] text-muted-foreground",
 					className,
 				)}
 				{...props}
@@ -80,7 +80,7 @@ function SegmentedControlItem({
 	);
 
 	const cls = cn(
-		"relative inline-flex items-center justify-center rounded-md px-3.5 py-1 text-sm whitespace-nowrap outline-none transition-colors duration-(--dur-base) focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+		"relative inline-flex h-full items-center justify-center rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors duration-(--dur-base) focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
 		active
 			? "font-medium text-foreground"
 			: "text-muted-foreground hover:text-foreground",

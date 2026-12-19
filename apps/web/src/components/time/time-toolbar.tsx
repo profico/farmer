@@ -38,9 +38,9 @@ export function TimeToolbar({
 	return (
 		<div className="flex shrink-0 flex-wrap items-center gap-3">
 			{add}
-			<div className="flex h-8 items-center rounded-lg border">
+			<div className="flex h-7 items-center rounded-[8px] border">
 				{prev}
-				<span className="flex items-center gap-1.5 border-x px-3 text-sm font-medium whitespace-nowrap">
+				<span className="flex items-center gap-1.5 border-x px-3 text-[13px] font-medium whitespace-nowrap">
 					{jumpTo ? (
 						<DateJump {...jumpTo} />
 					) : (
@@ -114,7 +114,7 @@ export function DateJump({
 
 /** Shared classes for the ‹ / › steppers, so they sit flush inside the group. */
 export const stepperClass =
-	"flex h-full w-8 items-center justify-center text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-muted hover:text-foreground";
+	"flex h-full w-7 items-center justify-center text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-muted hover:text-foreground";
 
 /** Harvest renders "Return to today" as a plain underlined link, not a button —
  *  it's an escape hatch, not a peer of the steppers. */

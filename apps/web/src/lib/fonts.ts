@@ -77,12 +77,12 @@ const ROLES = {
 	mono: { property: "--mono", a: "--mono-tracking", b: "" },
 } satisfies Record<FaceRole, RoleSpec>;
 
-// The display rules in `styles.css` are set for Instrument Serif, which is
-// drawn narrow and dark at 400. A face that is lighter, looser or larger at the
-// same settings needs its own two numbers, which is what `a` and `b` are: the
-// weight `.h1` and `.h2` take, and the tracking they give back. The mono faces
-// carry a tracking only — `.mono`'s -0.03em is Geist Mono's, and a wider face
-// at that setting runs its figures together.
+// The display rules in `styles.css` are set for a sans at weight 500. A face
+// that is lighter, looser or larger at the same settings needs its own two
+// numbers, which is what `a` and `b` are: the weight `.h1` and `.h2` take, and
+// the tracking they give back. The mono faces carry a tracking only —
+// `.mono`'s -0.03em is Geist Mono's, and a wider face at that setting runs its
+// figures together.
 const BODY_FACES: readonly Face[] = [
 	{
 		id: "instrument",
@@ -147,12 +147,9 @@ const BODY_FACES: readonly Face[] = [
 ];
 
 const DISPLAY_FACES: readonly Face[] = [
-	{
-		id: "instrument",
-		label: "Instrument Serif",
-		family: "Instrument Serif",
-		google: "",
-	},
+	// The default: `--serif` follows `--sans` in `styles.css`, so nothing is
+	// written for it.
+	{ id: "instrument", label: "Same as text", family: "", google: "" },
 	{
 		id: "fraunces",
 		label: "Fraunces",
@@ -296,8 +293,6 @@ const storageKey = (role: FaceRole) => `farmer-font-${role}`;
  *  face nobody uses any more would keep being fetched on every load. */
 const LINK_ID = "farmer-fonts";
 
-const BORING_KEY = "farmer-boring-font";
-
 const CHANGE_EVENT = "farmer:fonts";
 
 const LOCAL_PREFIX = "local:";
@@ -368,12 +363,6 @@ const GOOGLE_BASE = "https://fonts.googleapis.com/css2?family=";
  * `lib/display-prefs.ts`. The twin of `applyFaces` below; both exist for the
  * reason every before-paint setting in this app has a twin, which is that only
  * localStorage is readable that early and only a string can be put there.
- *
- * "Boring font" is read here and the display role skipped when it is on,
- * because that switch is a STYLESHEET rule (`:root[data-font='sans']`) and an
- * inline property beats any stylesheet rule whatever its selector. Writing the
- * chosen display face while the switch is on would let the display face win a
- * fight the switch is supposed to end.
  */
 export const fontsInitScript = `(function(){try{
 var C=${JSON.stringify(
@@ -399,10 +388,11 @@ var R=${JSON.stringify(
 	]),
 )};
 var F=${JSON.stringify(FALLBACK)},K=${JSON.stringify(LOCAL_CORRECTIONS)},V=new RegExp(${JSON.stringify(LOCAL_FAMILY.source)},"u");
-var d=document.documentElement,L=[],boring=localStorage.getItem(${JSON.stringify(BORING_KEY)})==="1";
+var d=document.documentElement,L=[];
+// One-time: the removed "Boring font" preference meant sans titles.
+if(localStorage.getItem("farmer-boring-font")==="1"){localStorage.removeItem(${JSON.stringify(storageKey("display"))});localStorage.removeItem("farmer-boring-font");}
 for(var i=0;i<R.length;i++){
 var r=R[i];
-if(r[0]==="display"&&boring)continue;
 var s=localStorage.getItem(r[1]),e=s&&Object.hasOwn(C[r[0]],s)?C[r[0]][s]:null;
 if(!e&&s&&s.indexOf(${JSON.stringify(LOCAL_PREFIX)})===0){var f=s.slice(${LOCAL_PREFIX.length});if(V.test(f))e=["'"+f+"', "+F[r[0]],"",K[r[0]][0],K[r[0]][1]];}
 if(!e)continue;
@@ -422,11 +412,6 @@ const readStored = (role: FaceRole): string => {
 		return defaultId(role);
 	}
 };
-
-/** True when "Boring font" is on. Read from the DOM rather than from storage,
- *  so this and the stylesheet can never disagree. */
-const boringFontOn = () =>
-	document.documentElement.getAttribute("data-font") === "sans";
 
 /** Remove the property of a role and its two corrections from <html>. */
 const clearRole = (root: HTMLElement, spec: (typeof ROLES)[FaceRole]) => {
@@ -480,21 +465,17 @@ const syncFaceLink = (wanted: string[]) => {
 
 /**
  * Put every role's current face on <html>, and fetch whatever is missing.
- * Called on any change to a face AND whenever "Boring font" moves, since that
- * switch decides whether the display role writes anything at all.
+ * Called on any change to a face.
  */
 export const applyFaces = () => {
 	const root = document.documentElement;
 	const wanted: string[] = [];
-	const boring = boringFontOn();
 
 	for (const role of ROLE_ORDER) {
 		const spec = ROLES[role];
 		const face = faceOf(role, readStored(role));
 
-		// The switch owns `--serif` and both corrections while it is on.
-		const ownedBySwitch = role === "display" && boring;
-		if (ownedBySwitch || !face || face.id === defaultId(role)) {
+		if (!face || face.id === defaultId(role)) {
 			clearRole(root, spec);
 			continue;
 		}

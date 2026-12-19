@@ -597,19 +597,13 @@ function FaceSelect({ face, label }: { face: FaceRole; label: string }) {
 	);
 }
 
-/**
- * The three faces. Display disappears while "Boring font" is on, because that
- * switch IS the answer to which display face to use — it points the display
- * face at the body face — and offering a choice that the switch below
- * overrules would be two controls for one thing.
- */
+/** The three faces. */
 function FontRow() {
-	const [boring] = useDisplayPref("boringFont");
 	return (
 		<SettingBlock labelId="font-label" title="Font">
 			<div className="flex flex-wrap gap-4">
 				<FaceSelect face="body" label="Text" />
-				{boring ? null : <FaceSelect face="display" label="Titles" />}
+				<FaceSelect face="display" label="Titles" />
 				<FaceSelect face="mono" label="Durations" />
 			</div>
 		</SettingBlock>
@@ -654,11 +648,6 @@ function DisplaySection() {
 					pref="highContrast"
 					title="High contrast"
 					description="Stronger text, lines and focus rings."
-				/>
-				<DisplayPrefRow
-					pref="boringFont"
-					title="Boring font"
-					description="Use the text font for titles and large numbers."
 				/>
 				<DisplayPrefRow
 					pref="lessMotion"

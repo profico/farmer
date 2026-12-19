@@ -213,7 +213,7 @@ export function DayView({
 					orgSlug={orgSlug}
 					defaultDate={date}
 					trigger={
-						<Button variant="outline" size="sm">
+						<Button variant="outline">
 							<UmbrellaSimpleIcon className="size-4" />
 							Time off
 						</Button>
@@ -223,7 +223,7 @@ export function DayView({
 					orgSlug={orgSlug}
 					date={date}
 					trigger={
-						<Button variant="outline" size="sm">
+						<Button variant="outline">
 							<SparkleIcon className="size-4" />
 							Assemble my day
 						</Button>

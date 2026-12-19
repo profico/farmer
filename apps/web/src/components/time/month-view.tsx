@@ -120,7 +120,7 @@ export function MonthView({
 					orgSlug={orgSlug}
 					defaultDate={monthStart}
 					trigger={
-						<Button variant="outline" size="sm">
+						<Button variant="outline">
 							<UmbrellaSimpleIcon className="size-4" />
 							Time off
 						</Button>

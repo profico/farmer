@@ -423,7 +423,7 @@ function Roster({
 											}}
 										>
 											<SelectTrigger
-												className="h-8 w-32 text-sm"
+												className="w-32"
 												aria-label={`Role of ${m.name}`}
 											>
 												<SelectValue />

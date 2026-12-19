@@ -428,11 +428,7 @@ function MembersSettingsPage() {
 						<MemberProjectsDialog
 							person={{ userId: m.userId, name: m.user.name }}
 							archived={archived}
-							trigger={
-								<Button variant="outline" size="sm">
-									Projects
-								</Button>
-							}
+							trigger={<Button variant="outline">Projects</Button>}
 						/>
 						{/* Outside the `!isOnlyOwner` gate below, and deliberately: that
 						    gate protects the workspace from losing its last owner, and
@@ -448,7 +444,6 @@ function MembersSettingsPage() {
 						{canImpersonate && !isSelf && (
 							<Button
 								variant="outline"
-								size="sm"
 								disabled={impersonateMutation.isPending}
 								onClick={() => impersonateMutation.mutate(m.userId)}
 							>
@@ -465,7 +460,6 @@ function MembersSettingsPage() {
 								{!archived && person?.emailUnconfirmed && (
 									<Button
 										variant="outline"
-										size="sm"
 										disabled={confirmMutation.isPending}
 										onClick={() =>
 											setConfirmEmail({
@@ -481,7 +475,6 @@ function MembersSettingsPage() {
 								)}
 								<Button
 									variant="outline"
-									size="sm"
 									className={archived ? undefined : "hover:text-destructive"}
 									disabled={archiveMutation.isPending}
 									onClick={() => {
@@ -504,7 +497,6 @@ function MembersSettingsPage() {
 								</Button>
 								<Button
 									variant="ghost"
-									size="sm"
 									className="hover:text-destructive"
 									disabled={removeMutation.isPending}
 									onClick={() => removeMutation.mutate(m.id)}

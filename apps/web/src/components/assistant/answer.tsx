@@ -545,7 +545,7 @@ export function Answer({
 											type="button"
 											disabled={!onFollowUp}
 											onClick={() => onFollowUp?.(prompt)}
-											className="rounded-control px-2.5 py-1.5 text-left text-[12.5px] text-ink-2 shadow-hairline transition-colors duration-(--dur-fast) enabled:hover:bg-hover enabled:hover:text-ink disabled:opacity-60"
+											className="rounded-control px-2.5 py-1 text-left text-[12.5px] text-ink-2 shadow-hairline transition-colors duration-(--dur-fast) enabled:hover:bg-hover enabled:hover:text-ink disabled:opacity-60"
 										>
 											{prompt}
 										</button>
@@ -664,15 +664,15 @@ const CHIP_WIDTHS = ["w-40", "w-32", "w-44", "w-28"];
  * least, because a fence that has only just opened has no lines and one pill
  * reads as a chip rather than as a placeholder.
  *
- * `h-8` is the button's own height — 12.5px of text at the answer's
- * `leading-relaxed`, plus `py-1.5` top and bottom. Set by hand because the
+ * `h-7` is the chip's own height — 12.5px of text at the answer's
+ * `leading-relaxed`, plus `py-1` top and bottom. Set by hand because the
  * placeholder has no text in it to be that tall.
  */
 function ChipsPlaceholder({ count }: { count: number }) {
 	return (
 		<>
 			{CHIP_WIDTHS.slice(0, Math.min(Math.max(count, 2), 4)).map((width) => (
-				<Skeleton key={width} className={`h-8 rounded-control ${width}`} />
+				<Skeleton key={width} className={`h-7 rounded-control ${width}`} />
 			))}
 		</>
 	);

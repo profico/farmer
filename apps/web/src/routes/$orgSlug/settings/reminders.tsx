@@ -516,7 +516,7 @@ function NumberInput({
 		<Input
 			id={id}
 			aria-label={id ? undefined : label}
-			className="h-8 w-16 mono text-right"
+			className="w-16 mono text-right"
 			inputMode="numeric"
 			value={String(value)}
 			// Digits only: an emptied field reads as 0, which the schema then names
