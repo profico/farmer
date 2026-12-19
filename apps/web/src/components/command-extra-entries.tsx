@@ -25,7 +25,7 @@ import { myOrganizationsQuery } from "#/queries/organization.ts";
 const ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
 
 // The Display switches the bar can flip. One line each; remove a line when
-// its switch leaves Preferences → Display (the plain font goes with #278).
+// its switch leaves Preferences → Display.
 const DISPLAY_TOGGLES: {
 	name: DisplayPref;
 	label: string;
@@ -38,7 +38,6 @@ const DISPLAY_TOGGLES: {
 		keywords: ["motion", "animation"],
 	},
 	{ name: "compactTables", label: "compact tables", keywords: ["density"] },
-	{ name: "boringFont", label: "the plain font", keywords: ["boring font"] },
 ];
 
 export type EntryList = { entries: Entry[]; pending: boolean };
