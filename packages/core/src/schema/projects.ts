@@ -63,7 +63,8 @@ const baseProject = {
 
 // The type is only a preset (lib/project-presets.ts): every field is valid on
 // every type, so only the dates are cross-checked. Only a total budget uses
-// the delivery date, so another cadence skips the check.
+// the delivery date, so the check runs only for an explicit "total". The
+// service checks the effective cadence.
 const typeConfigRefinement = <
 	T extends {
 		startDate?: string | null;
@@ -75,7 +76,7 @@ const typeConfigRefinement = <
 	ctx: z.RefinementCtx,
 ) => {
 	if (
-		(data.budgetCadence ?? "total") === "total" &&
+		data.budgetCadence === "total" &&
 		data.startDate != null &&
 		data.deliveryDate != null &&
 		data.deliveryDate < data.startDate

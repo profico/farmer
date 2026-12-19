@@ -678,6 +678,12 @@ export const projectsService = {
 		const access = await ctxAccess(ctx);
 		access.assertCanCreateProjects();
 		assertOwnUpload(ctx, input.icon);
+		// Only a total budget uses the delivery date.
+		const cadence =
+			input.budgetCadence ?? PROJECT_TYPE_PRESETS[input.type].budgetCadence;
+		if (cadence === "total") {
+			assertDeliveryAfterStart(input.startDate, input.deliveryDate);
+		}
 
 		const created = await db.transaction(async (tx) => {
 			const ownedClient = await tx.query.client.findFirst({

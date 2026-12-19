@@ -507,14 +507,56 @@ describe("the budget fields of a project", () => {
 		).toBe(true);
 	});
 
-	test("a delivery date before the start date is refused", () => {
-		const parsed = createProjectInput.safeParse({
-			...base,
+	test("a delivery date before the start date is refused on a total budget", () => {
+		const dates = { startDate: "2026-05-10", deliveryDate: "2026-05-09" };
+		expect(
+			createProjectInput.safeParse({
+				...base,
+				budgetCadence: "total",
+				...dates,
+			}).success,
+		).toBe(false);
+		expect(
+			createProjectInput.safeParse({
+				...base,
+				type: "product_team",
+				...dates,
+			}).success,
+		).toBe(true);
+	});
+
+	test("create refuses the dates on a total budget, not on a monthly preset", async () => {
+		const dates = { startDate: "2026-05-10", deliveryDate: "2026-05-09" };
+		await expect(
+			projectsService.create(ctx(ADMIN), {
+				name: "Total",
+				clientId,
+				type: "maintenance",
+				budgetCadence: "total",
+				...dates,
+			}),
+		).rejects.toThrow("before the start date");
+		const created = await projectsService.create(ctx(ADMIN), {
+			name: "Retainer",
+			clientId,
 			type: "product_team",
-			startDate: "2026-05-10",
-			deliveryDate: "2026-05-09",
+			...dates,
 		});
-		expect(parsed.success).toBe(false);
+		expect(created.budgetCadence).toBe("monthly");
+	});
+
+	test("an update with both dates passes on a yearly project", async () => {
+		const patch = {
+			projectId: ids.yearlyStart ?? "",
+			startDate: "2025-03-15",
+			deliveryDate: "2025-01-01",
+		};
+		expect(updateProjectInput.safeParse(patch).success).toBe(true);
+		await projectsService.update(ctx(ADMIN), patch);
+		await projectsService.update(ctx(ADMIN), {
+			projectId: patch.projectId,
+			deliveryDate: null,
+		});
 	});
 
 	test("an update refuses a delivery date before the stored start date", async () => {
