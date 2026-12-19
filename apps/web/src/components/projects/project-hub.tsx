@@ -113,6 +113,8 @@ export function ProjectHub({
 							key={tab}
 							to={PROJECT_TAB_TO[tab]}
 							params={{ orgSlug, projectId }}
+							// Else Overview's link counts as active on every tab.
+							activeOptions={{ exact: true }}
 							aria-current={tab === current ? "page" : undefined}
 							className={cn(
 								"inline-flex shrink-0 border-b-2 py-2.5 text-sm ring-ring outline-hidden transition-colors duration-(--dur-base) focus-visible:ring-2 focus-visible:ring-inset",

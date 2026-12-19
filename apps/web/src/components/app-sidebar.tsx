@@ -476,7 +476,8 @@ export function AppSidebar({
 								// mounts every label while the column is still 56px wide, which
 								// overflows it by 14px for a few frames — long enough for a
 								// horizontal scrollbar to flash across the foot of the column.
-								"scroll-fade mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden px-2",
+								// `pt-1`, not `mt-1`: the scroll box clips the first row's focus ring.
+								"scroll-fade flex min-h-0 pt-1 flex-1 flex-col gap-1 overflow-x-hidden px-2",
 							)}
 						>
 							<SearchRow collapsed={collapsed} />

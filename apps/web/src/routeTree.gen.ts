@@ -32,6 +32,7 @@ import { Route as CliIndexRouteImport } from './routes/cli/index'
 import { Route as CliInstallDotps1RouteImport } from './routes/cli/install[.]ps1'
 import { Route as CliInstallDotshRouteImport } from './routes/cli/install[.]sh'
 import { Route as OrgSlugProjectsIndexRouteImport } from './routes/$orgSlug/projects/index'
+import { Route as OrgSlugProjectsProjectIdRouteRouteImport } from './routes/$orgSlug/projects/$projectId/route'
 import { Route as OrgSlugSettingsIndexRouteImport } from './routes/$orgSlug/settings/index'
 import { Route as OrgSlugSettingsAiRouteImport } from './routes/$orgSlug/settings/ai'
 import { Route as OrgSlugSettingsClientsRouteImport } from './routes/$orgSlug/settings/clients'
@@ -328,6 +329,12 @@ const OrgSlugProjectsIndexRoute = OrgSlugProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => OrgSlugRouteRoute,
 } as any)
+const OrgSlugProjectsProjectIdRouteRoute =
+  OrgSlugProjectsProjectIdRouteRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => OrgSlugRouteRoute,
+  } as any)
 const OrgSlugSettingsIndexRoute = OrgSlugSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -514,21 +521,21 @@ const OrgSlugAssistantSharedIdRoute =
   } as any)
 const OrgSlugProjectsProjectIdIndexRoute =
   OrgSlugProjectsProjectIdIndexRouteImport.update({
-    id: '/projects/$projectId/',
-    path: '/projects/$projectId/',
-    getParentRoute: () => OrgSlugRouteRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => OrgSlugProjectsProjectIdRouteRoute,
   } as any)
 const OrgSlugProjectsProjectIdSettingsRoute =
   OrgSlugProjectsProjectIdSettingsRouteImport.update({
-    id: '/projects/$projectId/settings',
-    path: '/projects/$projectId/settings',
-    getParentRoute: () => OrgSlugRouteRoute,
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => OrgSlugProjectsProjectIdRouteRoute,
   } as any)
 const OrgSlugProjectsProjectIdTeamRoute =
   OrgSlugProjectsProjectIdTeamRouteImport.update({
-    id: '/projects/$projectId/team',
-    path: '/projects/$projectId/team',
-    getParentRoute: () => OrgSlugRouteRoute,
+    id: '/team',
+    path: '/team',
+    getParentRoute: () => OrgSlugProjectsProjectIdRouteRoute,
   } as any)
 const OrgSlugSettingsInstanceEmailRoute =
   OrgSlugSettingsInstanceEmailRouteImport.update({
@@ -1381,6 +1388,7 @@ export interface FileRoutesByFullPath {
   '/cli/install.sh': typeof CliInstallDotshRoute
   '/$orgSlug/': typeof OrgSlugIndexRoute
   '/cli/': typeof CliIndexRoute
+  '/$orgSlug/projects/$projectId': typeof OrgSlugProjectsProjectIdRouteRouteWithChildren
   '/$orgSlug/settings/ai': typeof OrgSlugSettingsAiRoute
   '/$orgSlug/settings/clients': typeof OrgSlugSettingsClientsRoute
   '/$orgSlug/settings/holidays': typeof OrgSlugSettingsHolidaysRoute
@@ -1784,6 +1792,7 @@ export interface FileRoutesById {
   '/cli/install.sh': typeof CliInstallDotshRoute
   '/$orgSlug/': typeof OrgSlugIndexRoute
   '/cli/': typeof CliIndexRoute
+  '/$orgSlug/projects/$projectId': typeof OrgSlugProjectsProjectIdRouteRouteWithChildren
   '/$orgSlug/settings/ai': typeof OrgSlugSettingsAiRoute
   '/$orgSlug/settings/clients': typeof OrgSlugSettingsClientsRoute
   '/$orgSlug/settings/holidays': typeof OrgSlugSettingsHolidaysRoute
@@ -1988,6 +1997,7 @@ export interface FileRouteTypes {
     | '/cli/install.sh'
     | '/$orgSlug/'
     | '/cli/'
+    | '/$orgSlug/projects/$projectId'
     | '/$orgSlug/settings/ai'
     | '/$orgSlug/settings/clients'
     | '/$orgSlug/settings/holidays'
@@ -2390,6 +2400,7 @@ export interface FileRouteTypes {
     | '/cli/install.sh'
     | '/$orgSlug/'
     | '/cli/'
+    | '/$orgSlug/projects/$projectId'
     | '/$orgSlug/settings/ai'
     | '/$orgSlug/settings/clients'
     | '/$orgSlug/settings/holidays'
@@ -2880,6 +2891,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgSlugProjectsIndexRouteImport
       parentRoute: typeof OrgSlugRouteRoute
     }
+    '/$orgSlug/projects/$projectId': {
+      id: '/$orgSlug/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/$orgSlug/projects/$projectId'
+      preLoaderRoute: typeof OrgSlugProjectsProjectIdRouteRouteImport
+      parentRoute: typeof OrgSlugRouteRoute
+    }
     '/$orgSlug/settings/': {
       id: '/$orgSlug/settings/'
       path: '/settings'
@@ -3127,24 +3145,24 @@ declare module '@tanstack/react-router' {
     }
     '/$orgSlug/projects/$projectId/': {
       id: '/$orgSlug/projects/$projectId/'
-      path: '/projects/$projectId'
+      path: '/'
       fullPath: '/$orgSlug/projects/$projectId/'
       preLoaderRoute: typeof OrgSlugProjectsProjectIdIndexRouteImport
-      parentRoute: typeof OrgSlugRouteRoute
+      parentRoute: typeof OrgSlugProjectsProjectIdRouteRoute
     }
     '/$orgSlug/projects/$projectId/settings': {
       id: '/$orgSlug/projects/$projectId/settings'
-      path: '/projects/$projectId/settings'
+      path: '/settings'
       fullPath: '/$orgSlug/projects/$projectId/settings'
       preLoaderRoute: typeof OrgSlugProjectsProjectIdSettingsRouteImport
-      parentRoute: typeof OrgSlugRouteRoute
+      parentRoute: typeof OrgSlugProjectsProjectIdRouteRoute
     }
     '/$orgSlug/projects/$projectId/team': {
       id: '/$orgSlug/projects/$projectId/team'
-      path: '/projects/$projectId/team'
+      path: '/team'
       fullPath: '/$orgSlug/projects/$projectId/team'
       preLoaderRoute: typeof OrgSlugProjectsProjectIdTeamRouteImport
-      parentRoute: typeof OrgSlugRouteRoute
+      parentRoute: typeof OrgSlugProjectsProjectIdRouteRoute
     }
     '/$orgSlug/settings/instance/email': {
       id: '/$orgSlug/settings/instance/email'
@@ -4137,6 +4155,25 @@ const OrgSlugTimeRouteRouteChildren: OrgSlugTimeRouteRouteChildren = {
 const OrgSlugTimeRouteRouteWithChildren =
   OrgSlugTimeRouteRoute._addFileChildren(OrgSlugTimeRouteRouteChildren)
 
+interface OrgSlugProjectsProjectIdRouteRouteChildren {
+  OrgSlugProjectsProjectIdSettingsRoute: typeof OrgSlugProjectsProjectIdSettingsRoute
+  OrgSlugProjectsProjectIdTeamRoute: typeof OrgSlugProjectsProjectIdTeamRoute
+  OrgSlugProjectsProjectIdIndexRoute: typeof OrgSlugProjectsProjectIdIndexRoute
+}
+
+const OrgSlugProjectsProjectIdRouteRouteChildren: OrgSlugProjectsProjectIdRouteRouteChildren =
+  {
+    OrgSlugProjectsProjectIdSettingsRoute:
+      OrgSlugProjectsProjectIdSettingsRoute,
+    OrgSlugProjectsProjectIdTeamRoute: OrgSlugProjectsProjectIdTeamRoute,
+    OrgSlugProjectsProjectIdIndexRoute: OrgSlugProjectsProjectIdIndexRoute,
+  }
+
+const OrgSlugProjectsProjectIdRouteRouteWithChildren =
+  OrgSlugProjectsProjectIdRouteRoute._addFileChildren(
+    OrgSlugProjectsProjectIdRouteRouteChildren,
+  )
+
 interface OrgSlugRouteRouteChildren {
   OrgSlugTimeRouteRoute: typeof OrgSlugTimeRouteRouteWithChildren
   OrgSlugAssistantRoute: typeof OrgSlugAssistantRoute
@@ -4144,6 +4181,7 @@ interface OrgSlugRouteRouteChildren {
   OrgSlugReportsRoute: typeof OrgSlugReportsRoute
   OrgSlugRewindRoute: typeof OrgSlugRewindRoute
   OrgSlugIndexRoute: typeof OrgSlugIndexRoute
+  OrgSlugProjectsProjectIdRouteRoute: typeof OrgSlugProjectsProjectIdRouteRouteWithChildren
   OrgSlugSettingsAiRoute: typeof OrgSlugSettingsAiRoute
   OrgSlugSettingsClientsRoute: typeof OrgSlugSettingsClientsRoute
   OrgSlugSettingsHolidaysRoute: typeof OrgSlugSettingsHolidaysRoute
@@ -4162,15 +4200,12 @@ interface OrgSlugRouteRouteChildren {
   OrgSlugProjectsIndexRoute: typeof OrgSlugProjectsIndexRoute
   OrgSlugSettingsIndexRoute: typeof OrgSlugSettingsIndexRoute
   OrgSlugAssistantSharedIdRoute: typeof OrgSlugAssistantSharedIdRoute
-  OrgSlugProjectsProjectIdSettingsRoute: typeof OrgSlugProjectsProjectIdSettingsRoute
-  OrgSlugProjectsProjectIdTeamRoute: typeof OrgSlugProjectsProjectIdTeamRoute
   OrgSlugSettingsInstanceEmailRoute: typeof OrgSlugSettingsInstanceEmailRoute
   OrgSlugSettingsInstanceFeaturesRoute: typeof OrgSlugSettingsInstanceFeaturesRoute
   OrgSlugSettingsInstanceIntegrationsRoute: typeof OrgSlugSettingsInstanceIntegrationsRoute
   OrgSlugSettingsInstanceSignInRoute: typeof OrgSlugSettingsInstanceSignInRoute
   OrgSlugSettingsInstanceStorageRoute: typeof OrgSlugSettingsInstanceStorageRoute
   OrgSlugSettingsWebhooksEndpointIdRoute: typeof OrgSlugSettingsWebhooksEndpointIdRoute
-  OrgSlugProjectsProjectIdIndexRoute: typeof OrgSlugProjectsProjectIdIndexRoute
   OrgSlugSettingsWebhooksIndexRoute: typeof OrgSlugSettingsWebhooksIndexRoute
 }
 
@@ -4181,6 +4216,8 @@ const OrgSlugRouteRouteChildren: OrgSlugRouteRouteChildren = {
   OrgSlugReportsRoute: OrgSlugReportsRoute,
   OrgSlugRewindRoute: OrgSlugRewindRoute,
   OrgSlugIndexRoute: OrgSlugIndexRoute,
+  OrgSlugProjectsProjectIdRouteRoute:
+    OrgSlugProjectsProjectIdRouteRouteWithChildren,
   OrgSlugSettingsAiRoute: OrgSlugSettingsAiRoute,
   OrgSlugSettingsClientsRoute: OrgSlugSettingsClientsRoute,
   OrgSlugSettingsHolidaysRoute: OrgSlugSettingsHolidaysRoute,
@@ -4200,8 +4237,6 @@ const OrgSlugRouteRouteChildren: OrgSlugRouteRouteChildren = {
   OrgSlugProjectsIndexRoute: OrgSlugProjectsIndexRoute,
   OrgSlugSettingsIndexRoute: OrgSlugSettingsIndexRoute,
   OrgSlugAssistantSharedIdRoute: OrgSlugAssistantSharedIdRoute,
-  OrgSlugProjectsProjectIdSettingsRoute: OrgSlugProjectsProjectIdSettingsRoute,
-  OrgSlugProjectsProjectIdTeamRoute: OrgSlugProjectsProjectIdTeamRoute,
   OrgSlugSettingsInstanceEmailRoute: OrgSlugSettingsInstanceEmailRoute,
   OrgSlugSettingsInstanceFeaturesRoute: OrgSlugSettingsInstanceFeaturesRoute,
   OrgSlugSettingsInstanceIntegrationsRoute:
@@ -4210,7 +4245,6 @@ const OrgSlugRouteRouteChildren: OrgSlugRouteRouteChildren = {
   OrgSlugSettingsInstanceStorageRoute: OrgSlugSettingsInstanceStorageRoute,
   OrgSlugSettingsWebhooksEndpointIdRoute:
     OrgSlugSettingsWebhooksEndpointIdRoute,
-  OrgSlugProjectsProjectIdIndexRoute: OrgSlugProjectsProjectIdIndexRoute,
   OrgSlugSettingsWebhooksIndexRoute: OrgSlugSettingsWebhooksIndexRoute,
 }
 

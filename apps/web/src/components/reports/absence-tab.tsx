@@ -123,7 +123,7 @@ export function AbsenceTab({
 
 			{/* The view only re-reads what is already loaded — every view is the
 			    same query — so the tabs sit outside the boundary and never blink. */}
-			<div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			<div className="-mx-(--island-px) mt-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-line px-(--island-px)">
 				<QuietTabs
 					label="Kind of time-off"
 					items={VIEWS}
@@ -282,7 +282,7 @@ function AbsenceRows({
 	return (
 		<>
 			{rows.length === 0 ? (
-				<p className="mt-5 border-t pt-5 text-base text-muted-foreground">
+				<p className="mt-5 text-base text-muted-foreground">
 					No {label.toLowerCase()} in this period.
 				</p>
 			) : (
