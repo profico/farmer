@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 
+import { useExtraEntries } from "#/components/command-extra-entries.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import { TABS } from "#/components/reports/search.ts";
@@ -206,6 +207,7 @@ function projectEntries(
 				.filter(Boolean)
 				.join(" · "),
 			hint: p.code,
+			drill: { id: p.id, name: p.name },
 			icon,
 			run: run(() =>
 				navigate({
@@ -219,7 +221,8 @@ function projectEntries(
 			group: "Project pages",
 			fields: [`${p.name} ${page.label}`, `${p.code ?? ""} ${page.label}`],
 			archived,
-			queryOnly: true,
+			own: [p.name, p.code, p.client?.name],
+			parentId: p.id,
 			label: `${p.name} ${page.label.toLowerCase()}`,
 			icon,
 			run: run(() => page.go(p.id)),
@@ -249,6 +252,7 @@ export function useEntries(
 		enabled: assistantAvailable,
 	});
 	const canManageClients = isAdmin || !!access?.isLeadSomewhere;
+	const extra = useExtraEntries(orgSlug, close);
 
 	return useMemo(() => {
 		const audience = { orgSlug, isAdmin, isPlatformAdmin, assistantAvailable };
@@ -340,8 +344,10 @@ export function useEntries(
 				icon: <SignOutIcon className={ICON_CLASS} />,
 				run: run(signOut),
 			},
+			...extra,
 		];
 	}, [
+		extra,
 		projects,
 		clients,
 		people,

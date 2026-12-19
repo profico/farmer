@@ -20,7 +20,7 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import { arrangeEntries } from "#/lib/command-bar.ts";
+import { arrangeEntries, scopedEntries, scopeStep } from "#/lib/command-bar.ts";
 import { cn } from "#/lib/utils.ts";
 
 // The Ctrl/Cmd K command bar: jump to anything a person can reach, run a
@@ -65,6 +65,8 @@ export function CommandBarProvider({
 
 type Option = Omit<Entry, "group" | "fields"> & { group: string };
 
+type Scope = { id: string; name: string };
+
 const ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
 
 /** The ranked rows, each group's "N more" row, and the assistant row last. */
@@ -74,7 +76,9 @@ function useOptions(
 	expanded: Set<string>,
 	expand: (group: string) => void,
 	run: { close: () => void; openAsk: ((text?: string) => void) | null },
+	scope: Scope | null,
 ): Option[] {
+	if (scope) return scopedEntries(entries, scope.id, query);
 	const { shown, hidden } = arrangeEntries(entries, query, expanded);
 	const options: Option[] = [];
 	for (const [index, entry] of shown.entries()) {
@@ -113,6 +117,7 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(0);
 	const [expanded, setExpanded] = useState<Set<string>>(new Set());
+	const [scope, setScope] = useState<Scope | null>(null);
 
 	const options = useOptions(
 		entries,
@@ -120,7 +125,13 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 		expanded,
 		(group) => setExpanded((rows) => new Set(rows).add(group)),
 		{ close, openAsk },
+		scope,
 	);
+	const enter = (next: Scope | null) => {
+		setScope(next);
+		setQuery("");
+		setActive(0);
+	};
 	const current = Math.min(active, options.length - 1);
 
 	useEffect(() => {
@@ -130,7 +141,21 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 	}, [current]);
 
 	const onKeyDown = (event: React.KeyboardEvent) => {
-		if (event.nativeEvent.isComposing || options.length === 0) return;
+		if (event.nativeEvent.isComposing) return;
+		// Tab steps into a project's pages; Shift+Tab or Backspace on an empty
+		// field steps back out.
+		const drill = options[current]?.drill;
+		const move = scopeStep(event, {
+			canDrill: Boolean(drill),
+			scoped: scope !== null,
+			query,
+		});
+		if (move) {
+			event.preventDefault();
+			enter(move === "into" ? (drill ?? null) : null);
+			return;
+		}
+		if (options.length === 0) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
 			options[current]?.run();
@@ -151,6 +176,11 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 			</DialogDescription>
 			<div className="flex h-13 items-center gap-2.5 border-b px-4">
 				<MagnifyingGlassIcon className="size-4.5 shrink-0 text-muted-foreground" />
+				{scope && (
+					<span className="max-w-40 shrink-0 truncate rounded-md bg-inset px-2 py-0.5 text-sm text-ink-2">
+						{scope.name}
+					</span>
+				)}
 				<input
 					autoFocus
 					role="combobox"
@@ -161,7 +191,11 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 					aria-activedescendant={
 						options.length > 0 ? optionId(current) : undefined
 					}
-					placeholder="Go to a project, person or page, or run an action"
+					placeholder={
+						scope
+							? "Go to a page of this project"
+							: "Go to a project, person or page, or run an action"
+					}
 					value={query}
 					onChange={(event) => {
 						setQuery(event.target.value);
@@ -240,6 +274,11 @@ function OptionRow({
 					<span className="min-w-0 truncate text-muted-foreground">
 						{option.detail}
 					</span>
+				)}
+				{selected && option.drill && (
+					<kbd className="mono ml-auto shrink-0 rounded-sm bg-inset px-1 text-2xs text-faint">
+						Tab: pages
+					</kbd>
 				)}
 				{option.hint && (
 					<span className="mono ml-auto shrink-0 text-2xs text-muted-foreground">

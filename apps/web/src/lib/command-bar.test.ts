@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 
-import { arrangeEntries, type CommandEntry } from "./command-bar.ts";
+import {
+	arrangeEntries,
+	type CommandEntry,
+	scopedEntries,
+} from "./command-bar.ts";
 
 const entry = (
 	id: string,
@@ -43,16 +47,30 @@ test("prefix beats word start beats substring; archived goes last", () => {
 	]);
 });
 
-test("keywords find an entry and a query-only entry hides when empty", () => {
+test("keywords find an entry", () => {
 	const rows: CommandEntry[] = [
 		{ ...entry("t", "Actions", "Switch to dark mode"), keywords: ["theme"] },
-		{ ...entry("sub", "Project pages", "Website team"), queryOnly: true },
 	];
 	expect(arrangeEntries(rows, "theme").shown.map((e) => e.id)).toEqual(["t"]);
-	expect(arrangeEntries(rows, "").shown).toEqual([]);
-	expect(arrangeEntries(rows, "website team").shown.map((e) => e.id)).toEqual([
-		"sub",
-	]);
+});
+
+test("a project page needs the project and one more word", () => {
+	const rows: CommandEntry[] = [
+		{
+			...entry("sub", "Project pages", "Website team", "AW team"),
+			own: ["Website", "AW"],
+			parentId: "p1",
+		},
+	];
+	const found = (query: string) =>
+		arrangeEntries(rows, query).shown.map((e) => e.id);
+	expect(found("")).toEqual([]);
+	expect(found("website")).toEqual([]);
+	expect(found("team")).toEqual([]);
+	expect(found("website team")).toEqual(["sub"]);
+	expect(found("aw team")).toEqual(["sub"]);
+	expect(scopedEntries(rows, "p1", "").map((e) => e.id)).toEqual(["sub"]);
+	expect(scopedEntries(rows, "p2", "")).toEqual([]);
 });
 
 test("a group caps at eight and expands on request", () => {

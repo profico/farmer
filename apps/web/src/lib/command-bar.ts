@@ -8,6 +8,7 @@ export type CommandGroup =
 	| "Clients"
 	| "People"
 	| "Pages"
+	| "Organizations"
 	| "Conversations";
 
 export type CommandEntry = {
@@ -19,8 +20,14 @@ export type CommandEntry = {
 	keywords?: readonly string[];
 	/** Ranked last in its group. */
 	archived?: boolean;
-	/** Left out while the query is empty. */
-	queryOnly?: boolean;
+	/** A project page: the project's own text. It shows only when the query
+	 *  names the project and has a word beyond that ("acme team"), or when
+	 *  the list is scoped to the project. */
+	own?: readonly (string | null | undefined)[];
+	/** The project whose pages a Tab on this row lists. */
+	drill?: { id: string; name: string };
+	/** The project a page row belongs to. */
+	parentId?: string;
 };
 
 const GROUP_ORDER: CommandGroup[] = [
@@ -31,6 +38,7 @@ const GROUP_ORDER: CommandGroup[] = [
 	"Clients",
 	"People",
 	"Pages",
+	"Organizations",
 	"Conversations",
 ];
 // With no query, the pages come first and only a few projects follow.
@@ -57,11 +65,54 @@ function scoreText(needle: string, text: string): number {
 	return text.includes(needle) ? 3 : 4;
 }
 
+const terms = (text: string) =>
+	foldForSearch(text).split(/\s+/).filter(Boolean);
+
+function matchesSubPage(entry: CommandEntry, query: string): boolean {
+	const own = foldForSearch((entry.own ?? []).join(" "));
+	const named = terms(query).filter((term) => own.includes(term));
+	const extra = terms(query).length - named.length;
+	return named.length > 0 && extra > 0 && matchesSearch(query, entry.fields);
+}
+
+function isVisible(entry: CommandEntry, query: string): boolean {
+	if (entry.own) return matchesSubPage(entry, query);
+	return matchesSearch(query, [...entry.fields, ...(entry.keywords ?? [])]);
+}
+
 export type Arranged<T> = {
 	shown: T[];
 	/** How many entries each capped group still holds back. */
 	hidden: Partial<Record<CommandGroup, number>>;
 };
+
+/** What Tab, Shift+Tab and Backspace do: step into a project's pages, or
+ *  back out of them. */
+export function scopeStep(
+	key: { key: string; shiftKey: boolean },
+	state: { canDrill: boolean; scoped: boolean; query: string },
+): "into" | "out" | null {
+	if (key.key === "Tab" && !key.shiftKey && state.canDrill && !state.scoped)
+		return "into";
+	const back =
+		(key.key === "Tab" && key.shiftKey) ||
+		(key.key === "Backspace" && state.query === "");
+	return state.scoped && back ? "out" : null;
+}
+
+/** The pages of one project, filtered by what follows the Tab. */
+export function scopedEntries<T extends CommandEntry>(
+	entries: readonly T[],
+	projectId: string,
+	query: string,
+): T[] {
+	return entries
+		.filter(
+			(entry) =>
+				entry.parentId === projectId && matchesSearch(query, entry.fields),
+		)
+		.sort((a, b) => scoreEntry(query, a) - scoreEntry(query, b));
+}
 
 /** The entries to show for a query, ranked, in group order. A group in
  *  `expanded` shows all of its matches. */
@@ -78,8 +129,8 @@ export function arrangeEntries<T extends CommandEntry>(
 			.filter(
 				(entry) =>
 					entry.group === group &&
-					!(empty && entry.queryOnly) &&
-					matchesSearch(query, [...entry.fields, ...(entry.keywords ?? [])]),
+					!(empty && entry.own) &&
+					isVisible(entry, query),
 			)
 			.map((entry) => ({ entry, score: scoreEntry(query, entry) }))
 			.sort((a, b) => a.score - b.score)
