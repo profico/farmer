@@ -207,7 +207,7 @@ export function MemberProjectsDialog({
 							/>
 							<Button
 								variant="ghost"
-								size="icon-sm"
+								size="icon"
 								aria-label={`Remove from ${a.projectName}`}
 								disabled={remove.isPending}
 								onClick={() => removeAssignment(a)}
@@ -242,7 +242,6 @@ export function MemberProjectsDialog({
 							label="New role"
 						/>
 						<Button
-							size="sm"
 							onClick={add}
 							disabled={!canAdd || !picked || assign.isPending}
 						>

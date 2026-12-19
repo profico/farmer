@@ -346,7 +346,6 @@ export function OvertimeButton({
 		return (
 			<Button
 				variant="ghost"
-				size="sm"
 				className="invisible"
 				aria-hidden
 				tabIndex={-1}
@@ -359,7 +358,6 @@ export function OvertimeButton({
 	return (
 		<Button
 			variant="ghost"
-			size="sm"
 			className={cn("text-faint", overtime && "text-warn")}
 			onClick={onToggle}
 			disabled={pending}
@@ -386,7 +384,6 @@ export function StartButton({
 		return (
 			<Button
 				variant="ghost"
-				size="sm"
 				className="invisible w-16"
 				aria-hidden
 				tabIndex={-1}
@@ -399,7 +396,6 @@ export function StartButton({
 	return (
 		<Button
 			variant="ghost"
-			size="sm"
 			// Fixed, so "Timing" and "Start" take the same room.
 			className={cn("w-16 text-faint", timing && "text-ok")}
 			onClick={onStart}

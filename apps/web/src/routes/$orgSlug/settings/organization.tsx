@@ -175,11 +175,7 @@ function OrganizationSettingsPage() {
 						maxLength={120}
 						className="flex-1"
 					/>
-					<Button
-						type="submit"
-						size="sm"
-						disabled={!nameChanged || mutation.isPending}
-					>
+					<Button type="submit" disabled={!nameChanged || mutation.isPending}>
 						Save
 					</Button>
 				</form>

@@ -169,7 +169,7 @@ function FamilyInput({
 					aria-label="Installed font name"
 					className="w-full sm:w-40"
 				/>
-				<Button type="submit" variant="outline" size="sm">
+				<Button type="submit" variant="outline">
 					Use
 				</Button>
 			</div>
