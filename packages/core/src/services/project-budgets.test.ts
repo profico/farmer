@@ -488,25 +488,23 @@ describe("the budget fields of a project", () => {
 		}
 	});
 
-	test("the money gate is unchanged", () => {
-		const amount = createProjectInput.safeParse({
-			...base,
-			type: "hourly",
-			budgetAmount: "100.00",
-		});
-		const price = createProjectInput.safeParse({
-			...base,
-			type: "fixed_scope",
-			hourlyPrice: "50.00",
-		});
-		expect(amount.success).toBe(false);
-		expect(price.success).toBe(false);
+	test("any type may carry a budget amount and an hourly price", () => {
+		for (const type of ["hourly", "fixed_scope", "internal"] as const) {
+			expect(
+				createProjectInput.safeParse({
+					...base,
+					type,
+					budgetAmount: "100.00",
+					hourlyPrice: "50.00",
+				}).success,
+			).toBe(true);
+		}
 		expect(
 			updateProjectInput.safeParse({
 				projectId: "00000000-0000-4000-8000-000000000000",
 				budgetAmount: "100.00",
 			}).success,
-		).toBe(false);
+		).toBe(true);
 	});
 
 	test("a delivery date before the start date is refused", () => {

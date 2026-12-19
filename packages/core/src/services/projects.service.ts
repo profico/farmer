@@ -17,6 +17,7 @@ import { client, project, projectMember, timeEntry } from "../db/schema/domain";
 import { projectBudgetAlert } from "../db/schema/notifications";
 import { memberProfile } from "../db/schema/people";
 import { orgTimezone } from "../lib/org-time";
+import { PROJECT_TYPE_PRESETS } from "../lib/project-presets";
 import { dayKeyInTz, endOfMonthKey, startOfMonthKey } from "../lib/time";
 import type {
 	AssignProjectMemberInput,
@@ -700,9 +701,13 @@ export const projectsService = {
 					budgetSeconds: input.budgetHours
 						? Math.round(input.budgetHours * 3600)
 						: null,
-					budgetCadence: input.budgetCadence ?? "total",
-					// The type is a preset: a product team starts with lines for each person.
-					budgetByPerson: input.budgetByPerson ?? input.type === "product_team",
+					// The type is only a preset for what the input omits.
+					budgetCadence:
+						input.budgetCadence ??
+						PROJECT_TYPE_PRESETS[input.type].budgetCadence,
+					budgetByPerson:
+						input.budgetByPerson ??
+						PROJECT_TYPE_PRESETS[input.type].budgetByPerson,
 					startDate: input.startDate ?? null,
 					deliveryDate: input.deliveryDate ?? null,
 					budgetAmount: input.budgetAmount ?? null,
@@ -798,15 +803,13 @@ export const projectsService = {
 					? before?.deliveryDate
 					: patch.deliveryDate,
 			);
-			// Project type is changeable after creation without history (e.g. a
-			// Fixed Scope engagement rolling into Maintenance). Close sheets render
-			// according to the type at the time of viewing. The money fields move
-			// with it — the schema refuses a budget amount or price that arrives
-			// without its type — so the three are set together or not at all.
-			if (input.type !== undefined) {
-				patch.type = input.type;
-				patch.budgetAmount = input.budgetAmount ?? null;
-				patch.hourlyPrice = input.hourlyPrice ?? null;
+			// The type is only a preset, so changing it touches no other setting.
+			if (input.type !== undefined) patch.type = input.type;
+			if (input.budgetAmount !== undefined) {
+				patch.budgetAmount = input.budgetAmount;
+			}
+			if (input.hourlyPrice !== undefined) {
+				patch.hourlyPrice = input.hourlyPrice;
 			}
 
 			const [after] = await tx
