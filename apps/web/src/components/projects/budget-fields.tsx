@@ -53,8 +53,14 @@ const CADENCES = [
 export function BudgetFields() {
 	const { control } = useFormContext<BudgetFieldValues>();
 	const cadence = useWatch({ control, name: "budgetCadence" });
+	const byPerson = useWatch({ control, name: "budgetByPerson" });
 	return (
 		<div className="grid gap-4 border-t pt-3.5">
+			{byPerson ? (
+				<p className="text-sm text-muted-foreground">
+					Monthly, the sum of the shares
+				</p>
+			) : (
 			<div className="grid grid-cols-2 items-start gap-4">
 				<FormField
 					control={control}
@@ -104,6 +110,7 @@ export function BudgetFields() {
 					)}
 				/>
 			</div>
+			)}
 			<FormField
 				control={control}
 				name="budgetByPerson"
@@ -143,7 +150,7 @@ export function BudgetFields() {
 					)}
 				/>
 				{/* Only a total budget uses it (pace, graph end). A stored value stays. */}
-				{cadence === "total" && (
+				{cadence === "total" && !byPerson && (
 					<FormField
 						control={control}
 						name="deliveryDate"
