@@ -1742,7 +1742,7 @@ function planProjects(
 			out.projectActive.set(p.sourceKey, active);
 		} else {
 			const type = choices.projectTypes[p.sourceKey] ?? suggestedType;
-			const budgetSeconds = projectBudgetSeconds(p, type);
+			const budgetSeconds = projectBudgetSeconds(p);
 			out.projectPlans.push({
 				action: "create",
 				sourceKey: p.sourceKey,
@@ -1792,14 +1792,10 @@ function matchProjectByName(
 	return { localId: best.id, matchedBy: "name" };
 }
 
-/** The hour budget of a fixed-scope project that Harvest budgets in hours,
- *  else null. */
-function projectBudgetSeconds(
-	p: ParsedProject,
-	type: ProjectTypeValue,
-): number | null {
+/** The hour budget of a project that Harvest budgets in hours, else null. */
+function projectBudgetSeconds(p: ParsedProject): number | null {
 	const budgetSeconds =
-		type === "fixed_scope" && isHourBudget(p.listed) && p.listed?.budget
+		isHourBudget(p.listed) && p.listed?.budget
 			? Math.round(p.listed.budget * 3600)
 			: null;
 	return budgetSeconds !== null && budgetSeconds > 0 ? budgetSeconds : null;

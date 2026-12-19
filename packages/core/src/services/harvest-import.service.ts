@@ -57,6 +57,7 @@ import type {
 } from "../lib/harvest/contract";
 import { DAY_DIGEST_LENGTH } from "../lib/harvest/keys";
 import { placeholderEmail } from "../lib/import-placeholder";
+import { PROJECT_TYPE_PRESETS } from "../lib/project-presets";
 import { findSingleOrg, isSingleOrgMode } from "../lib/single-org";
 import { groupForTaskName } from "../lib/task-taxonomy";
 import { addDaysToKey } from "../lib/time";
@@ -972,9 +973,9 @@ const startProjects = async (
 				code: p.code,
 				type: p.type,
 				status: p.archived ? "archived" : "active",
-				// The only budget anything computes against, and only on a
-				// fixed-scope project (see `createProjectInput`).
-				budgetSeconds: p.type === "fixed_scope" ? p.budgetSeconds : null,
+				budgetSeconds: p.budgetSeconds,
+				budgetCadence: PROJECT_TYPE_PRESETS[p.type].budgetCadence,
+				budgetByPerson: PROJECT_TYPE_PRESETS[p.type].budgetByPerson,
 			})
 			.returning({ id: project.id });
 		if (!row) throw new Error(`Failed to create project "${p.name}"`);

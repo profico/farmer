@@ -12,6 +12,10 @@
 - **The Time tiles carry graphs** (`components/target-graphs.tsx`, `lib/target-graph.ts`). `complianceService.myTargetsWithDays` adds `dayRows` to `myTargets`: the logged hours (work plus time off, from the ledger) and the month's cumulative due for each day. It reads the tracking report one time for both. The web server function `getMyTargets` returns it; `api/v1` still returns `myTargets`.
 - **A week bar is red only for a past day that the week strip marks `short`** (`weekDayMarks`). Today is never red in the graph, and a future day is a stub. A target of 0 h draws no graph.
 
+# Project type is a preset
+
+`project.type` only fills starting values (`PROJECT_TYPE_PRESETS` in `lib/project-presets.ts`: budget cadence and budget for each person). Create and the Harvest import read the table for the fields that the input omits. The web and mobile forms apply it to the fields that the person did not touch. No code branches on `project.type` elsewhere. `budgetAmount` and `hourlyPrice` are valid on every type (a PM or admin sees them). `deliveryDate` is used only by a total budget, so the forms hide it for another cadence and keep a stored value.
+
 # Budget lines for each person
 
 A project can have a budget for each person (`project.budgetByPerson`). This is a project setting. The project type is only a preset: a new product team starts with it on, and nobody reads the type later.

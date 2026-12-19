@@ -20,9 +20,8 @@ import { importRun } from "./import";
 
 export const projectStatus = pgEnum("project_status", ["active", "archived"]);
 
-// Maps 1:1 to how the company invoices (PRD 3.3). Only `product_team` activates
-// Expected-hours logic; every other type has none. `internal` is the "never billed" type — it is also the ONLY thing
-// that makes an hour non-billable, since no per-entry billable flag exists.
+// Only a preset: the type fills the starting values of a project's settings
+// (lib/project-presets.ts). Nothing else may branch on it.
 export const projectType = pgEnum("project_type", [
 	"product_team",
 	"fixed_scope",
