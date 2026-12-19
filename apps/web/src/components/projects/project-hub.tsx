@@ -1,11 +1,9 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
 
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import { StatusPill } from "#/components/status-pill.tsx";
 import { AddBlockDialog } from "#/components/time/add-block-dialog.tsx";
-import { returnLinkClass } from "#/components/time/time-toolbar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useToday } from "#/hooks/use-today.ts";
 import { projectPageAccess } from "#/lib/project-access.ts";
@@ -58,15 +56,6 @@ export function ProjectHub({
 
 	return (
 		<>
-			{/* No sidebar below md, so the panel is not there to go back with. */}
-			<Link
-				to="/$orgSlug/projects"
-				params={{ orgSlug }}
-				className={`${returnLinkClass} mb-4 inline-flex items-center gap-1 md:hidden`}
-			>
-				<ArrowLeftIcon weight="regular" className="size-3.5" />
-				Projects
-			</Link>
 			<header className="mb-6 flex items-start justify-between gap-4">
 				<div className="min-w-0">
 					<h1 className="h1">
@@ -126,7 +115,7 @@ export function ProjectHub({
 							params={{ orgSlug, projectId }}
 							aria-current={tab === current ? "page" : undefined}
 							className={cn(
-								"inline-flex shrink-0 rounded-sm border-b-2 py-2.5 text-sm ring-ring outline-hidden transition-colors duration-(--dur-base) focus-visible:ring-2",
+								"inline-flex shrink-0 border-b-2 py-2.5 text-sm ring-ring outline-hidden transition-colors duration-(--dur-base) focus-visible:ring-2 focus-visible:ring-inset",
 								tab === current
 									? "border-primary text-foreground"
 									: "border-transparent text-muted-foreground hover:text-foreground",
