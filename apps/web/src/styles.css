@@ -1905,6 +1905,29 @@ html {
     --nav-label-width: 10.5rem;
   }
 
+  /* The Search row as a field. The 1px border comes out of the padding
+     (`px-[9px]`) and the label offset, so it stays level with the rows. */
+  .nav-search {
+    --nav-label-left: calc(2.375rem - 1px);
+    --nav-label-width: calc(11rem - 2px);
+    border: 1px solid var(--input);
+    transition:
+      color var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out),
+      border-color var(--dur-long) var(--ease-in-out);
+  }
+
+  @media (hover: hover) {
+    .nav-search:hover {
+      border-color: color-mix(in srgb, var(--mut) 60%, transparent);
+    }
+  }
+
+  :root[data-nav='rail'] .nav-search,
+  [data-panel] .nav-search {
+    border-color: transparent;
+  }
+
   /* The count on the icon's corner, which is the rail's answer to the band
      above. It crosses the other way, and off the same attributes, so the two
      never both show: closing the column fades the label out and the corner

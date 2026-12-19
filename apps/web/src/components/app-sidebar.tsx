@@ -710,7 +710,7 @@ function SearchRow({ collapsed }: { collapsed: boolean }) {
 						onClick={() => openCommandBar(true)}
 						aria-label="Search"
 						aria-keyshortcuts="Control+K Meta+K"
-						className={cn(navRowClass, "text-left")}
+						className={cn(navRowBase, "nav-search px-[9px] text-left")}
 					>
 						<MagnifyingGlassIcon className="relative size-4.5 shrink-0" />
 						<span className="nav-label">
