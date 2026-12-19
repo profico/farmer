@@ -6,7 +6,12 @@ import type {
 	AssistantUsagePerson,
 } from "@farmer/core/services";
 import { SparkleIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -472,9 +477,12 @@ function UsageSection() {
 	const weekStartsOn = useWeekStartsOn();
 	const today = useToday(organization.timezone);
 	const { from, to } = resolveReportPeriod(search, today, weekStartsOn);
-	const { data, isPending } = useQuery(
-		assistantUsageQuery(orgSlug, { from, to }),
-	);
+	// The last period stays on screen while the next one loads, so the page
+	// does not jump.
+	const { data, isPending } = useQuery({
+		...assistantUsageQuery(orgSlug, { from, to }),
+		placeholderData: keepPreviousData,
+	});
 
 	return (
 		<PageSection
