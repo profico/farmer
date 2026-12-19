@@ -52,6 +52,17 @@ export function GraphFrame({
 			>
 				{children}
 			</svg>
+			{/* The figures of the hover tip, for a screen reader: the drawing is
+			    decoration, and the tip needs a pointer. One row for each slot. */}
+			<table className="sr-only">
+				<tbody>
+					{Array.from({ length: count }, (_, i) => (
+						<tr key={i}>
+							<td>{tip(i)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
 			{hover && (
 				<>
 					<div
@@ -84,6 +95,7 @@ export function SlotBar({
 }) {
 	return (
 		<span
+			aria-hidden
 			className={cn("tb-day", tone && `tb-day-${tone}`)}
 			style={{
 				left: `${((i + 0.5) / count) * 100}%`,
