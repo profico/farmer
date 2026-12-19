@@ -2,6 +2,7 @@ import { featuredRewindYear } from "@farmer/core/lib/rewind";
 import {
 	ChatCircleDotsIcon,
 	DotsThreeIcon,
+	MagnifyingGlassIcon,
 	RewindIcon,
 	SignOutIcon,
 } from "@phosphor-icons/react";
@@ -10,6 +11,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useState } from "react";
 
+import { useCommandBar } from "#/components/command-bar.tsx";
 import {
 	FeedbackDialog,
 	useFeedbackSurvey,
@@ -131,6 +133,7 @@ export function MobileTabBar({
 	const rewindSeen = useRewindSeen(rewindYear);
 
 	const signOut = useSignOut();
+	const openCommandBar = useCommandBar();
 	const handleLogout = async () => {
 		setMoreOpen(false);
 		await signOut();
@@ -238,6 +241,17 @@ export function MobileTabBar({
 						</DrawerDescription>
 					</DrawerHeader>
 					<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1">
+						<button
+							type="button"
+							onClick={() => {
+								setMoreOpen(false);
+								openCommandBar(true);
+							}}
+							className="flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-base text-muted-foreground transition-[background-color,color,transform] duration-(--dur-fast) active:scale-[0.97]"
+						>
+							<MagnifyingGlassIcon className="size-4.5" />
+							Search
+						</button>
 						{rewindYear !== null && (
 							<RewindSheetLink
 								orgSlug={orgSlug}
