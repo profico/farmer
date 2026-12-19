@@ -387,6 +387,18 @@ describe("access", () => {
 			}),
 		).rejects.toThrow("not assigned");
 	});
+
+	test("a project with budgetByPerson off refuses a share", async () => {
+		await expect(
+			projectSharesService.set(ctx(PM), {
+				projectId: plain,
+				userId: PERSON_A,
+				month: AUG,
+				sharePct: 50,
+				flexible: false,
+			}),
+		).rejects.toThrow("no budget for each person");
+	});
 });
 
 describe("audit and clear", () => {
@@ -470,6 +482,19 @@ describe("the project preset", () => {
 			budgetByPerson: false,
 		});
 		expect(off.budgetByPerson).toBe(false);
+	});
+
+	test("the type presets the cadence, and money fits any type", async () => {
+		const maintenance = await projectsService.create(ctx(ADMIN), {
+			name: "Project G",
+			clientId,
+			type: "maintenance",
+			budgetAmount: "1000",
+			hourlyPrice: "80",
+		});
+		expect(maintenance.budgetCadence).toBe("monthly");
+		expect(maintenance.budgetAmount).toBe("1000.00");
+		expect(maintenance.hourlyPrice).toBe("80.00");
 	});
 
 	test("the setting is a project setting, audited on update", async () => {

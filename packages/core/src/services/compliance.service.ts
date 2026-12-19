@@ -211,7 +211,7 @@ export const expectedSecondsByUser = async (
 	const range = monthBounds(year, month);
 	const [fundSeconds, types, absence] = await Promise.all([
 		hourFundService.get(ctx, year, month),
-		membersService.typesForMonth(ctx, year, month),
+		membersService.typesForMonth(ctx, year, month, userIds),
 		ledgerByUser(ctx, range, "absence", { userIds }),
 	]);
 	return new Map(

@@ -118,6 +118,11 @@ export const projectSharesService = {
 		const access = await ctxAccess(ctx);
 		access.assertCanManageProject(input.projectId);
 		const row = await loadProject(ctx, input.projectId);
+		if (!row.budgetByPerson) {
+			throw new Error(
+				"This project has no budget for each person. Turn it on in the project settings first",
+			);
+		}
 		await assertAssigned(ctx, input.projectId, input.userId);
 
 		const before = await db.query.projectShare.findFirst({
