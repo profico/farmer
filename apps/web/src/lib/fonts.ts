@@ -389,6 +389,8 @@ var R=${JSON.stringify(
 )};
 var F=${JSON.stringify(FALLBACK)},K=${JSON.stringify(LOCAL_CORRECTIONS)},V=new RegExp(${JSON.stringify(LOCAL_FAMILY.source)},"u");
 var d=document.documentElement,L=[];
+// One-time: the removed "Boring font" preference meant sans titles.
+if(localStorage.getItem("farmer-boring-font")==="1"){localStorage.removeItem(${JSON.stringify(storageKey("display"))});localStorage.removeItem("farmer-boring-font");}
 for(var i=0;i<R.length;i++){
 var r=R[i];
 var s=localStorage.getItem(r[1]),e=s&&Object.hasOwn(C[r[0]],s)?C[r[0]][s]:null;
