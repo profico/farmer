@@ -239,7 +239,7 @@ function TimeSummary({
 }) {
 	return (
 		<>
-			<div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			<div className="-mx-(--island-px) mt-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-line px-(--island-px)">
 				<QuietTabs
 					label="Group by"
 					items={GROUPS}
@@ -531,7 +531,7 @@ function TimeSummaryRows({
 			)}
 
 			{data.rows.length === 0 ? (
-				<p className="mt-5 border-t pt-5 text-base text-muted-foreground">
+				<p className="mt-5 text-base text-muted-foreground">
 					Nothing logged in this period.
 				</p>
 			) : (
