@@ -1,18 +1,18 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import { matchesSearch } from "@farmer/core/lib/search";
 import type { ProjectRoleValue } from "@farmer/core/schema";
-import { ArrowLeftIcon, XIcon } from "@phosphor-icons/react";
+import { XIcon } from "@phosphor-icons/react";
 import {
 	useMutation,
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { PersonAvatar } from "#/components/person-avatar.tsx";
-import { ProjectIcon } from "#/components/projects/project-icon.tsx";
+import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import {
 	byNumber,
 	byText,
@@ -20,7 +20,6 @@ import {
 	SortHead,
 	toggleSort,
 } from "#/components/reports/shared.tsx";
-import { returnLinkClass } from "#/components/time/time-toolbar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Combobox,
@@ -32,12 +31,7 @@ import {
 	ComboboxTrigger,
 	ComboboxValue,
 } from "#/components/ui/combobox.tsx";
-import {
-	Page,
-	PageHeader,
-	SettingList,
-	SettingRow,
-} from "#/components/ui/page-header.tsx";
+import { Page, SettingList, SettingRow } from "#/components/ui/page-header.tsx";
 import {
 	Select,
 	SelectContent,
@@ -123,27 +117,14 @@ function TeamPage() {
 	const { data: project } = useSuspenseQuery(projectQuery(orgSlug, projectId));
 	const access = projectPageAccess(isAdmin, project.myRole);
 
-	const back = (
-		<Link
-			to="/$orgSlug/projects/$projectId"
-			params={{ orgSlug, projectId }}
-			className={`${returnLinkClass} inline-flex items-center gap-1`}
-		>
-			<ArrowLeftIcon weight="regular" className="size-3.5" />
-			{project.name}
-		</Link>
-	);
-	const title = (
-		<span className="flex items-center gap-3">
-			<ProjectIcon icon={project.icon} name={project.name} size="sm" />
-			Team
-		</span>
+	const hub = (
+		<ProjectHub orgSlug={orgSlug} projectId={projectId} current="team" />
 	);
 
 	if (!access.canManageTeam) {
 		return (
 			<Page>
-				<PageHeader eyebrow={back} title={title} />
+				{hub}
 				<p className="max-w-[62ch] text-base text-muted-foreground">
 					The team is managed by the project's team leads and PMs.
 				</p>
@@ -153,11 +134,10 @@ function TeamPage() {
 
 	return (
 		<Page>
-			<PageHeader
-				eyebrow={back}
-				title={title}
-				lede="A Team Lead here runs the project as a PM does."
-			/>
+			{hub}
+			<p className="mb-5 max-w-[62ch] text-sm text-muted-foreground">
+				A Team Lead here runs the project as a PM does.
+			</p>
 			<OpenToOrg
 				orgSlug={orgSlug}
 				projectId={projectId}
@@ -534,6 +514,7 @@ function AddPerson({
 					<ComboboxCollection>
 						{(item: Person) => (
 							<ComboboxItem key={item.value} value={item}>
+								<PersonAvatar userId={item.value} name={item.label} size="sm" />
 								<span className="truncate">{item.label}</span>
 								<span className="shrink-0 text-xs text-muted-foreground">
 									{item.email}

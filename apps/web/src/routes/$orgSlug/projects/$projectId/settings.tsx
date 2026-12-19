@@ -5,13 +5,12 @@ import {
 	type UpdateProjectInput,
 } from "@farmer/core/schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import {
 	useMutation,
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -21,9 +20,9 @@ import {
 	budgetFieldsSchema,
 } from "#/components/projects/budget-fields.tsx";
 import { ProjectGithubRepos } from "#/components/projects/project-github-repos.tsx";
+import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
-import { returnLinkClass } from "#/components/time/time-toolbar.tsx";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -46,7 +45,7 @@ import {
 } from "#/components/ui/form.tsx";
 import { InputGroup, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Page, PageHeader, PageSection } from "#/components/ui/page-header.tsx";
+import { Page, PageSection } from "#/components/ui/page-header.tsx";
 import {
 	Select,
 	SelectContent,
@@ -250,27 +249,14 @@ function SettingsPage() {
 			toast.error(error.message ?? "Could not change the project's status"),
 	});
 
-	const back = (
-		<Link
-			to="/$orgSlug/projects/$projectId"
-			params={{ orgSlug, projectId }}
-			className={`${returnLinkClass} inline-flex items-center gap-1`}
-		>
-			<ArrowLeftIcon weight="regular" className="size-3.5" />
-			{project.name}
-		</Link>
-	);
-	const title = (
-		<span className="flex items-center gap-3">
-			<ProjectIcon icon={project.icon} name={project.name} size="sm" />
-			Settings
-		</span>
+	const hub = (
+		<ProjectHub orgSlug={orgSlug} projectId={projectId} current="settings" />
 	);
 
 	if (!access.canManageSettings) {
 		return (
 			<Page>
-				<PageHeader eyebrow={back} title={title} />
+				{hub}
 				<p className="max-w-[62ch] text-base text-muted-foreground">
 					The settings are managed by the project's PMs.
 				</p>
@@ -285,7 +271,7 @@ function SettingsPage() {
 
 	return (
 		<Page>
-			<PageHeader eyebrow={back} title={title} />
+			{hub}
 			<Form {...form}>
 				<form onSubmit={form.handleSubmit((values) => save.mutate(values))}>
 					<PageSection title="Icon">

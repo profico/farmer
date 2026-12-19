@@ -23,7 +23,7 @@ const FILL = {
 	bad: "bg-bad",
 } as const satisfies Record<BudgetTone, string>;
 
-const TEXT = {
+export const TEXT = {
 	ok: "text-muted-foreground",
 	warn: "text-warn",
 	bad: "text-bad",

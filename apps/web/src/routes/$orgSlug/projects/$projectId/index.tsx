@@ -1,14 +1,13 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import { resolveReportPeriod } from "@farmer/core/lib/report-period";
 import type { TimeReportDetailInput } from "@farmer/core/schema";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Suspense, useDeferredValue } from "react";
 import { z } from "zod";
 
 import { BudgetCard } from "#/components/budget-meter.tsx";
-import { ProjectIcon } from "#/components/projects/project-icon.tsx";
+import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import {
 	EntriesDrilldown,
 	EntriesExport,
@@ -17,11 +16,8 @@ import {
 } from "#/components/reports/entries-drilldown.tsx";
 import { periodSearch } from "#/components/reports/search.ts";
 import { FigurePending, PeriodPicker } from "#/components/reports/shared.tsx";
-import { StatusPill } from "#/components/status-pill.tsx";
-import { AddBlockDialog } from "#/components/time/add-block-dialog.tsx";
-import { returnLinkClass } from "#/components/time/time-toolbar.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Page, PageHeader } from "#/components/ui/page-header.tsx";
+import { Page } from "#/components/ui/page-header.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { useToday } from "#/hooks/use-today.ts";
@@ -65,14 +61,6 @@ export const Route = createFileRoute("/$orgSlug/projects/$projectId/")({
 	component: ProjectPage,
 });
 
-const TYPE_LABEL = {
-	product_team: "Product team",
-	fixed_scope: "Fixed scope",
-	hourly: "Hourly",
-	maintenance: "Maintenance",
-	internal: "Internal",
-} as const;
-
 const ROLE_LABEL = {
 	member: "Member",
 	team_lead: "Team Lead",
@@ -101,7 +89,6 @@ function ProjectPage() {
 	);
 	const by: EntryGroup = search.by ?? "teammate";
 	const input: TimeReportDetailInput = { from, to, projectId };
-	const archived = project.status === "archived";
 
 	// The roster tags each person's row with their role — read without
 	// suspending, so the table never waits on it.
@@ -116,93 +103,9 @@ function ProjectPage() {
 			}
 		: undefined;
 
-	const teamSize = project.contributorCount;
 	return (
 		<Page>
-			<PageHeader
-				eyebrow={
-					<Link
-						to="/$orgSlug/projects"
-						params={{ orgSlug }}
-						className={`${returnLinkClass} inline-flex items-center gap-1`}
-					>
-						<ArrowLeftIcon weight="regular" className="size-3.5" />
-						Projects
-					</Link>
-				}
-				title={
-					<span className="flex items-center gap-3">
-						<ProjectIcon icon={project.icon} name={project.name} />
-						<span className="min-w-0">
-							{project.code && (
-								<span className="mono mr-2 text-xl text-muted-foreground">
-									[{project.code}]
-								</span>
-							)}
-							{project.name}
-						</span>
-					</span>
-				}
-				lede={
-					<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-						<span>{project.client?.name ?? "—"}</span>
-						<span aria-hidden>·</span>
-						<span>{TYPE_LABEL[project.type]}</span>
-						<span aria-hidden>·</span>
-						<StatusPill tone={archived ? "neutral" : "positive"}>
-							{archived ? "Archived" : "Active"}
-						</StatusPill>
-						{access.canView && (
-							<>
-								<span aria-hidden>·</span>
-								<span>
-									{teamSize} {teamSize === 1 ? "person" : "people"}
-								</span>
-							</>
-						)}
-					</span>
-				}
-				action={
-					<div className="flex items-center gap-2">
-						{access.canManageTeam && (
-							<Button
-								variant="outline"
-								nativeButton={false}
-								render={
-									<Link
-										to="/$orgSlug/projects/$projectId/team"
-										params={{ orgSlug, projectId }}
-									/>
-								}
-							>
-								Team
-							</Button>
-						)}
-						{access.canManageSettings && (
-							<Button
-								variant="outline"
-								nativeButton={false}
-								render={
-									<Link
-										to="/$orgSlug/projects/$projectId/settings"
-										params={{ orgSlug, projectId }}
-									/>
-								}
-							>
-								Settings
-							</Button>
-						)}
-						{access.canLogTime && !archived && (
-							<AddBlockDialog
-								timezone={organization.timezone}
-								defaultDate={today}
-								defaultProjectId={projectId}
-								trigger={<Button>Log time</Button>}
-							/>
-						)}
-					</div>
-				}
-			/>
+			<ProjectHub orgSlug={orgSlug} projectId={projectId} current="overview" />
 
 			<ProjectBudget orgSlug={orgSlug} projectId={projectId} />
 
@@ -370,5 +273,3 @@ function StripPending() {
 		</StatTiles>
 	);
 }
-
-export { TYPE_LABEL as PROJECT_TYPE_LABEL };
