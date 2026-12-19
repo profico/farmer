@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { groupProjects, projectRouteOf } from "./project-panel.ts";
+import { projectPageAccess } from "./project-access.ts";
+import { groupProjects, projectRouteOf, tabFor } from "./project-panel.ts";
 
 const project = (
 	id: string,
@@ -43,8 +44,10 @@ describe("groupProjects", () => {
 		project("4", "Old", "Client A", false, "archived"),
 	];
 
-	test("groups by client, internal last, archived out", () => {
-		const groups = groupProjects(all, "", "Acme Ltd");
+	const active = (p: (typeof all)[number]) => p.status === "active";
+
+	test("groups by client, internal last, excluded out", () => {
+		const groups = groupProjects(all, "", "Acme Ltd", active);
 		expect(groups.map((g) => g.label)).toEqual([
 			"Client A",
 			"Client B",
@@ -54,7 +57,17 @@ describe("groupProjects", () => {
 	});
 
 	test("filters by client name", () => {
-		const groups = groupProjects(all, "client b", "Acme Ltd");
+		const groups = groupProjects(all, "client b", "Acme Ltd", active);
 		expect(groups.map((g) => g.rows[0]?.id)).toEqual(["1"]);
+	});
+});
+
+describe("tabFor", () => {
+	const lead = projectPageAccess(false, "team_lead");
+	test("falls back to overview where the tab is not allowed", () => {
+		expect(tabFor("team", lead)).toBe("team");
+		expect(tabFor("settings", lead)).toBe("overview");
+		expect(tabFor("team", projectPageAccess(false, "member"))).toBe("overview");
+		expect(tabFor("overview", lead)).toBe("overview");
 	});
 });

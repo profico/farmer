@@ -1,5 +1,7 @@
 import { matchesSearch } from "@farmer/core/lib/search";
 
+import type { ProjectPageAccess } from "#/lib/project-access.ts";
+
 export type ProjectTab = "overview" | "team" | "settings";
 
 export type ProjectRoute = { projectId: string; tab: ProjectTab };
@@ -39,21 +41,28 @@ export type ProjectGroup<P extends PanelProject> = {
 	rows: P[];
 };
 
-/** Active projects that match the search, under their client. The internal
- *  client goes last, under the workspace name. */
+/** The tab a row links to: the open one, or Overview where the target
+ *  project does not allow it to this reader. */
+export function tabFor(tab: ProjectTab, access: ProjectPageAccess): ProjectTab {
+	if (tab === "team" && !access.canManageTeam) return "overview";
+	if (tab === "settings" && !access.canManageSettings) return "overview";
+	return tab;
+}
+
+/** The projects that `include` keeps and that match the search, under their
+ *  client. The internal client goes last, under the workspace name. */
 export function groupProjects<P extends PanelProject>(
 	projects: P[],
 	query: string,
 	workspaceName: string,
+	include: (project: P) => boolean,
 ): ProjectGroup<P>[] {
 	const groups = new Map<
 		string,
 		{ label: string; internal: boolean; rows: P[] }
 	>();
 	const shown = projects.filter(
-		(p) =>
-			p.status === "active" &&
-			matchesSearch(query, [p.name, p.code, p.client?.name]),
+		(p) => include(p) && matchesSearch(query, [p.name, p.code, p.client?.name]),
 	);
 	for (const p of shown) {
 		const internal = p.client?.isInternal ?? false;

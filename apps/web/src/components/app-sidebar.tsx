@@ -629,7 +629,9 @@ export function AppSidebar({
 										<ProjectsPanel
 											orgSlug={orgSlug}
 											organizationName={organizationName}
+											isAdmin={isAdmin}
 											route={keptRoute}
+											open={panel === "projects"}
 										/>
 									)
 								) : (
