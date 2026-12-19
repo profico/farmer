@@ -65,6 +65,7 @@ import { Textarea } from "#/components/ui/textarea.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { useToday } from "#/hooks/use-today.ts";
 import { useWeekStartsOn } from "#/hooks/use-week-starts-on.ts";
+import { cn } from "#/lib/utils.ts";
 import {
 	assistantModelsQuery,
 	assistantSettingsQuery,
@@ -477,9 +478,9 @@ function UsageSection() {
 	const weekStartsOn = useWeekStartsOn();
 	const today = useToday(organization.timezone);
 	const { from, to } = resolveReportPeriod(search, today, weekStartsOn);
-	// The last period stays on screen while the next one loads, so the page
-	// does not jump.
-	const { data, isPending } = useQuery({
+	// The last period stays on screen, dimmed, while the next one loads, so the
+	// page does not jump.
+	const { data, isPending, isPlaceholderData } = useQuery({
 		...assistantUsageQuery(orgSlug, { from, to }),
 		placeholderData: keepPreviousData,
 	});
@@ -508,7 +509,13 @@ function UsageSection() {
 			{isPending || !data ? (
 				<p className="mt-6 text-sm text-muted-foreground">Loading…</p>
 			) : (
-				<div className="mt-6 flex flex-col gap-8">
+				<div
+					aria-busy={isPlaceholderData}
+					className={cn(
+						"mt-6 flex flex-col gap-8 transition-opacity duration-(--dur-base)",
+						isPlaceholderData && "opacity-50",
+					)}
+				>
 					<StatTiles columns={3}>
 						<StatTile
 							label="Cost"
