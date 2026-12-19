@@ -1,6 +1,6 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import type {
-	MyDays,
+	MyTargetsWithDays,
 	PeriodTarget,
 	TrackingStatus,
 } from "@farmer/core/services";
@@ -16,7 +16,7 @@ import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { daysIn } from "#/lib/target-graph.ts";
 import { cn } from "#/lib/utils.ts";
-import { myDaysQuery, myTargetsQuery } from "#/queries/compliance.ts";
+import { myTargetsQuery } from "#/queries/compliance.ts";
 
 // A person's own targets — this week and this month — as the home page and
 // the timesheet show them. The rule is the Tracking rule (8h a working day,
@@ -118,19 +118,19 @@ function Pill({ status }: { status: TrackingStatus | null }) {
  *  keeps its plain track. */
 function targetGraph(
 	key: "week" | "month",
-	period: PeriodTarget | undefined,
-	daySeconds: number | undefined,
-	daily: MyDays | undefined,
+	data: MyTargetsWithDays | undefined,
 	tone: GraphTone,
 ) {
+	const period = data?.[key];
 	if (period && period.targetSeconds == null) return null;
-	if (!period || !daily) return <div />;
-	const days = daysIn(daily.days, period.from, period.to);
+	if (!data || !period) return <div />;
+	const days = daysIn(data.dayRows, period.from, period.to);
 	if (key === "month") {
-		return <MonthGraph days={days} today={daily.today} tone={tone} />;
+		return <MonthGraph days={days} today={data.today} tone={tone} />;
 	}
-	if (daySeconds == null) return <div />;
-	return <WeekGraph days={days} today={daily.today} daySeconds={daySeconds} />;
+	return (
+		<WeekGraph days={days} today={data.today} daySeconds={data.daySeconds} />
+	);
 }
 
 /**
@@ -157,10 +157,6 @@ export function TargetsStrip({
 		...myTargetsQuery(orgSlug, today),
 		placeholderData: keepPreviousData,
 	});
-	const { data: daily } = useQuery({
-		...myDaysQuery(orgSlug, today),
-		placeholderData: keepPreviousData,
-	});
 	const cells = [
 		{ key: "week", title: "This week", period: data?.week },
 		{ key: "month", title: "This month", period: data?.month },
@@ -169,7 +165,7 @@ export function TargetsStrip({
 		<StatTiles columns={2} className="mt-5 shrink-0">
 			{cells.map(({ key, title, period }) => {
 				const tone = period?.status ? TARGET_TONE[period.status] : "neutral";
-				const graph = targetGraph(key, period, data?.daySeconds, daily, tone);
+				const graph = targetGraph(key, data, tone);
 				return (
 					<StatTile
 						key={key}

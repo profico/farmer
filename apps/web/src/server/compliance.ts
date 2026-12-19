@@ -22,21 +22,13 @@ export const getTrackingReport = createServerFn({ method: "GET" })
 	});
 
 // The caller's own week and month against the rule, for the home page and the
-// timesheet. Their own figures only, so there is nothing to scope.
+// timesheet, plus the days behind the timesheet's tile graphs (`dayRows`).
+// Their own figures only, so there is nothing to scope.
 export const getMyTargets = createServerFn({ method: "GET" })
 	.middleware([orgMiddleware])
 	.handler(async ({ context }) => {
 		const { complianceService } = await import("@farmer/core/services");
-		return complianceService.myTargets(context.ctx);
-	});
-
-// The caller's week and month day by day, for the graphs under the timesheet's
-// target tiles. Their own figures only.
-export const getMyDays = createServerFn({ method: "GET" })
-	.middleware([orgMiddleware])
-	.handler(async ({ context }) => {
-		const { complianceService } = await import("@farmer/core/services");
-		return complianceService.myDays(context.ctx);
+		return complianceService.myTargetsWithDays(context.ctx);
 	});
 
 // The caller's month as pace against the fund, plus their hours by project,

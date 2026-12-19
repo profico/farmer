@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import {
-	getMyDays,
 	getMyMonthPace,
 	getMyTargets,
 	getPingStates,
@@ -47,14 +46,6 @@ export const myTargetsQuery = (org: string, today: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "my-targets", today],
 		queryFn: () => getMyTargets(),
-	});
-
-// The graphs under the timesheet's target tiles. Same family as the targets,
-// so a saved entry redraws them with the figures.
-export const myDaysQuery = (org: string, today: string) =>
-	queryOptions({
-		queryKey: [...queryKeys(org).timeEntries, "my-days", today],
-		queryFn: () => getMyDays(),
 	});
 
 // The month tile's pace line and the projects list beside it. Under the same

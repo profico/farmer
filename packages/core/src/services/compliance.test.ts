@@ -1071,6 +1071,16 @@ describe("my days", () => {
 		expect(days.at(-1)?.monthDueSeconds).toBe(176 * H);
 	});
 
+	test("myTargetsWithDays is myTargets plus the same days", async () => {
+		await setFund(176 * H);
+		await logEntry(DILIGENT, "2026-04-01", devTaskId, 8 * H);
+		const ctx = ctxOf(DILIGENT);
+		const both = await complianceService.myTargetsWithDays(ctx, AT);
+		const { dayRows, ...targets } = both;
+		expect(targets).toEqual(await complianceService.myTargets(ctx, AT));
+		expect(dayRows).toEqual((await complianceService.myDays(ctx, AT)).days);
+	});
+
 	test("no fund, no due curve", async () => {
 		const { days } = await complianceService.myDays(ctxOf(CONTRACTOR), AT);
 		expect(days.every((d) => d.monthDueSeconds === null)).toBe(true);
