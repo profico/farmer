@@ -141,6 +141,7 @@ you are about to change before you change it** — these are not loaded for you.
 | `docs/domains/notifications.md` | `services/notify.ts`, `reminder-recipients.ts`, `reminder-settings.service.ts`, `jobs/log-reminders.ts`, `jobs/slack-reminders.ts` |
 | `docs/domains/rest-api.md` | `server/api-route.ts`, `lib/posthog-api.ts`, or a new `api/v1` route |
 | `docs/domains/cli-distribution.md` | `routes/cli/`, `server/cli-install.ts`, `server/cli-releases.ts`, `farmer update`, or `.github/workflows/cli-release.yml` |
+| `docs/domains/command-bar.md` | `components/command-bar.tsx`, `command-entries.tsx`, `command-extra-entries.tsx`, `lib/command-bar.ts`, or the Ctrl/Cmd K shortcut |
 | `docs/domains/display.md` | `styles.css`, `lib/theme.ts`, `lib/display-prefs.ts`, `lib/popup-layer.ts`, or a popup component |
 
 `docs/adr/` holds the decisions that a change may contradict. `docs/plans/` holds
