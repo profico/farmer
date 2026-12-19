@@ -5,9 +5,8 @@ import {
 	RewindIcon,
 	SignOutIcon,
 } from "@phosphor-icons/react";
-import { usePostHog } from "@posthog/react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useRouter } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useState } from "react";
 
@@ -28,7 +27,6 @@ import {
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { useToday } from "#/hooks/use-today.ts";
 import { useUnfiledCount } from "#/hooks/use-unfiled-count.ts";
-import { authClient } from "#/lib/auth-client.ts";
 import { springExpressive } from "#/lib/motion.ts";
 import {
 	activeNavTo,
@@ -40,9 +38,9 @@ import {
 	YOU_ITEMS,
 } from "#/lib/nav-items.ts";
 import { REWIND_GRADIENT, useRewindSeen } from "#/lib/rewind-entry.ts";
+import { useSignOut } from "#/lib/use-sign-out.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
-import { forgetEntered } from "#/queries/entered.ts";
 
 export function MobileTabBar({
 	orgSlug,
@@ -70,8 +68,6 @@ export function MobileTabBar({
 }) {
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const searchStr = useLocation({ select: (location) => location.searchStr });
-	const router = useRouter();
-	const posthog = usePostHog();
 	const [moreOpen, setMoreOpen] = useState(false);
 	const survey = useFeedbackSurvey();
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -134,12 +130,10 @@ export function MobileTabBar({
 	const rewindYear = featuredRewindYear(useToday(timezone));
 	const rewindSeen = useRewindSeen(rewindYear);
 
+	const signOut = useSignOut();
 	const handleLogout = async () => {
 		setMoreOpen(false);
-		await authClient.signOut();
-		posthog.reset();
-		forgetEntered(router.options.context.queryClient);
-		await router.invalidate();
+		await signOut();
 	};
 
 	return (
