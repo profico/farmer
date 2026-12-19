@@ -952,3 +952,21 @@ describe("a rule's weekdays are a set", () => {
 		expect(stored.daysOfWeek).toEqual([1]);
 	});
 });
+
+describe("listing a member's rules", () => {
+	test("the project holds no budget or price", async () => {
+		await recurringBlockRulesService.create(ctx, {
+			taskId: devTaskId,
+			projectId,
+			daysOfWeek: WEEKDAYS,
+			duration: "1h",
+			description: "Dev",
+		});
+		const rules = await recurringBlockRulesService.list(ctx);
+		const listed = present(
+			rules.find((rule) => rule.projectId === projectId)?.project,
+			"the listed project",
+		);
+		expect(Object.keys(listed).sort()).toEqual(["code", "id", "name"]);
+	});
+});
