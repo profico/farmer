@@ -18,13 +18,13 @@
 		"test": "bun test --isolate && TZ=America/New_York bun test --isolate && TZ=Pacific/Auckland bun test --isolate"
 	},
 	"dependencies": {
-		"@better-auth/expo": "1.6.23",
+		"@better-auth/expo": "1.7.29",
 		"@expo/metro-runtime": "57.0.16",
 		"@expo/ui": "57.0.21",
 		"@expo/vector-icons": "15.1.1",
 		"@farmer/api-client": "workspace:*",
 		"@farmer/push-crypto": "workspace:*",
-		"@tanstack/react-query": "5.107.1",
+		"@tanstack/react-query": "5.108.4",
 		"better-auth": "1.6.23",
 		"expo": "57.0.26",
 		"expo-build-properties": "57.0.22",
@@ -61,7 +61,7 @@
 	"devDependencies": {
 		"@bacons/apple-targets": "5.0.0",
 		"@types/react": "~19.2.0",
-		"bun-types": "1.4.4",
+		"bun-types": "1.4.5",
 		"typescript": "^6.0.2"
 	}
 }
