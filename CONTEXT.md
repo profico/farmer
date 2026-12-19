@@ -44,7 +44,7 @@ How long one **Budget** lasts: total (all time), monthly or yearly. The project 
 _Avoid_: period, interval, frequency
 
 **Budget window**:
-The span of days that the **Budget** counts now. For a monthly cadence it is the calendar month in the organization time zone. For a yearly cadence it is the year that starts on the project start date.
+The span of days that the **Budget** counts now. For a monthly cadence it is the calendar month in the organization time zone. For a yearly cadence it is the year that starts on the project start date or, without one, on the day the project was created.
 _Avoid_: period, cycle
 
 **Budget meter**:

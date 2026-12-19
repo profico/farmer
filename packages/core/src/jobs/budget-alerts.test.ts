@@ -17,6 +17,7 @@ import {
 	type NotifyEvent,
 	setNotifyAdaptersForTests,
 } from "../services/notify";
+import { projectsService } from "../services/projects.service";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { runBudgetAlertsOnce } from "./budget-alerts";
 
@@ -212,5 +213,55 @@ describe("the budget alert job", () => {
 		const claimed = new Set(claims.map((c) => c.projectId));
 		expect(claimed.has(archivedId)).toBe(false);
 		expect(claimed.has(noBudgetId)).toBe(false);
+	});
+});
+
+describe("the budget alert job, on a changed budget or a missing PM", () => {
+	test("a raised budget re-arms the 80% alert", async () => {
+		const id = await addProject("raised", { budgetSeconds: 100 * HOUR });
+		await log(id, "2026-08-02", 80);
+		expect((await runFor(AUGUST, id)).length).toBe(2);
+		expect(await runFor(AUGUST, id)).toEqual([]);
+
+		await projectsService.update(
+			{ organizationId: ORG, userId: PM },
+			{ projectId: id, budgetHours: 200 },
+		);
+		expect(await runFor(AUGUST, id)).toEqual([]);
+
+		await log(id, "2026-08-03", 80);
+		const told = await runFor(AUGUST, id);
+		expect(told.length).toBe(2);
+		expect(present(told[0], "event").event.title).toContain("80%");
+	});
+
+	test("no PM writes no claim, and a new PM is told on the next run", async () => {
+		const [row] = await db
+			.insert(project)
+			.values({
+				organizationId: ORG,
+				clientId,
+				name: "no pm",
+				budgetSeconds: 10 * HOUR,
+			})
+			.returning();
+		const id = present(row, "no pm").id;
+		await log(id, "2026-08-02", 9);
+		expect(await runFor(AUGUST, id)).toEqual([]);
+		const claims = await db
+			.select()
+			.from(projectBudgetAlert)
+			.where(eq(projectBudgetAlert.projectId, id));
+		expect(claims).toEqual([]);
+
+		await db.insert(projectMember).values({
+			organizationId: ORG,
+			projectId: id,
+			userId: PM,
+			role: "pm",
+			active: true,
+		});
+		const told = await runFor(AUGUST, id);
+		expect(told.map((s) => s.userId)).toEqual([PM]);
 	});
 });

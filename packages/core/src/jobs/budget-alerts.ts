@@ -168,15 +168,16 @@ const alertOrganization = async (
 	let alerts = 0;
 	let recipients = 0;
 	for (const usage of usages) {
-		const threshold = await claimThreshold(ctx, usage);
 		const row = found.get(usage.projectId);
-		if (threshold === null || !row) continue;
+		if (!row) continue;
+		// No PM yet: leave the threshold unclaimed so a later PM still gets it.
+		const managers = await projectManagers(organizationId, usage.projectId);
+		if (managers.length === 0) continue;
+		const threshold = await claimThreshold(ctx, usage);
+		if (threshold === null) continue;
 		alerts += 1;
 		const { title, body } = messageFor(row.project.name, usage, threshold);
-		for (const userId of await projectManagers(
-			organizationId,
-			usage.projectId,
-		)) {
+		for (const userId of managers) {
 			recipients += 1;
 			await notify(
 				{ organizationId, userId },

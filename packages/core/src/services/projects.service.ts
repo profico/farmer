@@ -14,6 +14,7 @@ import {
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { client, project, projectMember, timeEntry } from "../db/schema/domain";
+import { projectBudgetAlert } from "../db/schema/notifications";
 import { memberProfile } from "../db/schema/people";
 import { orgTimezone } from "../lib/org-time";
 import { dayKeyInTz, endOfMonthKey, startOfMonthKey } from "../lib/time";
@@ -270,6 +271,8 @@ const enrichedProjects = async (
 	// only for the projects that will be allowed to carry them. This is the same
 	// rule `redactMoney` applies one field-set over, and it is the §4 line "a
 	// Member sees nothing at project level — not even the project's total hours".
+	// The one exception is the budget meter, which shows the project's used and
+	// left hours and no money (project-budgets.service.ts).
 	// A plain Member's row is summed from their own entries alone, which they
 	// already see everywhere else, rather than from the project's real hours
 	// blanked out afterwards — so the project total is never read, never
@@ -813,6 +816,17 @@ export const projectsService = {
 					),
 				)
 				.returning();
+			// A new budget or cadence starts the thresholds over.
+			if (
+				before &&
+				after &&
+				(before.budgetSeconds !== after.budgetSeconds ||
+					before.budgetCadence !== after.budgetCadence)
+			) {
+				await tx
+					.delete(projectBudgetAlert)
+					.where(eq(projectBudgetAlert.projectId, input.projectId));
+			}
 			return {
 				name: after?.name ?? before?.name ?? "",
 				diff: diffFields(before, after, AUDITED_PROJECT_FIELDS),

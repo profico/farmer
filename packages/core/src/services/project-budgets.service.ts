@@ -8,7 +8,7 @@ import {
 	budgetWindow,
 } from "../lib/budget-window";
 import { orgTimezone } from "../lib/org-time";
-import { datesBetween, dayKeyInTz } from "../lib/time";
+import { dayKeyInTz } from "../lib/time";
 import { ctxAccess } from "./context";
 import { PROJECT_NOT_FOUND_MESSAGE } from "./guards";
 import { ledgerByProject } from "./ledger";
@@ -51,6 +51,10 @@ export type BudgetUsage = {
 const percent = (part: number, whole: number): number =>
 	whole > 0 ? Math.round((part / whole) * 100) : 0;
 
+// Day keys are UTC midnights, so the difference is a whole number of days.
+const daysInclusive = (from: string, to: string): number =>
+	Math.max(0, (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1);
+
 const paceOf = (
 	row: BudgetProjectRow,
 	today: string,
@@ -60,8 +64,8 @@ const paceOf = (
 	if (row.budgetCadence !== "total") return null;
 	const { startDate, deliveryDate } = row;
 	if (!startDate || !deliveryDate) return null;
-	const span = datesBetween(startDate, deliveryDate).length;
-	const elapsed = today < startDate ? 0 : datesBetween(startDate, today).length;
+	const span = daysInclusive(startDate, deliveryDate);
+	const elapsed = today < startDate ? 0 : daysInclusive(startDate, today);
 	return {
 		usedPct: percent(usedSeconds, budgetSeconds),
 		timePct: Math.min(100, percent(elapsed, span)),
