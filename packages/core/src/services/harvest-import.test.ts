@@ -98,7 +98,7 @@ const plan = (): HarvestStartInput => ({
 			code: "GAM",
 			type: "product_team",
 			archived: false,
-			budgetSeconds: null,
+			budgetSeconds: 36_000,
 		},
 		{
 			action: "create",
@@ -538,6 +538,11 @@ describe("harvest import", () => {
 			await db.query.project.findFirst({ where: eq(project.name, "Gamma") }),
 			"gamma",
 		);
+		// A Harvest hours budget is a total budget, whatever the type preset.
+		expect([gamma.budgetSeconds, gamma.budgetCadence]).toEqual([
+			36_000,
+			"total",
+		]);
 		const ops = present(
 			await db.query.project.findFirst({ where: eq(project.name, "Ops") }),
 			"ops",

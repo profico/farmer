@@ -974,7 +974,8 @@ const startProjects = async (
 				type: p.type,
 				status: p.archived ? "archived" : "active",
 				budgetSeconds: p.budgetSeconds,
-				budgetCadence: PROJECT_TYPE_PRESETS[p.type].budgetCadence,
+				// A Harvest hours budget is a total budget on every type.
+				budgetCadence: "total",
 				budgetByPerson: PROJECT_TYPE_PRESETS[p.type].budgetByPerson,
 			})
 			.returning({ id: project.id });
