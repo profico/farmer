@@ -1,9 +1,11 @@
 import { type ReactNode, useId, useState } from "react";
+import { createPortal } from "react-dom";
 
 import {
 	type BudgetSeriesLike,
 	burnUpDrawing,
 	elapsedPeriods,
+	evenPace,
 	GRAPH_H,
 	GRAPH_W,
 	periodLabel,
@@ -20,7 +22,8 @@ const TONE_VAR = {
 type Hover = { i: number; x: number; y: number };
 
 /** The hover layer: a crosshair on the period under the pointer, and a tip.
- *  The SVG is decoration, because the figures above say the same in words. */
+ *  The SVG is hidden from a screen reader. The figures above give the totals,
+ *  and the tip gives the figure of one period to a pointer only. */
 function GraphFrame({
 	count,
 	tip,
@@ -59,9 +62,13 @@ function GraphFrame({
 						className="tile-cross"
 						style={{ left: `${((hover.i + 0.5) / count) * 100}%` }}
 					/>
-					<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
-						{tip(hover.i)}
-					</div>
+					{/* A portal: the page container contains fixed boxes. */}
+					{createPortal(
+						<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
+							{tip(hover.i)}
+						</div>,
+						document.body,
+					)}
 				</>
 			)}
 		</div>
@@ -87,6 +94,7 @@ export function BurnUpGraph({
 	tone: BudgetTone;
 }) {
 	const id = useId();
+	if (series.periods.length === 0) return null;
 	const drawing = burnUpDrawing(usage, series);
 	const color = TONE_VAR[tone];
 	const elapsed = elapsedPeriods(series);
@@ -145,8 +153,9 @@ export function RateGraph({
 	usage: BudgetLike;
 	series: BudgetSeriesLike;
 }) {
+	if (series.periods.length === 0) return null;
 	const drawing = rateDrawing(usage, series);
-	const even = usage.budgetSeconds / series.periods.length;
+	const even = evenPace(usage, series);
 	return (
 		<GraphFrame
 			count={series.periods.length}

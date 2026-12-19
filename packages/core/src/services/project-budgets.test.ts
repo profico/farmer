@@ -402,6 +402,9 @@ describe("series", () => {
 		expect(at(s.periods, 0).start).toBe("2026-01-01");
 		// 1 January to 15 August is 227 days: 33 weeks.
 		expect(s.periods).toHaveLength(33);
+		// The delivery date is past: the schedule ends before the series.
+		expect(s.scheduleEnd).toBe("2026-01-31");
+		expect(s.end).toBe("2026-08-15");
 		// The 2019 entry joins the first week, so the sum equals the usage.
 		expect(at(s.periods, 0).seconds).toBe(2 * HOUR);
 		expect(at(s.periods, 1).seconds).toBe(5 * HOUR);

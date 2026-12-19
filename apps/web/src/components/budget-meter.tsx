@@ -3,11 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
-import {
-	type BudgetSeriesLike,
-	forecastCaption,
-	timePercent,
-} from "#/lib/budget-graph.ts";
+import { type BudgetSeriesLike, forecastCaption } from "#/lib/budget-graph.ts";
 import {
 	type BudgetLike,
 	type BudgetTone,
@@ -92,15 +88,7 @@ export function BudgetCard({
 }) {
 	const tone = budgetTone(usage);
 	const over = usage.remainingSeconds < 0;
-	// A total budget with no dates has no schedule to pace against.
-	const pace =
-		usage.pace ??
-		(series && usage.cadence !== "total"
-			? {
-					usedPct: Math.round((usage.usedSeconds / usage.budgetSeconds) * 100),
-					timePct: timePercent(series),
-				}
-			: null);
+	const { pace } = usage;
 	const cells = 1 + (pace ? 1 : 0) + (moneyUsed != null ? 1 : 0);
 	return (
 		// The stats band below draws the line between the two bands.

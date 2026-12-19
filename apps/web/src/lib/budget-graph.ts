@@ -4,6 +4,10 @@ import { type BudgetLike, budgetHours } from "#/lib/budget.ts";
 export type BudgetSeriesLike = {
 	unit: "day" | "week" | "month";
 	today: string;
+	/** The last day of the window. The last period runs to it. */
+	end: string;
+	/** The last day of the planned schedule. */
+	scheduleEnd: string;
 	periods: { start: string; seconds: number }[];
 };
 
@@ -12,16 +16,36 @@ export const GRAPH_W = 400;
 export const GRAPH_H = 100;
 
 const DAY_MS = 86_400_000;
-// A month is a 30 day step for the "runs out" estimate only.
-const STEP_DAYS = { day: 1, week: 7, month: 30 } as const;
 
 export const elapsedPeriods = (s: BudgetSeriesLike): number =>
 	s.periods.filter((p) => p.start <= s.today).length;
 
-export const timePercent = (s: BudgetSeriesLike): number =>
-	Math.round((elapsedPeriods(s) / Math.max(1, s.periods.length)) * 100);
-
 const dayMs = (key: string): number => Date.parse(`${key}T00:00:00Z`);
+
+const daysBetween = (from: string, to: string): number =>
+	(dayMs(to) - dayMs(from)) / DAY_MS;
+
+const periodDays = (s: BudgetSeriesLike, i: number): number => {
+	const start = s.periods[i]?.start ?? s.today;
+	return daysBetween(start, s.periods[i + 1]?.start ?? addOneDay(s.end));
+};
+
+const addOneDay = (key: string): string =>
+	new Date(dayMs(key) + DAY_MS).toISOString().slice(0, 10);
+
+/** The periods that have gone, the current one by the share of it that has
+ *  passed. A rate from a whole period would be too low early in a period. */
+export const elapsedShare = (s: BudgetSeriesLike): number => {
+	const done = elapsedPeriods(s);
+	if (done === 0) return 0;
+	const start = s.periods[done - 1]?.start ?? s.today;
+	const share = (daysBetween(start, s.today) + 1) / periodDays(s, done - 1);
+	return done - 1 + Math.min(1, share);
+};
+
+/** Periods in the planned schedule, for the even pace. */
+export const plannedPeriods = (s: BudgetSeriesLike): number =>
+	Math.max(1, s.periods.filter((p) => p.start <= s.scheduleEnd).length);
 
 const fmtDay = (ms: number): string =>
 	new Date(ms).toLocaleDateString("en-GB", {
@@ -52,14 +76,13 @@ export const forecastCaption = (
 	const { remainingSeconds: left, usedSeconds: used } = usage;
 	if (left < 0) return `${budgetHours(-left)} h over`;
 	const plain = `${budgetHours(left)} h left`;
-	const elapsed = elapsedPeriods(s);
+	const share = elapsedShare(s);
 	const n = s.periods.length;
-	if (used <= 0 || elapsed === 0 || elapsed >= n) return plain;
-	const step = STEP_DAYS[s.unit] * DAY_MS;
-	const outMs = dayMs(s.today) + (left / (used / elapsed)) * step;
-	const last = s.periods[n - 1];
-	const endMs = dayMs(last?.start ?? s.today) + step;
-	return outMs < endMs
+	if (used <= 0 || share === 0 || elapsedPeriods(s) >= n) return plain;
+	// The window is n periods of the same average length in days.
+	const stepDays = (daysBetween(s.periods[0]?.start ?? s.today, s.end) + 1) / n;
+	const outMs = dayMs(s.today) + (left / (used / share)) * stepDays * DAY_MS;
+	return outMs < dayMs(s.end) + DAY_MS
 		? `${plain} · runs out about ${fmtDay(outMs)}`
 		: `${plain} · on pace to finish under`;
 };
@@ -70,6 +93,7 @@ const fixed = (n: number): string => n.toFixed(1);
 export const burnUpDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 	const n = s.periods.length;
 	const elapsed = elapsedPeriods(s);
+	const share = elapsedShare(s);
 	const top = Math.max(usage.budgetSeconds, usage.usedSeconds) * 1.18;
 	const x = (i: number) => (i / n) * GRAPH_W;
 	const y = (v: number) => GRAPH_H - (v / top) * GRAPH_H;
@@ -86,7 +110,7 @@ export const burnUpDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 					x1: x(elapsed),
 					y1: y(acc),
 					x2: GRAPH_W,
-					y2: y(acc + (acc / elapsed) * (n - elapsed)),
+					y2: y(acc + (acc / share) * (n - elapsed)),
 				}
 			: null;
 	return {
@@ -98,10 +122,13 @@ export const burnUpDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 };
 
 /** Bars for hours per period, the even-pace line and the today line. */
+export const evenPace = (usage: BudgetLike, s: BudgetSeriesLike): number =>
+	usage.budgetSeconds / plannedPeriods(s);
+
 export const rateDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 	const n = s.periods.length;
 	const elapsed = elapsedPeriods(s);
-	const even = usage.budgetSeconds / n;
+	const even = evenPace(usage, s);
 	const top =
 		Math.max(even, ...s.periods.slice(0, elapsed).map((p) => p.seconds)) * 1.25;
 	const slot = GRAPH_W / n;

@@ -151,6 +151,9 @@ export type BudgetSeries = {
 	today: string;
 	/** The last day of the window. The last period runs to it. */
 	end: string;
+	/** The last day of the planned schedule: the delivery date of a total
+	 *  budget, else `end`. It can lie before `end` when the delivery is past. */
+	scheduleEnd: string;
 	/** `start` is a day key. Future periods hold 0 seconds. */
 	periods: { start: string; seconds: number }[];
 };
@@ -283,7 +286,8 @@ export const projectBudgetsService = {
 			const period = periods[at];
 			if (period) period.seconds += seconds;
 		}
-		return { unit, today, end: to, periods };
+		const planned = row.budgetCadence === "total" ? row.deliveryDate : null;
+		return { unit, today, end: to, scheduleEnd: planned ?? to, periods };
 	},
 
 	/** The budget meters of many projects, one ledger query for each distinct
