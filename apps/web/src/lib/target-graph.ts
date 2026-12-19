@@ -22,6 +22,8 @@ export const weekDrawing = (
 	daySeconds: number,
 ) => {
 	const n = days.length;
+	// A day's worth of 0 h leaves nothing to scale by: no graph.
+	if (n === 0 || daySeconds <= 0) return null;
 	const marks = weekDayMarks({
 		dates: days.map((d) => d.date),
 		secondsByDay: new Map(days.map((d) => [d.date, d.loggedSeconds])),
@@ -56,11 +58,11 @@ export const weekDrawing = (
 };
 
 /** The logged hours so far as a line and an area, the due curve whole, and the
- *  today line. Null when the month has no target. */
+ *  today line. Null when the month has no target, or a target of 0 h. */
 export const monthDrawing = (days: DayRow[], today: string) => {
 	const n = days.length;
 	const target = days.at(-1)?.monthDueSeconds ?? null;
-	if (target == null || n === 0) return null;
+	if (target == null || target <= 0 || n === 0) return null;
 	let acc = 0;
 	const logged = days
 		.filter((d) => d.date <= today)

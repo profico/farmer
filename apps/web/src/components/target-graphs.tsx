@@ -33,6 +33,7 @@ export function WeekGraph({
 	daySeconds: number;
 }) {
 	const drawing = weekDrawing(days, today, daySeconds);
+	if (!drawing) return null;
 	return (
 		<GraphFrame
 			count={days.length}
