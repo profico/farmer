@@ -15,7 +15,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useTimer } from "#/hooks/use-timer.ts";
 import { formatDateKeyShort } from "#/lib/format-date.ts";
-import { STOP_TIMER_EVENT } from "#/lib/timer-events.ts";
+import { onStopTimer } from "#/lib/timer-events.ts";
 import { cn } from "#/lib/utils.ts";
 
 import {
@@ -129,10 +129,7 @@ function TimerCardBody({
 		setStopOpen(true);
 	};
 	// The command bar's "Stop the timer".
-	useEffect(() => {
-		window.addEventListener(STOP_TIMER_EVENT, openStop);
-		return () => window.removeEventListener(STOP_TIMER_EVENT, openStop);
-	});
+	useEffect(() => onStopTimer(openStop));
 
 	return (
 		<>

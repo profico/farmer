@@ -15,7 +15,7 @@ import type { Entry } from "#/components/command-entries.tsx";
 import { useTimerControls } from "#/components/time/timer-dialogs.tsx";
 import { useTimer } from "#/hooks/use-timer.ts";
 import { useDisplayPref } from "#/lib/display-prefs.ts";
-import { STOP_TIMER_EVENT } from "#/lib/timer-events.ts";
+import { requestStopTimer, useCanStopTimer } from "#/lib/timer-events.ts";
 import { myOrganizationsQuery } from "#/queries/organization.ts";
 
 const ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
@@ -52,6 +52,7 @@ export function useExtraEntries(orgSlug: string, close: () => void): Entry[] {
 	const motion = useDisplayPref("lessMotion");
 	const compact = useDisplayPref("compactTables");
 	const font = useDisplayPref("boringFont");
+	const canStop = useCanStopTimer();
 	const mutatePause = pause.mutate;
 	const mutateResume = resume.mutate;
 
@@ -60,18 +61,19 @@ export function useExtraEntries(orgSlug: string, close: () => void): Entry[] {
 			close();
 			action();
 		};
+		const stopEntry: Entry = {
+			id: "action:timer-stop",
+			group: "Actions",
+			fields: ["Stop the timer"],
+			keywords: ["stopwatch", "clock"],
+			label: "Stop the timer",
+			icon: <StopIcon className={ICON_CLASS} />,
+			run: run(requestStopTimer),
+		};
 		const own = timer && timer.droppedAt == null && timer.here ? timer : null;
 		const timerEntries: Entry[] = own
 			? [
-					{
-						id: "action:timer-stop",
-						group: "Actions",
-						fields: ["Stop the timer"],
-						keywords: ["stopwatch", "clock"],
-						label: "Stop the timer",
-						icon: <StopIcon className={ICON_CLASS} />,
-						run: run(() => window.dispatchEvent(new Event(STOP_TIMER_EVENT))),
-					},
+					...(canStop ? [stopEntry] : []),
 					{
 						id: "action:timer-pause",
 						group: "Actions",
@@ -149,6 +151,7 @@ export function useExtraEntries(orgSlug: string, close: () => void): Entry[] {
 	}, [
 		organizations,
 		timer,
+		canStop,
 		mutatePause,
 		mutateResume,
 		contrast,
