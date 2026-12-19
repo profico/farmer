@@ -43,7 +43,7 @@ function GraphFrame({
 				setHover({
 					i: Math.max(0, Math.min(count - 1, i)),
 					x: Math.min(window.innerWidth - 220, e.clientX + 14),
-					y: e.clientY + 14,
+					y: Math.min(window.innerHeight - 70, e.clientY + 14),
 				});
 			}}
 			onPointerLeave={() => setHover(null)}
@@ -155,7 +155,6 @@ export function RateGraph({
 }) {
 	if (series.periods.length === 0) return null;
 	const drawing = rateDrawing(usage, series);
-	const even = evenPace(usage, series);
 	return (
 		<GraphFrame
 			count={series.periods.length}
@@ -168,7 +167,7 @@ export function RateGraph({
 				return (
 					<Tip
 						title={title}
-						line={`${budgetHours(p.seconds)} h · even pace ${budgetHours(even)} h`}
+						line={`${budgetHours(p.seconds)} h · even pace ${budgetHours(evenPace(usage, series, i))} h`}
 					/>
 				);
 			}}
@@ -185,13 +184,7 @@ export function RateGraph({
 					}
 				/>
 			))}
-			<line
-				x1="0"
-				x2={GRAPH_W}
-				y1={drawing.evenY}
-				y2={drawing.evenY}
-				className="tb-even"
-			/>
+			<polyline points={drawing.evenLine} className="tb-even" />
 			<line
 				x1={drawing.todayX}
 				x2={drawing.todayX}

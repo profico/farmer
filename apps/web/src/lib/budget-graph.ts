@@ -43,9 +43,22 @@ export const elapsedShare = (s: BudgetSeriesLike): number => {
 	return done - 1 + Math.min(1, share);
 };
 
-/** Periods in the planned schedule, for the even pace. */
-export const plannedPeriods = (s: BudgetSeriesLike): number =>
-	Math.max(1, s.periods.filter((p) => p.start <= s.scheduleEnd).length);
+/** Days of the window that have gone, today included. */
+const elapsedDays = (s: BudgetSeriesLike): number =>
+	Math.max(0, daysBetween(s.periods[0]?.start ?? s.today, s.today) + 1);
+
+/** The rate in seconds a day, and the days from today until the hours run
+ *  out. Worked in days, because the periods differ in length. */
+const forecastOf = (usage: BudgetLike, s: BudgetSeriesLike) => {
+	const days = elapsedDays(s);
+	if (usage.usedSeconds <= 0 || days === 0) return null;
+	const rate = usage.usedSeconds / days;
+	return {
+		rate,
+		outDays: usage.remainingSeconds / rate,
+		daysLeft: daysBetween(s.today, s.end),
+	};
+};
 
 const fmtDay = (ms: number): string =>
 	new Date(ms).toLocaleDateString("en-GB", {
@@ -76,14 +89,10 @@ export const forecastCaption = (
 	const { remainingSeconds: left, usedSeconds: used } = usage;
 	if (left < 0) return `${budgetHours(-left)} h over`;
 	const plain = `${budgetHours(left)} h left`;
-	const share = elapsedShare(s);
-	const n = s.periods.length;
-	if (used <= 0 || share === 0 || elapsedPeriods(s) >= n) return plain;
-	// The window is n periods of the same average length in days.
-	const stepDays = (daysBetween(s.periods[0]?.start ?? s.today, s.end) + 1) / n;
-	const outMs = dayMs(s.today) + (left / (used / share)) * stepDays * DAY_MS;
-	return outMs < dayMs(s.end) + DAY_MS
-		? `${plain} · runs out about ${fmtDay(outMs)}`
+	const f = forecastOf(usage, s);
+	if (used <= 0 || !f || f.daysLeft <= 0) return plain;
+	return f.outDays <= f.daysLeft
+		? `${plain} · runs out about ${fmtDay(dayMs(s.today) + f.outDays * DAY_MS)}`
 		: `${plain} · on pace to finish under`;
 };
 
@@ -101,36 +110,52 @@ export const burnUpDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 	const pts: [number, number][] = [[0, y(0)]];
 	s.periods.slice(0, elapsed).forEach((p, i) => {
 		acc += p.seconds;
-		pts.push([x(i + 1), y(acc)]);
+		// The current period ends at today, not at its own end.
+		pts.push([x(i === elapsed - 1 ? share : i + 1), y(acc)]);
 	});
 	const line = pts.map(([px, py]) => `${fixed(px)},${fixed(py)}`).join(" ");
+	const f = forecastOf(usage, s);
 	const forecast =
-		elapsed > 0 && elapsed < n
+		f && f.daysLeft > 0
 			? {
-					x1: x(elapsed),
+					x1: x(share),
 					y1: y(acc),
 					x2: GRAPH_W,
-					y2: y(acc + (acc / share) * (n - elapsed)),
+					y2: y(acc + f.rate * f.daysLeft),
 				}
 			: null;
 	return {
 		ceilingY: y(usage.budgetSeconds),
 		line,
-		area: `${line} ${fixed(x(elapsed))},${GRAPH_H} 0,${GRAPH_H}`,
+		area: `${line} ${fixed(x(share))},${GRAPH_H} 0,${GRAPH_H}`,
 		forecast,
 	};
 };
 
 /** Bars for hours per period, the even-pace line and the today line. */
-export const evenPace = (usage: BudgetLike, s: BudgetSeriesLike): number =>
-	usage.budgetSeconds / plannedPeriods(s);
+/** The even pace of period `i`: the budget in proportion to its days of the
+ *  planned schedule. A monthly budget counts calendar days, weekends too. */
+export const evenPace = (
+	usage: BudgetLike,
+	s: BudgetSeriesLike,
+	i: number,
+): number => {
+	const schedule = s.scheduleEnd < s.end ? s.scheduleEnd : s.end;
+	const planned = Math.max(
+		1,
+		daysBetween(s.periods[0]?.start ?? s.today, schedule) + 1,
+	);
+	return (usage.budgetSeconds * periodDays(s, i)) / planned;
+};
 
 export const rateDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 	const n = s.periods.length;
 	const elapsed = elapsedPeriods(s);
-	const even = evenPace(usage, s);
+	const evens = s.periods.map((_, i) => evenPace(usage, s, i));
 	const top =
-		Math.max(even, ...s.periods.slice(0, elapsed).map((p) => p.seconds)) * 1.25;
+		Math.max(...evens, ...s.periods.slice(0, elapsed).map((p) => p.seconds)) *
+		1.25;
+	const evenY = (v: number) => GRAPH_H - (v / top) * GRAPH_H;
 	const slot = GRAPH_W / n;
 	const gap = Math.min(2, slot * 0.3);
 	const bars = s.periods.map((p, i) => {
@@ -142,12 +167,18 @@ export const rateDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {
 			w: slot - gap,
 			h,
 			future,
-			hot: !future && p.seconds > even,
+			hot: !future && p.seconds > (evens[i] ?? 0),
 		};
 	});
 	return {
 		bars,
-		evenY: GRAPH_H - (even / top) * GRAPH_H,
-		todayX: (elapsed / n) * GRAPH_W,
+		// One step for each period, so unequal periods keep their own level.
+		evenLine: evens
+			.map(
+				(v, i) =>
+					`${fixed(i * slot)},${fixed(evenY(v))} ${fixed((i + 1) * slot)},${fixed(evenY(v))}`,
+			)
+			.join(" "),
+		todayX: (elapsedShare(s) / n) * GRAPH_W,
 	};
 };

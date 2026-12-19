@@ -2911,6 +2911,7 @@ dialog[data-rewind] {
   fill: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 .tb-even {
+  fill: none;
   stroke: var(--mut);
   stroke-width: 1;
   stroke-dasharray: 2 4;

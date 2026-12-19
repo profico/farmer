@@ -198,10 +198,14 @@ beforeAll(async () => {
 		"farDelivery",
 		{
 			budgetSeconds: 10 * HOUR,
-			startDate: "2026-01-01",
+			startDate: "2010-01-04",
 			deliveryDate: "2099-01-01",
 		},
-		[["2026-08-01", 1]],
+		[
+			["2012-03-05", 2],
+			// After the cap: it joins the last period.
+			["2026-08-01", 1],
+		],
 	);
 	await addProject("noBudget", {}, [["2026-08-01", 1]]);
 	await addProject(
@@ -443,7 +447,9 @@ describe("series", () => {
 	test("a far delivery date is capped at 520 weeks", async () => {
 		const s = await seriesOf("farDelivery");
 		expect(s.periods).toHaveLength(520);
-		expect(s.periods.reduce((a, p) => a + p.seconds, 0)).toBe(HOUR);
+		expect(at(s.periods, 519).seconds).toBe(HOUR);
+		const total = s.periods.reduce((a, p) => a + p.seconds, 0);
+		expect(total).toBe((await usageOf("farDelivery")).usedSeconds);
 	});
 
 	test("a project with no budget has no series", async () => {
