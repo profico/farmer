@@ -98,6 +98,7 @@ export type NotifyKind =
 	| "webhook-disabled"
 	| "timer-dropped"
 	| "absence-synced"
+	| "budget-alert"
 	| "ping"
 	| "test";
 
@@ -168,6 +169,16 @@ const KINDS = {
 	// in the person's timesheet without them. Same three channels as
 	// `timer-dropped`, and no opt-out yet.
 	"absence-synced": {
+		channels: ["slack", "push", "native"],
+		preference: null,
+		reminder: false,
+		appInsteadOfSlack: false,
+	},
+	// A project crossed 80% or 100% of its hours budget in the current window
+	// (`jobs/budget-alerts.ts`). Not a reminder: it is a fact about the project,
+	// and a PM who never signed in must still hear it. Same channels as
+	// `timer-dropped`, and no opt-out yet.
+	"budget-alert": {
 		channels: ["slack", "push", "native"],
 		preference: null,
 		reminder: false,

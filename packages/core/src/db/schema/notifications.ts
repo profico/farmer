@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	integer,
 	pgTable,
 	text,
 	timestamp,
@@ -10,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { organization, user } from "./auth";
+import { project } from "./domain";
 
 const ts = (name: string) =>
 	timestamp(name, { withTimezone: true, mode: "date" });
@@ -80,6 +82,31 @@ export const notificationSettings = pgTable(
 		check(
 			"notification_settings_reminders_channel_check",
 			sql`${t.remindersChannel} in ('app', 'slack')`,
+		),
+	],
+);
+
+// One row per budget threshold announced in one budget window, so each
+// threshold fires once for each window.
+export const projectBudgetAlert = pgTable(
+	"project_budget_alert",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: org(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => project.id, { onDelete: "cascade" }),
+		/** 80 or 100. */
+		threshold: integer("threshold").notNull(),
+		/** First day of the window, yyyy-MM-dd. */
+		windowStart: text("window_start").notNull(),
+		notifiedAt: ts("notified_at").notNull().defaultNow(),
+	},
+	(t) => [
+		unique("project_budget_alert_unq").on(
+			t.projectId,
+			t.threshold,
+			t.windowStart,
 		),
 	],
 );

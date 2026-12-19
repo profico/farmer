@@ -617,6 +617,13 @@
       "when": 1796067188923,
       "tag": "0087_little_mantis",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797706144555,
+      "tag": "0088_famous_madame_web",
+      "breakpoints": true
     }
   ]
 }

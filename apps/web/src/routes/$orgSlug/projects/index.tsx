@@ -1,11 +1,12 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import { matchesSearch } from "@farmer/core/lib/search";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useMemo, useState } from "react";
 import { z } from "zod";
 
 import { ArchivedSection } from "#/components/archived-section.tsx";
+import { BudgetCell } from "#/components/budget-meter.tsx";
 import { CreateProjectDialog } from "#/components/create-project-dialog.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
@@ -38,7 +39,7 @@ import { searchFlag } from "#/lib/search-flag.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
 import { clientsQuery } from "#/queries/clients.ts";
-import { projectsQuery } from "#/queries/projects.ts";
+import { projectBudgetsQuery, projectsQuery } from "#/queries/projects.ts";
 
 // The projects list, as on Harvest: grouped by client, active first, archived
 // folded away, the code as [CODE] before the name. Each row carries the
@@ -55,7 +56,7 @@ import { projectsQuery } from "#/queries/projects.ts";
 // which put a project's team and settings in a panel and its hours nowhere.
 
 const MAX_AVATARS_SHOWN = 4;
-const COLUMNS = 5;
+const COLUMNS = 6;
 
 type SortKey = "name" | "month";
 type ProjectRow = { name: string; monthlyTotalSeconds: number };
@@ -153,6 +154,13 @@ function ProjectsPage() {
 		routeSearch.archived === "1" ||
 		(searching && active.length === 0 && archived.length > 0);
 
+	// One call for the page. It loads after the table, so the rows never wait.
+	const { data: budgetList } = useQuery(projectBudgetsQuery(orgSlug));
+	const budgets = useMemo(
+		() => new Map((budgetList ?? []).map((b) => [b.projectId, b])),
+		[budgetList],
+	);
+
 	const row = (project: (typeof projects)[number]) => {
 		const isArchived = project.status === "archived";
 		const shown = project.contributors.slice(0, MAX_AVATARS_SHOWN);
@@ -233,6 +241,9 @@ function ProjectsPage() {
 				</TableCell>
 				<TableCell className="mono text-right text-muted-foreground">
 					{formatReportHours(project.allTimeSeconds)}
+				</TableCell>
+				<TableCell>
+					<BudgetCell usage={budgets.get(project.id)} />
 				</TableCell>
 				<TableCell>
 					<StatusPill tone={isArchived ? "neutral" : "positive"}>
@@ -321,6 +332,7 @@ function ProjectsPage() {
 									className="text-right"
 								/>
 								<TableHead className="text-right">All-time</TableHead>
+								<TableHead>Budget</TableHead>
 								<TableHead>Status</TableHead>
 							</TableRow>
 						</TableHeader>

@@ -1,9 +1,12 @@
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import {
 	getProject,
+	getProjectBudget,
+	getProjectBudgetSeries,
 	getProjectOverview,
 	listAssignableMembers,
+	listProjectBudgets,
 	listMyProjects,
 	listProjectMembers,
 	listProjects,
@@ -70,3 +73,34 @@ export const projectTasksQuery = (org: string, projectId: string) =>
 		queryKey: [...queryKeys(org).projects, "tasks", projectId],
 		queryFn: () => listProjectTasks({ data: projectId }),
 	});
+
+// Under the time-entries root, so every time-entry write refreshes the meters.
+export const projectBudgetQuery = (org: string, projectId: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budget", projectId],
+		queryFn: () => getProjectBudget({ data: projectId }),
+	});
+
+// Under the "budget" key, so the same writes refresh the graph.
+export const projectBudgetSeriesQuery = (org: string, projectId: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budget", "series", projectId],
+		queryFn: () => getProjectBudgetSeries({ data: projectId }),
+	});
+
+export const projectBudgetsQuery = (org: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budgets"],
+		queryFn: () => listProjectBudgets(),
+	});
+
+// A project edit changes the budget and its window, not only the hours.
+export const invalidateBudgets = (queryClient: QueryClient, org: string) =>
+	Promise.all([
+		queryClient.invalidateQueries({
+			queryKey: [...queryKeys(org).timeEntries, "budget"],
+		}),
+		queryClient.invalidateQueries({
+			queryKey: projectBudgetsQuery(org).queryKey,
+		}),
+	]);

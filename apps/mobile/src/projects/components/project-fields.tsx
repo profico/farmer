@@ -3,11 +3,16 @@ import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 
 import { FormCluster, FormPart } from "../../forms/form-cluster";
+import { dayKeyInTimeZone } from "../../lib/days";
 import { MenuPicker } from "../../reports/components/menu-picker";
+import { DateField } from "../../time/components/date-field";
+import { SwitchRow } from "../../time/components/switch-row";
 import { ActionButton, Field, Text } from "../../ui/components";
 import { usePalette } from "../../ui/theme";
 import { SPACE } from "../../ui/type";
 import {
+	BUDGET_CADENCES,
+	type BudgetCadence,
 	CODE_MAX_LENGTH,
 	type FormErrors,
 	NAME_MAX_LENGTH,
@@ -18,8 +23,10 @@ import {
 import { ProjectMark } from "./project-mark";
 
 const CODE_HINT = "The name and code appear as [CODE] Name everywhere.";
+const HOURS_HINT =
+	"Total counts all time. The other two start again each period.";
 const BUDGET_HINT =
-	"Shown as context beside the hours. Nothing is computed from it.";
+	"The project page shows how much of it is used, in proportion to the hours.";
 
 /** iOS lists the controls as rows of one group, and shows the note of a
  *  row in the footer of the group. Android stacks the note under it. */
@@ -35,6 +42,103 @@ const noted = (row: ReactNode, note: ReactNode) =>
 
 /** The value of the client menu when no client is chosen yet. */
 const NO_CLIENT = "";
+
+const dayNow = () =>
+	dayKeyInTimeZone(
+		new Date(),
+		Intl.DateTimeFormat().resolvedOptions().timeZone,
+	);
+
+/** A date that may be empty: a switch, and the date under it when it is on. */
+function OptionalDate({
+	title,
+	value,
+	onChange,
+	minimum,
+}: {
+	title: string;
+	value: string;
+	onChange: (day: string) => void;
+	minimum?: string;
+}) {
+	return (
+		<>
+			<SwitchRow
+				title={title}
+				value={value !== ""}
+				onValueChange={(on) => onChange(on ? (minimum ?? dayNow()) : "")}
+			/>
+			{value ? (
+				<DateField
+					label={title}
+					value={value}
+					minimum={minimum}
+					onChange={onChange}
+				/>
+			) : null}
+		</>
+	);
+}
+
+/** The hours budget of any project type: the hours, the window they count
+ *  in, and the two dates. */
+function BudgetFields({
+	form,
+	set,
+	errors,
+}: {
+	form: ProjectForm;
+	set: (patch: Partial<ProjectForm>) => void;
+	errors: FormErrors;
+}) {
+	const palette = usePalette();
+	return (
+		<FormCluster>
+			<FormPart
+				footerError={Boolean(errors.budgetHours ?? errors.deliveryDate)}
+				groupFooter={errors.budgetHours ?? errors.deliveryDate ?? HOURS_HINT}
+			>
+				<Field
+					label="Budget, hours"
+					value={form.budgetHours}
+					onChangeText={(budgetHours) => set({ budgetHours })}
+					placeholder="e.g. 400"
+					keyboardType="decimal-pad"
+					error={errors.budgetHours}
+				/>
+				{noted(
+					<MenuPicker<BudgetCadence>
+						label="Budget covers"
+						row
+						fill
+						options={BUDGET_CADENCES}
+						value={form.budgetCadence}
+						onChange={(budgetCadence) => set({ budgetCadence })}
+					/>,
+					<Text variant="bodySmall" color={palette.onSurfaceVariant}>
+						{HOURS_HINT}
+					</Text>,
+				)}
+				<OptionalDate
+					title="Start date"
+					value={form.startDate}
+					onChange={(startDate) => set({ startDate })}
+				/>
+				<OptionalDate
+					title="Delivery date"
+					value={form.deliveryDate}
+					minimum={form.startDate || undefined}
+					onChange={(deliveryDate) => set({ deliveryDate })}
+				/>
+				{errors.deliveryDate && Platform.OS !== "ios" ? (
+					<Text variant="bodySmall" color={palette.error}>
+						{errors.deliveryDate}
+					</Text>
+				) : null}
+			</FormPart>
+		</FormCluster>
+	);
+}
 
 /**
  * The fields of a project: the create form and the settings. The money
@@ -198,22 +302,13 @@ export function ProjectFields({
 					) : null}
 				</View>
 			) : null}
+			<BudgetFields form={form} set={set} errors={errors} />
 			{showMoney && form.type === "fixed_scope" ? (
 				<FormCluster>
 					<FormPart
-						footerError={Boolean(errors.budgetHours ?? errors.budgetAmount)}
-						groupFooter={
-							errors.budgetHours ?? errors.budgetAmount ?? BUDGET_HINT
-						}
+						footerError={Boolean(errors.budgetAmount)}
+						groupFooter={errors.budgetAmount ?? BUDGET_HINT}
 					>
-						<Field
-							label="Budget, hours"
-							value={form.budgetHours}
-							onChangeText={(budgetHours) => set({ budgetHours })}
-							placeholder="e.g. 400"
-							keyboardType="decimal-pad"
-							error={errors.budgetHours}
-						/>
 						<Field
 							label="Budget, amount"
 							value={form.budgetAmount}

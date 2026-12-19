@@ -80,6 +80,7 @@ import {
 	type ApiPersonProfile,
 	type ApiPersonRef,
 	type ApiProject,
+	type ApiBudgetUsage,
 	type ApiProjectDetail,
 	type ApiProjectMember,
 	type ApiProjectOverview,
@@ -1719,8 +1720,14 @@ const apiProjectDetail = named(
 				.int()
 				.nullable()
 				.describe(
-					"Fixed scope only. Null also for a caller who may not see money.",
+					"The hours budget, on any project type. Null when there is none.",
 				),
+			budgetCadence: z
+				.enum(["total", "monthly", "yearly"])
+				.optional()
+				.describe("The window the hours budget counts in."),
+			startDate: dayKey.nullable().optional(),
+			deliveryDate: dayKey.nullable().optional(),
 			budgetAmount: z
 				.string()
 				.nullable()
@@ -1742,6 +1749,30 @@ const apiProjectDetail = named(
 					.array(z.object({ id: uuid, name: z.string() }))
 					.describe("At most five. Empty when `scope` is `own`."),
 			}),
+		}),
+	),
+);
+
+const apiBudgetUsage = named(
+	"BudgetUsage",
+	mirror<ApiBudgetUsage>()(
+		z.object({
+			projectId: uuid,
+			cadence: z.enum(["total", "monthly", "yearly"]),
+			budgetSeconds: z.number().int(),
+			usedSeconds: z.number().int(),
+			remainingSeconds: z
+				.number()
+				.int()
+				.describe("Negative when the project is over budget."),
+			windowFrom: dayKey,
+			windowTo: dayKey,
+			paceUsedPct: z.number().int().nullable(),
+			paceTimePct: z.number().int().nullable(),
+			moneyUsed: z
+				.string()
+				.nullable()
+				.describe("A decimal. Null for a caller who may not see money."),
 		}),
 	),
 );
@@ -3701,6 +3732,17 @@ export const OPERATIONS: Operation[] = [
 		tag: "Projects",
 		response: apiProjectDetail,
 		who: "An admin, or a PM on the project.",
+	},
+	{
+		method: "get",
+		path: "/orgs/{orgSlug}/projects/{id}/budget",
+		operationId: "getProjectBudget",
+		summary: "Get the hours budget of a project",
+		description:
+			"The usage in the current window. The answer is null when the project has no hours budget.",
+		tag: "Projects",
+		response: named("BudgetUsageOrNull", apiBudgetUsage.nullable()),
+		who: "Anyone who may log time on the project.",
 	},
 	{
 		method: "get",

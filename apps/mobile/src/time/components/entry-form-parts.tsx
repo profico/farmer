@@ -6,6 +6,7 @@ import { ProjectPicker, TaskPicker } from "../../forms/pickers";
 import { FormCluster, FormPart } from "../../forms/sheet";
 import { DayStepper, DurationStepper } from "../../forms/steppers";
 import { addDays } from "../../lib/days";
+import { BudgetLeftLine } from "../../projects/components/budget-meter";
 import { ActionButton, Field, Text } from "../../ui/components";
 import { usePalette } from "../../ui/theme";
 import { SPACE } from "../../ui/type";
@@ -134,6 +135,7 @@ export function TaskCluster({
 				{absence ? null : (
 					<ProjectPicker value={projectId} onChange={onProject} />
 				)}
+				{absence ? null : <BudgetLeftLine projectId={projectId} />}
 				<TaskPicker
 					value={taskId}
 					includeAbsence={absence || (isNew && projectId === null)}

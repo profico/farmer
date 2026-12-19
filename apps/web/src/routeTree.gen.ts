@@ -170,6 +170,7 @@ import { Route as ApiV1OrgsOrgSlugPeopleUserIdTypeRouteImport } from './routes/a
 import { Route as ApiV1OrgsOrgSlugProjectsIdIndexRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/index'
 import { Route as ApiV1OrgsOrgSlugProjectsIdArchiveRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/archive'
 import { Route as ApiV1OrgsOrgSlugProjectsIdAssignableRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/assignable'
+import { Route as ApiV1OrgsOrgSlugProjectsIdBudgetRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/budget'
 import { Route as ApiV1OrgsOrgSlugProjectsIdOverviewRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/overview'
 import { Route as ApiV1OrgsOrgSlugProjectsIdRestoreRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/restore'
 import { Route as ApiV1OrgsOrgSlugProjectsIdTasksRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/tasks'
@@ -1118,6 +1119,12 @@ const ApiV1OrgsOrgSlugProjectsIdAssignableRoute =
     path: '/api/v1/orgs/$orgSlug/projects/$id/assignable',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1OrgsOrgSlugProjectsIdBudgetRoute =
+  ApiV1OrgsOrgSlugProjectsIdBudgetRouteImport.update({
+    id: '/api/v1/orgs/$orgSlug/projects/$id/budget',
+    path: '/api/v1/orgs/$orgSlug/projects/$id/budget',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1OrgsOrgSlugProjectsIdOverviewRoute =
   ApiV1OrgsOrgSlugProjectsIdOverviewRouteImport.update({
     id: '/api/v1/orgs/$orgSlug/projects/$id/overview',
@@ -1508,6 +1515,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -1707,6 +1715,7 @@ export interface FileRoutesByTo {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -1909,6 +1918,7 @@ export interface FileRoutesById {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -2112,6 +2122,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/people/$userId/type'
     | '/api/v1/orgs/$orgSlug/projects/$id/archive'
     | '/api/v1/orgs/$orgSlug/projects/$id/assignable'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget'
     | '/api/v1/orgs/$orgSlug/projects/$id/overview'
     | '/api/v1/orgs/$orgSlug/projects/$id/restore'
     | '/api/v1/orgs/$orgSlug/projects/$id/tasks'
@@ -2311,6 +2322,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/people/$userId/type'
     | '/api/v1/orgs/$orgSlug/projects/$id/archive'
     | '/api/v1/orgs/$orgSlug/projects/$id/assignable'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget'
     | '/api/v1/orgs/$orgSlug/projects/$id/overview'
     | '/api/v1/orgs/$orgSlug/projects/$id/restore'
     | '/api/v1/orgs/$orgSlug/projects/$id/tasks'
@@ -2512,6 +2524,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/people/$userId/type'
     | '/api/v1/orgs/$orgSlug/projects/$id/archive'
     | '/api/v1/orgs/$orgSlug/projects/$id/assignable'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget'
     | '/api/v1/orgs/$orgSlug/projects/$id/overview'
     | '/api/v1/orgs/$orgSlug/projects/$id/restore'
     | '/api/v1/orgs/$orgSlug/projects/$id/tasks'
@@ -2665,6 +2678,7 @@ export interface RootRouteChildren {
   ApiV1OrgsOrgSlugPeopleUserIdTypeRoute: typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   ApiV1OrgsOrgSlugProjectsIdArchiveRoute: typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   ApiV1OrgsOrgSlugProjectsIdAssignableRoute: typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
+  ApiV1OrgsOrgSlugProjectsIdBudgetRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
   ApiV1OrgsOrgSlugProjectsIdOverviewRoute: typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   ApiV1OrgsOrgSlugProjectsIdRestoreRoute: typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   ApiV1OrgsOrgSlugProjectsIdTasksRoute: typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -3832,6 +3846,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OrgsOrgSlugProjectsIdAssignableRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/orgs/$orgSlug/projects/$id/budget': {
+      id: '/api/v1/orgs/$orgSlug/projects/$id/budget'
+      path: '/api/v1/orgs/$orgSlug/projects/$id/budget'
+      fullPath: '/api/v1/orgs/$orgSlug/projects/$id/budget'
+      preLoaderRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/orgs/$orgSlug/projects/$id/overview': {
       id: '/api/v1/orgs/$orgSlug/projects/$id/overview'
       path: '/api/v1/orgs/$orgSlug/projects/$id/overview'
@@ -4427,6 +4448,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1OrgsOrgSlugProjectsIdArchiveRoute,
   ApiV1OrgsOrgSlugProjectsIdAssignableRoute:
     ApiV1OrgsOrgSlugProjectsIdAssignableRoute,
+  ApiV1OrgsOrgSlugProjectsIdBudgetRoute: ApiV1OrgsOrgSlugProjectsIdBudgetRoute,
   ApiV1OrgsOrgSlugProjectsIdOverviewRoute:
     ApiV1OrgsOrgSlugProjectsIdOverviewRoute,
   ApiV1OrgsOrgSlugProjectsIdRestoreRoute:
@@ -4494,3 +4516,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

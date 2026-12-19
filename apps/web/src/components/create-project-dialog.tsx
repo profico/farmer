@@ -12,6 +12,10 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import {
+	BudgetFields,
+	budgetFieldsSchema,
+} from "#/components/projects/budget-fields.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -47,7 +51,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { clientsQuery } from "#/queries/clients.ts";
-import { projectsQuery } from "#/queries/projects.ts";
+import { invalidateBudgets, projectsQuery } from "#/queries/projects.ts";
 import { createProject } from "#/server/projects.ts";
 
 // The five project types, in the order the PRD lists them. Type is not
@@ -108,17 +112,7 @@ const formSchema = z.object({
 	icon: z.string().nullable(),
 	clientId: z.uuid("Required"),
 	type: createProjectInput.shape.type,
-	budgetHours: z.union([
-		z.literal(""),
-		z
-			.string()
-			.trim()
-			.regex(/^\d+(\.\d+)?$/, "Must be an amount")
-			.refine((v) => {
-				const n = Number(v);
-				return n > 0 && n <= 100_000;
-			}, "Must be 1 to 100,000"),
-	]),
+	...budgetFieldsSchema,
 	budgetAmount: optionalMoney,
 	hourlyPrice: optionalMoney,
 });
@@ -137,6 +131,9 @@ const EMPTY: z.infer<typeof formSchema> = {
 	clientId: "",
 	type: "product_team",
 	budgetHours: "",
+	budgetCadence: "total",
+	startDate: null,
+	deliveryDate: null,
 	budgetAmount: "",
 	hourlyPrice: "",
 };
@@ -168,13 +165,12 @@ export function CreateProjectDialog() {
 					icon: data.icon,
 					clientId: data.clientId,
 					type: data.type,
-					// Type-specific config: the server rejects a budget on a non-Fixed
-					// Scope project, so clear the fields the current type doesn't own
-					// rather than sending stale values from a type the user switched off.
-					budgetHours:
-						data.type === "fixed_scope"
-							? data.budgetHours || undefined
-							: undefined,
+					budgetHours: data.budgetHours || undefined,
+					budgetCadence: data.budgetCadence,
+					startDate: data.startDate,
+					deliveryDate: data.deliveryDate,
+					// The money fields belong to a type: clear the ones a type that
+					// the user switched off left behind.
 					budgetAmount:
 						data.type === "fixed_scope"
 							? data.budgetAmount || undefined
@@ -184,9 +180,12 @@ export function CreateProjectDialog() {
 				},
 			}),
 		onSuccess: async (created) => {
-			await queryClient.invalidateQueries({
-				queryKey: projectsQuery(orgSlug).queryKey,
-			});
+			await Promise.all([
+				queryClient.invalidateQueries({
+					queryKey: projectsQuery(orgSlug).queryKey,
+				}),
+				invalidateBudgets(queryClient, orgSlug),
+			]);
 			setOpen(false);
 			form.reset(EMPTY);
 			// Land on what was just made: the page is where the team and the rest
@@ -371,28 +370,9 @@ export function CreateProjectDialog() {
 								</FormItem>
 							)}
 						/>
+						<BudgetFields />
 						{type === "fixed_scope" && (
-							<div className="grid grid-cols-2 gap-4 border-t pt-3.5">
-								<FormField
-									control={form.control}
-									name="budgetHours"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Budget, hours</FormLabel>
-											<InputGroup>
-												<FormControl>
-													<InputGroupInput
-														inputMode="decimal"
-														placeholder="e.g. 400"
-														{...field}
-														value={field.value ?? ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</InputGroup>
-										</FormItem>
-									)}
-								/>
+							<div className="grid gap-4 border-t pt-3.5">
 								<FormField
 									control={form.control}
 									name="budgetAmount"
@@ -411,8 +391,8 @@ export function CreateProjectDialog() {
 												<FormMessage />
 											</InputGroup>
 											<p className="text-sm text-muted-foreground">
-												Shown as context beside the hours. Nothing is computed
-												from it.
+												The project page shows how much of it is used, in
+												proportion to the hours.
 											</p>
 										</FormItem>
 									)}

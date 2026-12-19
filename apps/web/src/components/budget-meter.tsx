@@ -1,0 +1,174 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
+import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
+import { useOrgSlug } from "#/hooks/use-org-slug.ts";
+import { type BudgetSeriesLike, forecastCaption } from "#/lib/budget-graph.ts";
+import {
+	type BudgetLike,
+	type BudgetTone,
+	budgetHours,
+	budgetLeftLine,
+	budgetMoney,
+	budgetPercent,
+	budgetTone,
+	budgetWindowLabel,
+} from "#/lib/budget.ts";
+import { cn } from "#/lib/utils.ts";
+import { projectBudgetQuery } from "#/queries/projects.ts";
+
+const FILL = {
+	ok: "bg-ok",
+	warn: "bg-warn",
+	bad: "bg-bad",
+} as const satisfies Record<BudgetTone, string>;
+
+const TEXT = {
+	ok: "text-muted-foreground",
+	warn: "text-warn",
+	bad: "text-bad",
+} as const satisfies Record<BudgetTone, string>;
+
+const TONE_WORD = {
+	ok: "On track",
+	warn: "Running low",
+	bad: "Over budget",
+} as const satisfies Record<BudgetTone, string>;
+
+/** A thin bar. The fill stops at the end of the track when over budget. */
+export function BudgetBar({
+	usage,
+	className,
+}: {
+	usage: BudgetLike;
+	className?: string;
+}) {
+	const pct = budgetPercent(usage);
+	return (
+		<div
+			// The figures beside the bar say the same in words.
+			aria-hidden
+			className={cn("h-[3px] overflow-hidden rounded-full bg-line2", className)}
+		>
+			<span
+				className={cn(
+					"rail-fill block h-full rounded-full",
+					FILL[budgetTone(usage)],
+				)}
+				style={{ width: `${pct}%` }}
+			/>
+		</div>
+	);
+}
+
+/** "62% used" over a small bar. Empty for a project with no hours budget. */
+export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
+	if (!usage) return null;
+	return (
+		<div className="flex w-24 flex-col gap-1">
+			<span className={cn("mono text-xs", TEXT[budgetTone(usage)])}>
+				{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}% used
+			</span>
+			<BudgetBar usage={usage} />
+		</div>
+	);
+}
+
+/** The budget band of one project on its page. `moneyUsed` is set for a PM or
+ *  an admin only. */
+export function BudgetCard({
+	usage,
+	moneyUsed,
+	series,
+}: {
+	usage: BudgetLike;
+	moneyUsed?: string | null;
+	/** The hours for each period. Without it the tiles draw plain bars. */
+	series?: BudgetSeriesLike | null;
+}) {
+	const tone = budgetTone(usage);
+	const over = usage.remainingSeconds < 0;
+	const { pace } = usage;
+	const cells = 1 + (pace ? 1 : 0) + (moneyUsed != null ? 1 : 0);
+	return (
+		// The stats band below draws the line between the two bands.
+		<StatTiles columns={cells === 3 ? 3 : 2} className="border-b-0">
+			<StatTile
+				label={`Budget · ${budgetWindowLabel(usage)}`}
+				aside={
+					<span
+						className={cn(
+							"inline-flex items-center gap-1.5 text-xs",
+							TEXT[tone],
+						)}
+					>
+						<span
+							aria-hidden
+							className={cn("size-1.5 rounded-full", FILL[tone])}
+						/>
+						{TONE_WORD[tone]}
+					</span>
+				}
+				value={
+					<>
+						{budgetHours(usage.usedSeconds)}
+						<Of>/ {budgetHours(usage.budgetSeconds)}</Of>
+					</>
+				}
+				caption={
+					series
+						? forecastCaption(usage, series)
+						: over
+							? `${budgetHours(-usage.remainingSeconds)} h over`
+							: `${budgetHours(usage.remainingSeconds)} h left`
+				}
+				percent={budgetPercent(usage)}
+				tone={tone}
+				graph={
+					series && <BurnUpGraph usage={usage} series={series} tone={tone} />
+				}
+				className={cells === 1 ? "@xl/page:col-span-2" : undefined}
+			/>
+			{pace && (
+				<StatTile
+					label="Pace"
+					value={
+						<>
+							{pace.usedPct}%<Of>of the hours</Of>
+						</>
+					}
+					caption={
+						series
+							? `${pace.timePct}% of the time has passed · bars are hours per ${series.unit}`
+							: `${pace.timePct}% of the time has passed`
+					}
+					percent={pace.timePct}
+					graph={series && <RateGraph usage={usage} series={series} />}
+				/>
+			)}
+			{moneyUsed != null && (
+				<StatTile
+					label="Budget used"
+					value={budgetMoney(moneyUsed)}
+					caption="the amount, in proportion to the hours"
+				/>
+			)}
+		</StatTiles>
+	);
+}
+
+/** The quiet line under the project picker in the entry form. It reads one
+ *  cached query and shows nothing for a project with no budget. */
+export function BudgetLine({ projectId }: { projectId: string | null }) {
+	const orgSlug = useOrgSlug();
+	const { data } = useQuery({
+		...projectBudgetQuery(orgSlug, projectId ?? ""),
+		enabled: projectId != null && projectId !== "",
+	});
+	if (!data) return null;
+	return (
+		<p className={cn("text-xs", TEXT[budgetTone(data)])}>
+			{budgetLeftLine(data)}
+		</p>
+	);
+}

@@ -364,6 +364,19 @@ export const addDaysToKey = (dateStr: string, amount: number): string => {
 	return utcDateToKey(date);
 };
 
+// A day key moved by whole years. 29 February becomes 28 February in a year without it.
+export const addYearsToKey = (dateStr: string, amount: number): string => {
+	const [year, month, day] = dateStr.split("-").map(Number);
+	const target = new Date(
+		Date.UTC((year ?? 1970) + amount, (month ?? 1) - 1, 1),
+	);
+	const lastDay = new Date(
+		Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+	).getUTCDate();
+	target.setUTCDate(Math.min(day ?? 1, lastDay));
+	return utcDateToKey(target);
+};
+
 // A day key that names a day that exists. The shape regex the schemas use is not
 // enough on its own: "2026-13-45" matches it, and every consumer downstream
 // compares day keys as STRINGS, so an impossible date doesn't throw anywhere —

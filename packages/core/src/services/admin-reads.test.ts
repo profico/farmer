@@ -224,7 +224,7 @@ describe("the projects list as a member reads it", () => {
 			asMember.find((row) => row.id === projectId),
 			"the member's project",
 		);
-		expect(mine.budgetSeconds).toBeNull();
+		expect(mine.budgetSeconds).toBe(360_000);
 		expect(mine.budgetAmount).toBeNull();
 		expect(mine.stats).toEqual({
 			scope: "own",

@@ -8,6 +8,7 @@
  * projections pass those values through unchanged and add nothing.
  */
 
+import type { BudgetUsage } from "../services/project-budgets.service";
 import type { ProjectOverview } from "../services/projects.service";
 import { type ApiProject, toApiProject } from "./catalogue";
 import type { ApiProjectRole } from "./me";
@@ -34,7 +35,13 @@ export type ApiProjectDetail = ApiProject & {
 	type: string;
 	icon: string | null;
 	openToOrg: boolean;
+	/** The hours budget. Any member sees it; only the two money fields are null. */
 	budgetSeconds: number | null;
+	/** `total`, `monthly` or `yearly`. Optional: an old app does not know it. */
+	budgetCadence?: "total" | "monthly" | "yearly";
+	/** yyyy-MM-dd. Optional for the same reason. */
+	startDate?: string | null;
+	deliveryDate?: string | null;
 	budgetAmount: string | null;
 	hourlyPrice: string | null;
 	stats: ApiProjectStats;
@@ -49,6 +56,9 @@ export const toApiProjectDetail = (row: {
 	icon: string | null;
 	openToOrg: boolean;
 	budgetSeconds: number | null;
+	budgetCadence?: "total" | "monthly" | "yearly";
+	startDate?: string | null;
+	deliveryDate?: string | null;
 	budgetAmount: string | null;
 	hourlyPrice: string | null;
 	client: { id: string; name: string };
@@ -64,6 +74,9 @@ export const toApiProjectDetail = (row: {
 	icon: row.icon,
 	openToOrg: row.openToOrg,
 	budgetSeconds: row.budgetSeconds,
+	budgetCadence: row.budgetCadence,
+	startDate: row.startDate,
+	deliveryDate: row.deliveryDate,
 	budgetAmount: row.budgetAmount,
 	hourlyPrice: row.hourlyPrice,
 	stats: {
@@ -138,4 +151,35 @@ export const toApiPersonRef = (row: ApiPersonRef): ApiPersonRef => ({
 	userId: row.userId,
 	name: row.name,
 	email: row.email,
+});
+
+/** `GET /api/v1/orgs/$slug/projects/$id/budget` — the hours budget of one
+ *  project in its current window. Its own type, so a field added to the
+ *  service does not reach the API. */
+export type ApiBudgetUsage = {
+	projectId: string;
+	cadence: "total" | "monthly" | "yearly";
+	budgetSeconds: number;
+	usedSeconds: number;
+	/** Negative when the project is over budget. */
+	remainingSeconds: number;
+	windowFrom: string;
+	windowTo: string;
+	paceUsedPct: number | null;
+	paceTimePct: number | null;
+	/** A decimal. Null unless the caller may see the project's money. */
+	moneyUsed: string | null;
+};
+
+export const toApiBudgetUsage = (row: BudgetUsage): ApiBudgetUsage => ({
+	projectId: row.projectId,
+	cadence: row.cadence,
+	budgetSeconds: row.budgetSeconds,
+	usedSeconds: row.usedSeconds,
+	remainingSeconds: row.remainingSeconds,
+	windowFrom: row.window.from,
+	windowTo: row.window.to,
+	paceUsedPct: row.pace?.usedPct ?? null,
+	paceTimePct: row.pace?.timePct ?? null,
+	moneyUsed: row.moneyUsed,
 });

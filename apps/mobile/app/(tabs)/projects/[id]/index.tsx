@@ -10,6 +10,7 @@ import {
 } from "../../../../src/api/projects";
 import { useTimer } from "../../../../src/api/queries";
 import { projectPageAccess, roleLabel } from "../../../../src/projects/access";
+import { BudgetCard } from "../../../../src/projects/components/budget-meter";
 import { ProjectMark } from "../../../../src/projects/components/project-mark";
 import { projectTitle, typeLabel } from "../../../../src/projects/model";
 import {
@@ -255,6 +256,9 @@ export default function ProjectScreen() {
 					{page.canLogTime && !archived ? (
 						<TimeActions projectId={project.id} />
 					) : null}
+				</Inset>
+				<Inset>
+					<BudgetCard projectId={project.id} />
 				</Inset>
 				{page.canManageTeam || page.canManageSettings ? (
 					<SettingsSection title="Manage">

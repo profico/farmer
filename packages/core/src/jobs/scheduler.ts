@@ -30,6 +30,8 @@
  *   LOG_REMINDERS_INTERVAL_MINUTES    - minutes between reminder sweeps (default: 30)
  *   SLACK_REMINDERS_ENABLED           - "false" to disable Slack reminders (default: on)
  *   SLACK_REMINDERS_INTERVAL_MINUTES  - minutes between Slack sweeps (default: 15)
+ *   BUDGET_ALERTS_ENABLED             - "false" to stop the budget alerts (default: on)
+ *   BUDGET_ALERTS_INTERVAL_MINUTES    - minutes between budget sweeps (default: 15)
  *   TIMER_SWEEP_ENABLED               - "false" to let a forgotten timer run (default: on)
  *   TIMER_SWEEP_INTERVAL_MINUTES      - minutes between timer sweeps (default: 15)
  *   UPLOAD_SWEEP_ENABLED              - "false" to keep unused uploads (default: on)
@@ -49,6 +51,7 @@ import { refreshInstanceSettings } from "../services/instance-settings.service";
 import { runAbsenceSyncOnce } from "./absence-sync";
 import { runAuditSweepOnce } from "./audit-sweep";
 import { runAutomationSyncOnce } from "./automation-sync";
+import { runBudgetAlertsOnce } from "./budget-alerts";
 import { reportJobFailure, withJobFailureBudget } from "./job-failures";
 import { withJobLock } from "./job-lock";
 import { runLogRemindersOnce } from "./log-reminders";
@@ -175,6 +178,19 @@ function schedulerJobs(): SchedulerConfig[] {
 			run: async () => {
 				const s = await runSlackRemindersOnce();
 				return `${String(s.nudges)} nudges, ${String(s.monthEnd)} month-end, ${String(s.digests)} digests, ${String(s.failed)} failed (${String(s.organizations)} orgs with Slack)`;
+			},
+		},
+		{
+			name: "Budget alerts",
+			enabledEnv: "BUDGET_ALERTS_ENABLED",
+			intervalEnv: "BUDGET_ALERTS_INTERVAL_MINUTES",
+			// Every 15 minutes: a PM wants to hear about 80% on the day it happens,
+			// and a tick reads the budgeted projects and one ledger query for each
+			// distinct window.
+			defaultIntervalMinutes: 15,
+			run: async () => {
+				const s = await runBudgetAlertsOnce();
+				return `${String(s.alerts)} alerts to ${String(s.recipients)} recipients, ${String(s.failed)} failed (${String(s.projects)} budgeted projects)`;
 			},
 		},
 		{

@@ -144,7 +144,10 @@ describe("the project form", () => {
 			clientId: "c1",
 			type: "hourly",
 			icon: null,
-			budgetHours: undefined,
+			budgetHours: 40,
+			budgetCadence: "total",
+			startDate: undefined,
+			deliveryDate: undefined,
 			budgetAmount: undefined,
 			hourlyPrice: "85",
 		});
@@ -158,13 +161,40 @@ describe("the project form", () => {
 		expect(patchOf(before, before)).toEqual({});
 	});
 
-	test("a change of the budget sends the type and its money", () => {
+	test("a change of the hours budget sends the hours alone", () => {
 		const before = formOf(project("Site", "Acme", 0));
 		expect(before.budgetHours).toBe("400");
 		expect(patchOf(before, { ...before, budgetHours: "500" })).toEqual({
-			type: "fixed_scope",
 			budgetHours: 500,
-			budgetAmount: "32000",
+		});
+		expect(patchOf(before, { ...before, budgetHours: "" })).toEqual({
+			budgetHours: null,
+		});
+	});
+
+	test("the cadence and the dates are a patch of their own", () => {
+		const before = formOf(project("Site", "Acme", 0));
+		expect(
+			patchOf(before, {
+				...before,
+				budgetCadence: "monthly",
+				startDate: "2026-03-03",
+			}),
+		).toEqual({ budgetCadence: "monthly", startDate: "2026-03-03" });
+		expect(
+			validateForm({
+				...before,
+				startDate: "2026-03-03",
+				deliveryDate: "2026-03-01",
+			}).deliveryDate,
+		).toBe("The delivery date cannot be before the start date");
+	});
+
+	test("a change of the amount sends the type and its money", () => {
+		const before = formOf(project("Site", "Acme", 0));
+		expect(patchOf(before, { ...before, budgetAmount: "33000" })).toEqual({
+			type: "fixed_scope",
+			budgetAmount: "33000",
 			hourlyPrice: undefined,
 		});
 	});

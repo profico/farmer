@@ -31,6 +31,13 @@ export const projectType = pgEnum("project_type", [
 	"internal",
 ]);
 
+// How long one hours budget lasts. `yearly` counts years from the project's start date.
+export const projectBudgetCadence = pgEnum("project_budget_cadence", [
+	"total",
+	"monthly",
+	"yearly",
+]);
+
 // Per-assignment, NOT per-person: the same person is PM on one project and a
 // plain member on another (PRD 3.4). The only global role is org admin, which
 // lives on better-auth's `member.role`.
@@ -126,13 +133,18 @@ export const project = pgTable(
 		// added to by hand. It grants Member rank only (`Access.canTrackOn`);
 		// Team Lead and PM stay explicit assignments.
 		openToOrg: boolean("open_to_org").notNull().default(false),
-		// Fixed Scope hour budget — the ONLY budget that is ever computed against
-		// (burn %, 80/100% alerts). Optional.
+		// The hours budget, for any project type. The only budget that is computed
+		// against (usage, 80/100% alerts). Optional.
 		budgetSeconds: integer("budget_seconds"),
-		// The two money fields the PRD permits, both optional and both DISPLAY-ONLY:
-		// a Fixed Scope EUR budget shown as context beside the hour figures, and an
-		// Hourly project's price. Nothing in this system ever calculates on them —
-		// there are no rates, no cost data, and no margins by design (PRD §11.5).
+		budgetCadence: projectBudgetCadence("budget_cadence")
+			.notNull()
+			.default("total"),
+		// yyyy-MM-dd, like time_entry.date. Both optional.
+		startDate: text("start_date"),
+		deliveryDate: text("delivery_date"),
+		// The two money fields, both optional: a money budget and an hourly price.
+		// The only calculation is the money used, in proportion to the hours used
+		// (project-budgets.service.ts). There are no rates, cost data or margins.
 		budgetAmount: numeric("budget_amount", { precision: 12, scale: 2 }),
 		hourlyPrice: numeric("hourly_price", { precision: 12, scale: 2 }),
 		...stamps,

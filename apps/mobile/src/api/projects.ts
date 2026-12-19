@@ -64,6 +64,20 @@ export const useProjectOverview = (id: string, enabled: boolean) => {
 	});
 };
 
+/** The hours budget of a project, null when it has none. Under `projects`,
+ *  so a time change or a project edit reads it again. A server without the
+ *  route answers 404: the query fails and the budget is not shown. */
+export const useProjectBudget = (id: string | null) => {
+	const w = useWorkspace();
+	return useQuery({
+		queryKey: [...projectKey(w, id ?? ""), "budget"],
+		queryFn: () => w.client.getProjectBudget(w.slug, id ?? ""),
+		enabled: id != null,
+		staleTime: MINUTE,
+		retry: false,
+	});
+};
+
 export const useProjectMembers = (id: string, enabled: boolean) => {
 	const w = useWorkspace();
 	return useQuery({

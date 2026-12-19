@@ -249,12 +249,19 @@ describe("the money fields", () => {
 	test("a team lead does not receive them", async () => {
 		const [row] = await listFor(LEAD);
 		expect(row && moneyOf(row)).toEqual([null, null]);
-		expect(row?.budgetSeconds).toBeNull();
 	});
 
 	test("a plain member does not receive them", async () => {
 		const [row] = await listFor(PLAIN);
 		expect(row && moneyOf(row)).toEqual([null, null]);
+	});
+
+	// The hours budget is not money: everyone on the project reads it.
+	test("a member still receives the hours budget", async () => {
+		for (const id of [LEAD, PLAIN]) {
+			const [row] = await listFor(id);
+			expect(row?.budgetSeconds).toBe(100 * HOUR);
+		}
 	});
 });
 
