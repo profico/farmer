@@ -247,7 +247,7 @@ export function DayView({
 
 			{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a click on the empty space under the list opens Log time; the add row is the keyboard path */}
 			<div
-				className="scrollbar-stable -mx-(--island-px) min-h-0 flex-1 overflow-y-auto"
+				className="scrollbar-stable -mx-(--island-px) flex min-h-0 flex-1 flex-col overflow-y-auto"
 				onPointerDown={(event) => {
 					pressedEmpty.current = event.target === event.currentTarget;
 				}}
@@ -291,7 +291,8 @@ export function DayView({
 						<GhostRow
 							className={
 								sortedEntries.length === 0
-									? "px-(--island-px)"
+									? // The empty day is one big button, so it fills the box.
+										"flex-1 flex-col justify-center px-(--island-px) text-center [&>span]:flex-none"
 									: "border-t border-line2 px-(--island-px)"
 							}
 						>
