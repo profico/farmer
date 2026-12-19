@@ -6,10 +6,10 @@ import {
 	elapsedShare,
 	evenPace,
 	forecastCaption,
-	GRAPH_W,
 	rateDrawing,
 } from "./budget-graph.ts";
 import type { BudgetLike } from "./budget.ts";
+import { GRAPH_W } from "./graph-strip.ts";
 
 const HOUR = 3600;
 
