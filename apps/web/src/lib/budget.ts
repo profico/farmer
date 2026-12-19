@@ -62,11 +62,6 @@ export type ShareLineLike = {
 	trackedSeconds: number;
 };
 
-const compactHours = (seconds: number): string => {
-	const hours = seconds / 3600;
-	return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
-};
-
 /** Agreed hours minus tracked hours. Negative when over. Null with no agreed
  *  hours. */
 export const shareLeftSeconds = (line: ShareLineLike): number | null =>
@@ -76,7 +71,7 @@ export const shareLeftSeconds = (line: ShareLineLike): number | null =>
 export const shareLine = (line: ShareLineLike | undefined): string | null =>
 	line?.agreedSeconds == null
 		? null
-		: `${compactHours(line.trackedSeconds)} of ${compactHours(line.agreedSeconds)} h this month`;
+		: `${budgetHours(line.trackedSeconds)} of ${budgetHours(line.agreedSeconds)} h this month`;
 
 /** The quiet line under the project picker. Never blocks saving. */
 export const budgetLeftLine = (u: BudgetLike): string => {
