@@ -11,8 +11,9 @@ const W = 1080;
 const H = 1920;
 const PAD = 90;
 
-const SERIF = '"Instrument Serif", ui-serif, Georgia, serif';
 const SANS = '"Instrument Sans", ui-sans-serif, system-ui, sans-serif';
+// The app has no serif now, so the display text uses the sans.
+const SERIF = SANS;
 const MONO = '"Geist Mono", ui-monospace, monospace';
 
 const rgba = (hex: string, alpha: number): string => {

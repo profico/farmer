@@ -177,7 +177,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 	useEffect(startThemeColorSync, []);
 
 	// `suppressHydrationWarning`: the script below writes `data-theme` (and the
-	// Display preferences' `data-font`, `data-motion`, `data-density`,
+	// Display preferences' `data-motion`, `data-density`,
 	// `data-contrast` and `data-palette`, the nav column's `data-nav`, and
 	// the inline properties
 	// carrying the color seed, the three faces and the scale) onto <html>

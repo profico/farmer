@@ -574,7 +574,7 @@ export function AppSidebar({
 						    carries no label, so without this nothing on screen says which
 						    section the list belongs to. */}
 						<div className="shrink-0 px-4 pt-4 pb-2">
-							<h2 className="h2">
+							<h2 className="h2 text-[15px] font-semibold">
 								{shown === "settings" ? "Settings" : "Chats"}
 							</h2>
 						</div>
