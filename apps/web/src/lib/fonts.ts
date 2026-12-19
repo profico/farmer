@@ -80,9 +80,9 @@ const ROLES = {
 // The display rules in `styles.css` are set for a sans at weight 500. A face
 // that is lighter, looser or larger at the same settings needs its own two
 // numbers, which is what `a` and `b` are: the weight `.h1` and `.h2` take, and
-// the tracking they give back. The mono faces
-// carry a tracking only — `.mono`'s -0.03em is Geist Mono's, and a wider face
-// at that setting runs its figures together.
+// the tracking they give back. The mono faces carry a tracking only —
+// `.mono`'s -0.03em is Geist Mono's, and a wider face at that setting runs its
+// figures together.
 const BODY_FACES: readonly Face[] = [
 	{
 		id: "instrument",

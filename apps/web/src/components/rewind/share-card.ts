@@ -12,8 +12,6 @@ const H = 1920;
 const PAD = 90;
 
 const SANS = '"Instrument Sans", ui-sans-serif, system-ui, sans-serif';
-// The app has no serif now, so the display text uses the sans.
-const SERIF = SANS;
 const MONO = '"Geist Mono", ui-monospace, monospace';
 
 const rgba = (hex: string, alpha: number): string => {
@@ -33,10 +31,10 @@ const fitText = (
 	min: number,
 ) => {
 	let size = max;
-	ctx.font = `400 ${size}px ${SERIF}`;
+	ctx.font = `400 ${size}px ${SANS}`;
 	while (size > min && ctx.measureText(text).width > width) {
 		size -= 4;
-		ctx.font = `400 ${size}px ${SERIF}`;
+		ctx.font = `400 ${size}px ${SANS}`;
 	}
 	let shown = text;
 	while (shown.length > 1 && ctx.measureText(shown).width > width) {
@@ -71,7 +69,7 @@ export async function drawShareCard(
 	// A canvas draws with whatever font is loaded at that moment, and falls
 	// back silently, so the faces are asked for first.
 	await Promise.all([
-		document.fonts.load(`400 88px ${SERIF}`),
+		document.fonts.load(`400 88px ${SANS}`),
 		document.fonts.load(`500 30px ${SANS}`),
 		document.fonts.load(`400 30px ${MONO}`),
 	]);
@@ -99,7 +97,7 @@ export async function drawShareCard(
 
 	ctx.globalAlpha = 1;
 	ctx.fillStyle = theme.accent;
-	ctx.font = `400 380px ${SERIF}`;
+	ctx.font = `400 380px ${SANS}`;
 	ctx.fillText(String(rewind.year), PAD - 12, 670);
 
 	ctx.fillStyle = theme.fg;
