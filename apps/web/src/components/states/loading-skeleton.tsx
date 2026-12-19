@@ -99,7 +99,9 @@ export function PageLoadingSkeleton({ rows = 4 }: { rows?: number }) {
 	return (
 		<div>
 			<Skeleton className="h-2.5 w-28" />
-			<Skeleton className="mt-3 h-6 w-56" />
+			<div className="mt-3 flex min-h-7 items-center">
+				<Skeleton className="h-5 w-48" />
+			</div>
 			<div className="-mx-(--island-px) mt-7 border-t">
 				<ListLoadingSkeleton rows={rows} />
 			</div>
@@ -211,12 +213,12 @@ export function DashboardLoadingSkeleton() {
 	return (
 		<div className="island island-pad flex-1">
 			<header className="mb-6">
-				<div className="section-head min-h-3.5">
-					<Skeleton className="h-2.5 w-52" />
+				<Skeleton className="mb-3 h-2.5 w-52" />
+				<div className="flex min-h-7 items-center justify-between gap-4">
+					{/* The h1 is 24px; this is its cap height, not its line box. */}
+					<Skeleton className="h-5 w-56" />
 					<Skeleton className="h-7 w-28 rounded-[8px]" />
 				</div>
-				{/* The h1 is 32px sans; this is its cap height, not its line box. */}
-				<Skeleton className="mt-4 h-6 w-64" />
 			</header>
 
 			<div className="-mx-(--island-px) mt-6 grid gap-px border-y bg-line2 @xl/page:grid-cols-3">
