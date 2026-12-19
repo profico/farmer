@@ -362,8 +362,7 @@ export const recurringBlockRuleSkip = pgTable(
 );
 
 // Duration-only by design (PRD 3.6): a date and an amount of time, and no
-// per-entry billable flag — billability is derived from
-// `project.type != 'internal'`. An entry holds no clock and no start/stop: the
+// per-entry billable flag. An entry holds no clock and no start/stop: the
 // stopwatch in `db/schema/timer.ts` is an input method that ends in one of
 // these rows, snapped to the 15-minute step, and nothing else writes here.
 export const timeEntry = pgTable(

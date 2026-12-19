@@ -8334,7 +8334,7 @@
 			"patch": {
 				"operationId": "updateProject",
 				"summary": "Change a project",
-				"description": "A patch: a field that is not sent stays. Send `type` with its budget or price.\n\n**Who:** An admin, or a PM on the project.",
+				"description": "A patch: a field that is not sent stays. The type is only a preset.\n\n**Who:** An admin, or a PM on the project.",
 				"tags": [
 					"Projects"
 				],

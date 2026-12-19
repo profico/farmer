@@ -18,8 +18,8 @@ const byId = z.object({ projectId: projectIdInput });
  * Reading needs the same right as logging time on it: an admin, an
  * assignment, or a project open to the organization. A change is a patch: the
  * fields that are not sent stay as they are. The budget, the hourly price and
- * the code need a PM or an admin (`assertCanManageProject`), and the type must
- * come with its budget or price, as on the settings page.
+ * the code need a PM or an admin (`assertCanManageProject`). The type is only
+ * a preset, so every field is valid on every type.
  */
 export const Route = createFileRoute("/api/v1/orgs/$orgSlug/projects/$id/")({
 	server: {

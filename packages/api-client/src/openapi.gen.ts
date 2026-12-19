@@ -1746,7 +1746,7 @@ export interface paths {
         head?: never;
         /**
          * Change a project
-         * @description A patch: a field that is not sent stays. Send `type` with its budget or price.
+         * @description A patch: a field that is not sent stays. The type is only a preset.
          *
          *     **Who:** An admin, or a PM on the project.
          */

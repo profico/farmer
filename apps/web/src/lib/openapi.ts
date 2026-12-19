@@ -3748,7 +3748,7 @@ export const OPERATIONS: Operation[] = [
 		operationId: "updateProject",
 		summary: "Change a project",
 		description:
-			"A patch: a field that is not sent stays. Send `type` with its budget or price.",
+			"A patch: a field that is not sent stays. The type is only a preset.",
 		tag: "Projects",
 		body: updateProjectInput,
 		response: apiProjectDetail,
