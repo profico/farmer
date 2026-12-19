@@ -1,7 +1,7 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
 import { useId } from "react";
 
-import { GraphFrame, Tip } from "#/components/graph-strip.tsx";
+import { GraphFrame, SlotBar, Tip } from "#/components/graph-strip.tsx";
 import { GRAPH_H } from "#/lib/graph-strip.ts";
 import { type DayRow, monthDrawing, weekDrawing } from "#/lib/target-graph.ts";
 
@@ -52,19 +52,16 @@ export function WeekGraph({
 					/>
 				);
 			}}
-		>
-			{drawing.bars.map((b) => (
-				<rect
-					key={b.x}
-					x={b.x}
-					y={b.y}
-					width={b.w}
-					height={b.h}
-					className={
-						b.future ? "tb-future" : b.short ? "tb-bar tb-short" : "tb-bar"
-					}
+			under={drawing.bars.map((b, i) => (
+				<SlotBar
+					key={days[i]?.date}
+					i={i}
+					count={days.length}
+					h={b.h}
+					tone={b.future ? "future" : b.short ? "short" : undefined}
 				/>
 			))}
+		>
 			{drawing.targets.map((t) => (
 				<line
 					key={t.x1}
@@ -104,6 +101,7 @@ export function MonthGraph({
 	const color = TONE_VAR[tone];
 	return (
 		<GraphFrame
+			edge
 			count={days.length}
 			tip={(i) => {
 				const d = days[i];

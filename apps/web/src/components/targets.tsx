@@ -113,8 +113,9 @@ function Pill({ status }: { status: TrackingStatus | null }) {
 	return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
 }
 
-/** The graph under a tile, or null while the days load or when no target
- *  applies: the tile then keeps its plain bar. */
+/** The graph under a tile. While the data loads it is an empty strip, so the
+ *  tile keeps its height. Null only when no target applies: the tile then
+ *  keeps its plain track. */
 function targetGraph(
 	key: "week" | "month",
 	period: PeriodTarget | undefined,
@@ -122,12 +123,13 @@ function targetGraph(
 	daily: MyDays | undefined,
 	tone: GraphTone,
 ) {
-	if (!period || !daily || period.targetSeconds == null) return null;
+	if (period && period.targetSeconds == null) return null;
+	if (!period || !daily) return <div />;
 	const days = daysIn(daily.days, period.from, period.to);
 	if (key === "month") {
 		return <MonthGraph days={days} today={daily.today} tone={tone} />;
 	}
-	if (daySeconds == null) return null;
+	if (daySeconds == null) return <div />;
 	return <WeekGraph days={days} today={daily.today} daySeconds={daySeconds} />;
 }
 
@@ -173,11 +175,7 @@ export function TargetsStrip({
 						key={key}
 						label={title}
 						aside={period?.status && <Pill status={period.status} />}
-						percent={
-							graph == null && period?.targetSeconds
-								? (period.totalSeconds / period.targetSeconds) * 100
-								: null
-						}
+						percent={null}
 						graph={graph}
 						tone={tone}
 						value={

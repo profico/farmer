@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { GRAPH_H, GRAPH_W } from "#/lib/graph-strip.ts";
+import { cn } from "#/lib/utils.ts";
 
 type Hover = { i: number; x: number; y: number };
 
@@ -12,18 +13,28 @@ export function GraphFrame({
 	count,
 	tip,
 	children,
+	under,
+	edge = false,
 }: {
 	count: number;
 	tip: (i: number) => ReactNode;
 	children: ReactNode;
+	/** HTML drawn under the SVG, for shapes that must not stretch. */
+	under?: ReactNode;
+	/** The first slot sits on the left edge and the last on the right, as a
+	 *  line does. Otherwise each slot is a band of equal width. */
+	edge?: boolean;
 }) {
 	const [hover, setHover] = useState<Hover | null>(null);
+	const at = (i: number) =>
+		edge ? i / Math.max(1, count - 1) : (i + 0.5) / count;
 	return (
 		<div
 			className="tile-bg"
 			onPointerMove={(e) => {
 				const r = e.currentTarget.getBoundingClientRect();
-				const i = Math.floor(((e.clientX - r.left) / r.width) * count);
+				const f = (e.clientX - r.left) / r.width;
+				const i = edge ? Math.round(f * (count - 1)) : Math.floor(f * count);
 				setHover({
 					i: Math.max(0, Math.min(count - 1, i)),
 					x: Math.min(window.innerWidth - 220, e.clientX + 14),
@@ -32,6 +43,7 @@ export function GraphFrame({
 			}}
 			onPointerLeave={() => setHover(null)}
 		>
+			{under}
 			<svg
 				aria-hidden
 				className="size-full"
@@ -44,7 +56,7 @@ export function GraphFrame({
 				<>
 					<div
 						className="tile-cross"
-						style={{ left: `${((hover.i + 0.5) / count) * 100}%` }}
+						style={{ left: `${at(hover.i) * 100}%` }}
 					/>
 					<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
 						{tip(hover.i)}
@@ -52,6 +64,33 @@ export function GraphFrame({
 				</>
 			)}
 		</div>
+	);
+}
+
+/** One thin bar of a bar strip. The one rule for every bar graph: 40% of the
+ *  slot, at most 14px, centred, a 4px round top, on the baseline. `h` is a
+ *  percent of the strip. It is HTML, because a stretched SVG would stretch the
+ *  round top too. Put the bars in `GraphFrame`'s `under`. */
+export function SlotBar({
+	i,
+	count,
+	h,
+	tone,
+}: {
+	i: number;
+	count: number;
+	h: number;
+	tone?: "future" | "short" | "hot";
+}) {
+	return (
+		<span
+			className={cn("tb-day", tone && `tb-day-${tone}`)}
+			style={{
+				left: `${((i + 0.5) / count) * 100}%`,
+				width: `min(${(0.4 / count) * 100}%, 14px)`,
+				height: `${h}%`,
+			}}
+		/>
 	);
 }
 

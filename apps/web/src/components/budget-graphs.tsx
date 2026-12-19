@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import { GraphFrame, Tip } from "#/components/graph-strip.tsx";
+import { GraphFrame, SlotBar, Tip } from "#/components/graph-strip.tsx";
 import {
 	type BudgetSeriesLike,
 	burnUpDrawing,
@@ -106,19 +106,16 @@ export function RateGraph({
 					/>
 				);
 			}}
-		>
-			{drawing.bars.map((b) => (
-				<rect
-					key={b.x}
-					x={b.x}
-					y={b.y}
-					width={b.w}
-					height={b.h}
-					className={
-						b.future ? "tb-future" : b.hot ? "tb-bar tb-hot" : "tb-bar"
-					}
+			under={drawing.bars.map((b, i) => (
+				<SlotBar
+					key={series.periods[i]?.start}
+					i={i}
+					count={drawing.bars.length}
+					h={(b.h / GRAPH_H) * 100}
+					tone={b.future ? "future" : b.hot ? "hot" : undefined}
 				/>
 			))}
+		>
 			<polyline points={drawing.evenLine} className="tb-even" />
 			<line
 				x1={drawing.todayX}
