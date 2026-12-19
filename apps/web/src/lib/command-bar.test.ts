@@ -16,18 +16,53 @@ const entries = [
 	entry("g1", "Pages", "Time"),
 ];
 
+const ids = (query: string, expanded?: Set<string>) =>
+	arrangeEntries(entries, query, expanded).shown.map((e) => e.id);
+
 test("an empty query shows the pages, then a few projects", () => {
-	expect(arrangeEntries(entries, "  ").map((e) => e.id)).toEqual([
-		"g1",
-		"p1",
-		"p2",
-	]);
+	expect(ids("  ")).toEqual(["g1", "p1", "p2"]);
 });
 
 test("a query matches name, code and client in group order", () => {
-	expect(arrangeEntries(entries, "client one").map((e) => e.id)).toEqual([
-		"p1",
-		"c1",
+	expect(ids("client one")).toEqual(["p1", "c1"]);
+	expect(ids("ap")).toEqual(["p2"]);
+});
+
+test("prefix beats word start beats substring; archived goes last", () => {
+	const rows = [
+		entry("sub", "Projects", "Webapp"),
+		entry("word", "Projects", "Big app"),
+		entry("pre", "Projects", "App"),
+		{ ...entry("old", "Projects", "App old"), archived: true },
+	];
+	expect(arrangeEntries(rows, "app").shown.map((e) => e.id)).toEqual([
+		"pre",
+		"word",
+		"sub",
+		"old",
 	]);
-	expect(arrangeEntries(entries, "ap").map((e) => e.id)).toEqual(["p2"]);
+});
+
+test("keywords find an entry and a query-only entry hides when empty", () => {
+	const rows: CommandEntry[] = [
+		{ ...entry("t", "Actions", "Switch to dark mode"), keywords: ["theme"] },
+		{ ...entry("sub", "Project pages", "Website team"), queryOnly: true },
+	];
+	expect(arrangeEntries(rows, "theme").shown.map((e) => e.id)).toEqual(["t"]);
+	expect(arrangeEntries(rows, "").shown).toEqual([]);
+	expect(arrangeEntries(rows, "website team").shown.map((e) => e.id)).toEqual([
+		"sub",
+	]);
+});
+
+test("a group caps at eight and expands on request", () => {
+	const many = Array.from({ length: 11 }, (_, i) =>
+		entry(`t${i}`, "Tasks", `Task ${i}`),
+	);
+	const capped = arrangeEntries(many, "task");
+	expect(capped.shown).toHaveLength(8);
+	expect(capped.hidden.Tasks).toBe(3);
+	expect(arrangeEntries(many, "task", new Set(["Tasks"])).shown).toHaveLength(
+		11,
+	);
 });

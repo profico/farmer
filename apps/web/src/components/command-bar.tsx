@@ -1,64 +1,43 @@
-import {
-	BuildingsIcon,
-	MagnifyingGlassIcon,
-	SparkleIcon,
-} from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { MagnifyingGlassIcon, SparkleIcon } from "@phosphor-icons/react";
 import {
 	createContext,
 	type ReactNode,
+	useCallback,
 	useContext,
 	useEffect,
-	useMemo,
 	useState,
 } from "react";
 
 import { useOpenAsk } from "#/components/assistant/ask-assistant.tsx";
-import { PersonAvatar } from "#/components/person-avatar.tsx";
-import { ProjectIcon } from "#/components/projects/project-icon.tsx";
-import { settingsSubNavItems } from "#/components/settings-nav.tsx";
+import {
+	type Audience,
+	type Entry,
+	useEntries,
+} from "#/components/command-entries.tsx";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import { arrangeEntries, type CommandEntry } from "#/lib/command-bar.ts";
-import {
-	ASSISTANT_ITEM,
-	AUDIT_LOG_ITEM,
-	type NavItem,
-	REPORTS_ITEM,
-	SETTINGS_ITEM,
-	WORK_ITEMS,
-} from "#/lib/nav-items.ts";
+import { arrangeEntries } from "#/lib/command-bar.ts";
 import { cn } from "#/lib/utils.ts";
-import { myAccessQuery } from "#/queries/access.ts";
-import { clientsQuery } from "#/queries/clients.ts";
-import { directoryQuery } from "#/queries/members.ts";
-import { projectsQuery } from "#/queries/projects.ts";
 
-// The Ctrl/Cmd K command bar: jump to a project, client, person or page, or
-// hand the query to the assistant.
+// The Ctrl/Cmd K command bar: jump to anything a person can reach, run a
+// small action, or hand the query to the assistant. The body mounts only
+// while the dialog is open, so its lists load then and not before.
 
 const CommandBarContext = createContext<(open: boolean) => void>(() => {});
 
 /** Opens or closes the command bar. */
 export const useCommandBar = () => useContext(CommandBarContext);
 
-type Audience = {
-	orgSlug: string;
-	isAdmin: boolean;
-	isPlatformAdmin: boolean;
-	assistantAvailable: boolean;
-};
-
 export function CommandBarProvider({
 	children,
 	...audience
 }: Audience & { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
+	const close = useCallback(() => setOpen(false), []);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -77,125 +56,55 @@ export function CommandBarProvider({
 			{children}
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent showCloseButton={false} className="sm:max-w-xl">
-					<CommandBody {...audience} close={() => setOpen(false)} />
+					<CommandBody {...audience} close={close} />
 				</DialogContent>
 			</Dialog>
 		</CommandBarContext.Provider>
 	);
 }
 
-type Entry = CommandEntry & {
-	label: string;
-	detail?: string | null;
-	hint?: string | null;
-	icon: ReactNode;
-	run: () => void;
-};
-
 type Option = Omit<Entry, "group" | "fields"> & { group: string };
 
 const ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
 
-function pageEntry(item: NavItem, go: (item: NavItem) => void): Entry {
-	return {
-		id: `page:${item.to}`,
-		group: "Pages",
-		fields: [item.label],
-		label: item.label,
-		icon: <item.icon className={ICON_CLASS} />,
-		run: () => go(item),
-	};
-}
-
-function useEntries(
-	{ orgSlug, isAdmin, isPlatformAdmin, assistantAvailable }: Audience,
-	close: () => void,
-): Entry[] {
-	const navigate = useNavigate();
-	const { data: access } = useQuery(myAccessQuery(orgSlug));
-	const { data: projects } = useQuery(projectsQuery(orgSlug));
-	const { data: clients } = useQuery(clientsQuery(orgSlug));
-	const { data: people } = useQuery(directoryQuery(orgSlug));
-	const canManageClients = isAdmin || !!access?.isLeadSomewhere;
-
-	return useMemo(() => {
-		const done = (action: () => Promise<void>) => () => {
-			close();
-			void action();
-		};
-		const go = (item: NavItem) =>
-			done(() => navigate({ to: item.to, params: { orgSlug } }))();
-		const report = (search: { client?: string; person?: string }) =>
-			done(() =>
-				navigate({
-					to: "/$orgSlug/reports",
-					params: { orgSlug },
-					search: { tab: "time", view: "breakdown", ...search },
-				}),
-			);
-		const pages: NavItem[] = [
-			...WORK_ITEMS,
-			REPORTS_ITEM,
-			...(isAdmin ? [AUDIT_LOG_ITEM] : []),
-			...(assistantAvailable ? [ASSISTANT_ITEM] : []),
-			SETTINGS_ITEM,
-			...settingsSubNavItems({ isAdmin, canManageClients, isPlatformAdmin }),
-		];
-		return [
-			...pages.map((item) => pageEntry(item, go)),
-			...(projects ?? [])
-				.filter((p) => p.status !== "archived")
-				.map((p): Entry => ({
-					id: `project:${p.id}`,
-					group: "Projects",
-					fields: [p.name, p.code, p.client?.name],
-					label: p.name,
-					detail: p.client?.name,
-					hint: p.code,
-					icon: <ProjectIcon icon={p.icon} name={p.name} size="sm" />,
-					run: done(() =>
-						navigate({
-							to: "/$orgSlug/projects/$projectId",
-							params: { orgSlug, projectId: p.id },
-						}),
-					),
-				})),
-			...(clients ?? []).map((c): Entry => ({
-				id: `client:${c.id}`,
-				group: "Clients",
-				fields: [c.name],
-				label: c.name,
-				icon: <BuildingsIcon className={ICON_CLASS} />,
-				run: report({ client: c.id }),
-			})),
-			...(people ?? []).map((person): Entry => ({
-				id: `person:${person.userId}`,
-				group: "People",
-				fields: [person.name],
-				label: person.name,
-				icon: (
-					<PersonAvatar
-						name={person.name}
-						userId={person.userId}
-						size="sm"
-						className="size-7"
-					/>
-				),
-				run: report({ person: person.userId }),
-			})),
-		];
-	}, [
-		projects,
-		clients,
-		people,
-		orgSlug,
-		isAdmin,
-		isPlatformAdmin,
-		assistantAvailable,
-		canManageClients,
-		navigate,
-		close,
-	]);
+/** The ranked rows, each group's "N more" row, and the assistant row last. */
+function useOptions(
+	entries: Entry[],
+	query: string,
+	expanded: Set<string>,
+	expand: (group: string) => void,
+	run: { close: () => void; openAsk: ((text?: string) => void) | null },
+): Option[] {
+	const { shown, hidden } = arrangeEntries(entries, query, expanded);
+	const options: Option[] = [];
+	for (const [index, entry] of shown.entries()) {
+		options.push(entry);
+		const next = shown[index + 1];
+		const count = hidden[entry.group];
+		if (count && next?.group !== entry.group) {
+			options.push({
+				id: `more:${entry.group}`,
+				group: entry.group,
+				label: `${count} more`,
+				icon: null,
+				run: () => expand(entry.group),
+			});
+		}
+	}
+	const asked = query.trim();
+	if (run.openAsk && asked) {
+		options.push({
+			id: "ask",
+			group: "Assistant",
+			label: `Ask the assistant: ${asked}`,
+			icon: <SparkleIcon className={ICON_CLASS} />,
+			run: () => {
+				run.close();
+				run.openAsk?.(asked);
+			},
+		});
+	}
+	return options;
 }
 
 function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
@@ -203,21 +112,15 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 	const entries = useEntries(audience, close);
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(0);
+	const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-	const options: Option[] = arrangeEntries(entries, query);
-	const asked = query.trim();
-	if (openAsk && asked) {
-		options.push({
-			id: "ask",
-			group: "Assistant",
-			label: `Ask the assistant: ${asked}`,
-			icon: <SparkleIcon className={ICON_CLASS} />,
-			run: () => {
-				close();
-				openAsk(asked);
-			},
-		});
-	}
+	const options = useOptions(
+		entries,
+		query,
+		expanded,
+		(group) => setExpanded((rows) => new Set(rows).add(group)),
+		{ close, openAsk },
+	);
 	const current = Math.min(active, options.length - 1);
 
 	useEffect(() => {
@@ -244,7 +147,7 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 		<div className="-m-6 flex min-h-0 flex-col">
 			<DialogTitle className="sr-only">Command bar</DialogTitle>
 			<DialogDescription className="sr-only">
-				Search projects, clients, people and pages.
+				Search projects, tasks, clients, people, pages and actions.
 			</DialogDescription>
 			<div className="flex h-13 items-center gap-2.5 border-b px-4">
 				<MagnifyingGlassIcon className="size-4.5 shrink-0 text-muted-foreground" />
@@ -258,7 +161,7 @@ function CommandBody({ close, ...audience }: Audience & { close: () => void }) {
 					aria-activedescendant={
 						options.length > 0 ? optionId(current) : undefined
 					}
-					placeholder="Go to a project, person or page"
+					placeholder="Go to a project, person or page, or run an action"
 					value={query}
 					onChange={(event) => {
 						setQuery(event.target.value);
