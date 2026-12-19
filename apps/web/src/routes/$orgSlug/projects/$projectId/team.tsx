@@ -557,7 +557,7 @@ function ShareCell({
 	return (
 		<TableCell>
 			<ShareControl
-				key={`${person.userId}|${month}|${row?.sharePct}|${row?.flexible}|${row?.own}`}
+				key={`${person.userId}|${month}`}
 				orgSlug={orgSlug}
 				projectId={projectId}
 				userId={person.userId}

@@ -21,7 +21,10 @@ const parsePct = (text: string): number | null => {
 	return value <= 100 ? value : null;
 };
 
-/** One person's share for one month. Saves on blur and on the switch. Remount with a new `key` when the month or row changes. */
+const textOf = (row: ShareRow | undefined) =>
+	row?.sharePct == null ? "" : String(row.sharePct);
+
+/** One person's share for one month. Saves on blur and on the switch. Key it by person and month: a saved row syncs from `row` without a remount, so the focus stays. */
 export function ShareControl({
 	orgSlug,
 	projectId,
@@ -39,17 +42,27 @@ export function ShareControl({
 	row: ShareRow | undefined;
 }) {
 	const queryClient = useQueryClient();
-	const [text, setText] = useState(
-		row?.sharePct == null ? "" : String(row.sharePct),
-	);
+	const [text, setText] = useState(textOf(row));
 	const [flexible, setFlexible] = useState(row?.flexible ?? false);
+	// Take the stored row again when it changes (a save, a clear, a refetch).
+	const stored = `${textOf(row)}|${row?.flexible ?? false}`;
+	const [seen, setSeen] = useState(stored);
+	if (seen !== stored) {
+		setSeen(stored);
+		setText(textOf(row));
+		setFlexible(row?.flexible ?? false);
+	}
 	const key = { projectId, userId, month };
 
 	const save = useMutation({
 		mutationFn: (input: { sharePct: number | null; flexible: boolean }) =>
 			setProjectShare({ data: { ...key, ...input } }),
 		onSuccess: () => invalidateBudgets(queryClient, orgSlug),
-		onError: (error) => toast.error(error.message ?? "Could not save"),
+		onError: (error) => {
+			toast.error(error.message ?? "Could not save");
+			setText(textOf(row));
+			setFlexible(row?.flexible ?? false);
+		},
 	});
 	const clear = useMutation({
 		mutationFn: () => clearProjectShare({ data: key }),
@@ -60,16 +73,28 @@ export function ShareControl({
 		onError: (error) => toast.error(error.message ?? "Could not clear"),
 	});
 
-	const commit = (nextFlexible: boolean) => {
+	// False when nothing could be saved: the caller puts the control back.
+	const commit = (nextFlexible: boolean): boolean => {
 		const sharePct = parsePct(text);
-		if (!nextFlexible && sharePct === null) return;
+		if (!nextFlexible && sharePct === null) return false;
 		if (
 			sharePct === (row?.sharePct ?? null) &&
-			nextFlexible === row?.flexible
+			nextFlexible === (row?.flexible ?? false)
 		) {
-			return;
+			return true;
 		}
 		save.mutate({ sharePct, flexible: nextFlexible });
+		return true;
+	};
+
+	const onBlur = () => {
+		if (!flexible && text.trim() === "") {
+			// An emptied box clears this month's row, or else shows the stored value.
+			if (row?.own) clear.mutate();
+			else setText(textOf(row));
+			return;
+		}
+		commit(flexible);
 	};
 
 	const invalid = text.trim() !== "" && parsePct(text) === null;
@@ -84,7 +109,7 @@ export function ShareControl({
 					placeholder={flexible ? "Not set" : "0-100"}
 					value={text}
 					onChange={(event) => setText(event.target.value)}
-					onBlur={() => commit(flexible)}
+					onBlur={onBlur}
 					onKeyDown={(event) => {
 						if (event.key === "Enter") event.currentTarget.blur();
 					}}
@@ -98,8 +123,8 @@ export function ShareControl({
 					aria-label={`Flexible share for ${name}`}
 					checked={flexible}
 					onCheckedChange={(next) => {
-						setFlexible(next);
-						commit(next);
+						// No number: the switch goes back, nothing is saved.
+						setFlexible(commit(next) ? next : !next);
 					}}
 				/>
 				Flexible

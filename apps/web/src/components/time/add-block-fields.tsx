@@ -128,6 +128,7 @@ type ProjectTaskFieldsProps = {
 	tasks: React.ComponentProps<typeof TaskPicker>["tasks"];
 	pickableTasks: React.ComponentProps<typeof TaskPicker>["tasks"];
 	recentIds: string[];
+	timezone: string;
 };
 
 // Project then task, side by side from `sm`: the project decides the task
@@ -148,6 +149,7 @@ export function ProjectTaskFields({
 	tasks,
 	pickableTasks,
 	recentIds,
+	timezone,
 }: ProjectTaskFieldsProps) {
 	const chosen = form.watch("projectId");
 	return (
@@ -215,6 +217,8 @@ export function ProjectTaskFields({
 				projectId={
 					chosen === TIME_OFF || chosen === NO_PROJECT_YET ? null : chosen
 				}
+				day={form.watch("date") || undefined}
+				timezone={timezone}
 			/>
 			<BudgetLine
 				projectId={

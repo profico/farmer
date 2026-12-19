@@ -735,6 +735,7 @@ function AddBlockDialogBody({
 						tasks={tasks}
 						pickableTasks={pickableTasks}
 						recentIds={recentIds}
+						timezone={timezone}
 					/>
 					<div className="grid gap-3">
 						<NoteAndDuration
