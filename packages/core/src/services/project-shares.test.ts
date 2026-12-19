@@ -15,9 +15,12 @@ import {
 	task,
 	timeEntry,
 } from "../db/schema/domain";
+import { projectBudgetAlert } from "../db/schema/notifications";
 import { monthlyHourFund } from "../db/schema/settings";
+import { runBudgetAlertsOnce } from "../jobs/budget-alerts";
 import { at, createTestDb, present, type TestDb } from "../test/harness";
 import { AccessError } from "./access.service";
+import { projectBudgetsService } from "./project-budgets.service";
 import {
 	agreedSecondsOf,
 	projectSharesService,
@@ -506,5 +509,104 @@ describe("the project preset", () => {
 		expect(
 			rows.some((r) => JSON.stringify(r.changes).includes("budgetByPerson")),
 		).toBe(true);
+	});
+});
+
+describe("the budget of a project with a budget for each person", () => {
+	let lines: string;
+
+	beforeAll(async () => {
+		lines = await addProject("Project H", { budgetByPerson: true }, [
+			[PM, "pm"],
+			[PERSON_A, "member"],
+			[PERSON_B, "member"],
+		]);
+		const set = (userId: string, sharePct: number) =>
+			projectSharesService.set(ctx(PM), {
+				projectId: lines,
+				userId,
+				month: AUG,
+				sharePct,
+				flexible: false,
+			});
+		await set(PERSON_A, 100);
+		await set(PERSON_B, 50);
+		await track(PERSON_A, lines, "2026-08-06", 100, workId);
+		await track(PERSON_B, lines, "2026-08-07", 90, workId);
+	});
+
+	// Expected: A 152 h (168 h less 16 h sick), B 168 h. Agreed: 152 h + 84 h.
+	const AGREED = 236 * HOUR;
+
+	test("the budget is the sum of the agreed time, monthly", async () => {
+		const usage = present(
+			await projectBudgetsService.usage(ctx(PM), lines, { now: NOW }),
+			"usage",
+		);
+		expect(usage.budgetSeconds).toBe(AGREED);
+		expect(usage.cadence).toBe("monthly");
+		expect(usage.usedSeconds).toBe(190 * HOUR);
+		expect(usage.window).toEqual({ from: AUG, to: "2026-08-31" });
+	});
+
+	test("the batch holds it, and the series draws it", async () => {
+		const all = await projectBudgetsService.usageMany(ctx(PM), [lines], {
+			now: NOW,
+		});
+		expect(at(all, 0).budgetSeconds).toBe(AGREED);
+		const series = present(
+			await projectBudgetsService.series(ctx(PM), lines, { now: NOW }),
+			"series",
+		);
+		expect(series.unit).toBe("day");
+	});
+
+	test("a month with no agreed time has no budget meter", async () => {
+		const usage = await projectBudgetsService.usage(ctx(PM), lines, {
+			now: new Date("2026-07-15T10:00:00.000Z"),
+		});
+		expect(usage).toBeNull();
+	});
+
+	test("the alert counts the sum, once for the month", async () => {
+		await runBudgetAlertsOnce({ now: NOW });
+		await runBudgetAlertsOnce({ now: NOW });
+		const claimed = await db
+			.select()
+			.from(projectBudgetAlert)
+			.where(eq(projectBudgetAlert.projectId, lines));
+		// 190 h is 80.5% of 236 h and under 100%.
+		expect(claimed.map((c) => c.threshold)).toEqual([80]);
+		expect(at(claimed, 0).windowStart).toBe(AUG);
+	});
+
+	test("create stores a monthly budget and no typed hours", async () => {
+		const created = await projectsService.create(ctx(ADMIN), {
+			name: "Project I",
+			clientId,
+			type: "product_team",
+			budgetHours: 400,
+			budgetCadence: "yearly",
+		});
+		expect(created.budgetByPerson).toBe(true);
+		expect(created.budgetCadence).toBe("monthly");
+		expect(created.budgetSeconds).toBeNull();
+	});
+
+	test("turning the setting on stores the same", async () => {
+		const created = await projectsService.create(ctx(ADMIN), {
+			name: "Project J",
+			clientId,
+			type: "fixed_scope",
+			budgetHours: 50,
+			budgetCadence: "total",
+		});
+		expect(created.budgetSeconds).toBe(50 * HOUR);
+		const updated = await projectsService.update(ctx(ADMIN), {
+			projectId: created.id,
+			budgetByPerson: true,
+		});
+		expect(updated.budgetCadence).toBe("monthly");
+		expect(updated.budgetSeconds).toBeNull();
 	});
 });

@@ -25,4 +25,5 @@ A project can have a budget for each person (`project.budgetByPerson`). This is 
 - **Tracked hours** come from `services/ledger.ts` (scope `project`, this project, the month).
 - `projectSharesService.set` and `clear` need a PM of the project or an admin, and the person must be assigned. Both are audited (`project.share_set`, `project.share_cleared`).
 - `projectSharesService.lines` gives every line to a PM or an admin. Any other person who may track on the project gets their own line only. A line holds no money.
+- **The project budget is the sum of the agreed hours** of the month (`agreedSecondsByProject`), and the cadence is monthly. `projectsService.create` and `update` store `monthly` and null hours when the setting is on. `project-budgets.service.ts` and the alerts job read the sum, so a typed figure never competes with it. A sum of 0 means no budget meter.
 - The REST route is `GET /api/v1/orgs/{orgSlug}/projects/{id}/budget/people?month=yyyy-MM`.

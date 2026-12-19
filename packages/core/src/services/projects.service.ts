@@ -678,9 +678,13 @@ export const projectsService = {
 		const access = await ctxAccess(ctx);
 		access.assertCanCreateProjects();
 		assertOwnUpload(ctx, input.icon);
+		const preset = PROJECT_TYPE_PRESETS[input.type];
+		// The shares set the hours of a budget for each person, by the month.
+		const byPerson = input.budgetByPerson ?? preset.budgetByPerson;
+		const cadence = byPerson
+			? "monthly"
+			: (input.budgetCadence ?? preset.budgetCadence);
 		// Only a total budget uses the delivery date.
-		const cadence =
-			input.budgetCadence ?? PROJECT_TYPE_PRESETS[input.type].budgetCadence;
 		if (cadence === "total") {
 			assertDeliveryAfterStart(input.startDate, input.deliveryDate);
 		}
@@ -704,16 +708,13 @@ export const projectsService = {
 					code: input.code || null,
 					type: input.type,
 					icon: input.icon ?? null,
-					budgetSeconds: input.budgetHours
-						? Math.round(input.budgetHours * 3600)
-						: null,
+					budgetSeconds:
+						input.budgetHours && !byPerson
+							? Math.round(input.budgetHours * 3600)
+							: null,
 					// The type is only a preset for what the input omits.
-					budgetCadence:
-						input.budgetCadence ??
-						PROJECT_TYPE_PRESETS[input.type].budgetCadence,
-					budgetByPerson:
-						input.budgetByPerson ??
-						PROJECT_TYPE_PRESETS[input.type].budgetByPerson,
+					budgetCadence: cadence,
+					budgetByPerson: byPerson,
 					startDate: input.startDate ?? null,
 					deliveryDate: input.deliveryDate ?? null,
 					budgetAmount: input.budgetAmount ?? null,
@@ -798,6 +799,11 @@ export const projectsService = {
 			}
 			if (input.budgetByPerson !== undefined) {
 				patch.budgetByPerson = input.budgetByPerson;
+			}
+			// The shares set the hours of a budget for each person, by the month.
+			if (input.budgetByPerson ?? before?.budgetByPerson) {
+				patch.budgetCadence = "monthly";
+				patch.budgetSeconds = null;
 			}
 			if (input.startDate !== undefined) patch.startDate = input.startDate;
 			if (input.deliveryDate !== undefined) {

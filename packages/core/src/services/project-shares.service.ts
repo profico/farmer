@@ -1,4 +1,4 @@
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, inArray, lte } from "drizzle-orm";
 
 import { db } from "../db";
 import { user } from "../db/schema/auth";
@@ -45,6 +45,70 @@ export const agreedSecondsOf = (
 	expectedSeconds == null || sharePct == null
 		? null
 		: Math.round((expectedSeconds * sharePct) / 100);
+
+/** The agreed seconds of every active person on each project in `month`,
+ *  summed. A person with no share, or no hour fund, counts 0. No access
+ *  check: the caller decides who may see the sum. One round of queries for
+ *  all projects. */
+export const agreedSecondsByProject = async (
+	ctx: Ctx,
+	projectIds: string[],
+	month: string,
+): Promise<Map<string, number>> => {
+	const sums = new Map<string, number>();
+	if (projectIds.length === 0) return sums;
+	const [people, rows] = await Promise.all([
+		db
+			.select({
+				projectId: projectMember.projectId,
+				userId: projectMember.userId,
+			})
+			.from(projectMember)
+			.where(
+				and(
+					eq(projectMember.organizationId, ctx.organizationId),
+					inArray(projectMember.projectId, projectIds),
+					eq(projectMember.active, true),
+				),
+			),
+		db
+			.select({
+				projectId: projectShare.projectId,
+				userId: projectShare.userId,
+				month: projectShare.month,
+				sharePct: projectShare.sharePct,
+				flexible: projectShare.flexible,
+			})
+			.from(projectShare)
+			.where(
+				and(
+					eq(projectShare.organizationId, ctx.organizationId),
+					inArray(projectShare.projectId, projectIds),
+					lte(projectShare.month, month),
+				),
+			),
+	]);
+	const byLine = new Map<string, ShareValue[]>();
+	for (const r of rows) {
+		const key = `${r.projectId}|${r.userId}`;
+		byLine.set(key, [...(byLine.get(key) ?? []), r]);
+	}
+	const [year, monthNumber] = month.split("-").map(Number);
+	const expected = await expectedSecondsByUser(
+		ctx,
+		{ year: year ?? 1970, month: monthNumber ?? 1 },
+		[...new Set(people.map((p) => p.userId))],
+	);
+	for (const p of people) {
+		const share = resolveShare(byLine.get(`${p.projectId}|${p.userId}`) ?? [], month);
+		const agreed = agreedSecondsOf(
+			expected.get(p.userId) ?? null,
+			share?.sharePct ?? null,
+		);
+		sums.set(p.projectId, (sums.get(p.projectId) ?? 0) + (agreed ?? 0));
+	}
+	return sums;
+};
 
 export type ProjectShareLine = {
 	userId: string;

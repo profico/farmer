@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 
 import { db } from "../db";
 import { project } from "../db/schema/domain";
@@ -8,10 +8,16 @@ import {
 	budgetWindow,
 } from "../lib/budget-window";
 import { orgTimezone } from "../lib/org-time";
-import { addDaysToKey, datesBetween, dayKeyInTz } from "../lib/time";
+import {
+	addDaysToKey,
+	datesBetween,
+	dayKeyInTz,
+	startOfMonthKey,
+} from "../lib/time";
 import { ctxAccess } from "./context";
 import { PROJECT_NOT_FOUND_MESSAGE } from "./guards";
 import { ledgerByDay, ledgerByProject } from "./ledger";
+import { agreedSecondsByProject } from "./project-shares.service";
 import type { Ctx } from "./types";
 
 /** The columns the budget arithmetic reads. */
@@ -20,6 +26,7 @@ export type BudgetProjectRow = Pick<
 	| "id"
 	| "budgetSeconds"
 	| "budgetCadence"
+	| "budgetByPerson"
 	| "startDate"
 	| "deliveryDate"
 	| "budgetAmount"
@@ -86,6 +93,24 @@ const moneyUsedOf = (
 	return ((Number(row.budgetAmount) * usedSeconds) / budgetSeconds).toFixed(2);
 };
 
+/** A project with a budget for each person has a monthly budget: the sum of
+ *  the agreed hours of its lines this month. A sum of 0 leaves it no budget.
+ *  Other rows pass through. */
+const withAgreedBudget = async <T extends BudgetProjectRow>(
+	ctx: Ctx,
+	rows: T[],
+	today: string,
+): Promise<T[]> => {
+	const ids = rows.filter((r) => r.budgetByPerson).map((r) => r.id);
+	if (ids.length === 0) return rows;
+	const sums = await agreedSecondsByProject(ctx, ids, startOfMonthKey(today));
+	return rows.map((r) =>
+		r.budgetByPerson
+			? { ...r, budgetCadence: "monthly", budgetSeconds: sums.get(r.id) ?? 0 }
+			: r,
+	);
+};
+
 /** Usage of each budgeted project in its current window, with one ledger query
  *  for each distinct window. No access check: the caller decides who may see
  *  what, and `showMoney` says whose money is filled in. */
@@ -94,10 +119,14 @@ export const computeBudgetUsage = async (
 	rows: BudgetProjectRow[],
 	opts: { now: Date; showMoney: (projectId: string) => boolean },
 ): Promise<BudgetUsage[]> => {
-	const budgeted = rows.filter((r) => (r.budgetSeconds ?? 0) > 0);
-	if (budgeted.length === 0) return [];
+	if (!rows.some((r) => r.budgetByPerson || (r.budgetSeconds ?? 0) > 0)) {
+		return [];
+	}
 	const tz = await orgTimezone(ctx.organizationId);
 	const today = dayKeyInTz(opts.now, tz);
+	const budgeted = (await withAgreedBudget(ctx, rows, today)).filter(
+		(r) => (r.budgetSeconds ?? 0) > 0,
+	);
 
 	const placed = budgeted.map((row) => ({
 		row,
@@ -254,16 +283,17 @@ export const projectBudgetsService = {
 	): Promise<BudgetSeries | null> => {
 		const access = await ctxAccess(ctx);
 		access.assertCanTrackOn(projectId);
-		const row = await db.query.project.findFirst({
+		const found = await db.query.project.findFirst({
 			where: and(
 				eq(project.id, projectId),
 				eq(project.organizationId, ctx.organizationId),
 			),
 		});
-		if (!row) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
-		if ((row.budgetSeconds ?? 0) <= 0) return null;
+		if (!found) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
 		const tz = await orgTimezone(ctx.organizationId);
 		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const [row] = await withAgreedBudget(ctx, [found], today);
+		if (!row || (row.budgetSeconds ?? 0) <= 0) return null;
 		const window = budgetWindow(
 			row.budgetCadence,
 			today,
@@ -306,8 +336,7 @@ export const projectBudgetsService = {
 		const rows = await db.query.project.findMany({
 			where: and(
 				eq(project.organizationId, ctx.organizationId),
-				isNotNull(project.budgetSeconds),
-				gt(project.budgetSeconds, 0),
+				or(eq(project.budgetByPerson, true), gt(project.budgetSeconds, 0)),
 				ids ? inArray(project.id, ids) : undefined,
 			),
 		});
