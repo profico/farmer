@@ -176,6 +176,9 @@ export type ProjectForm = {
 	budgetCadence: BudgetCadence;
 	/** The person chose the cadence: a change of the type keeps it. */
 	cadenceTouched?: boolean;
+	/** The project has a budget for each person: the shares set the hours and
+	 *  the cadence, so the form shows neither and sends neither. */
+	budgetByPerson?: boolean;
 	/** A day key, or "" for none. */
 	startDate: string;
 	deliveryDate: string;
@@ -211,6 +214,7 @@ export const formOf = (project: ProjectDetail): ProjectForm => ({
 		project.budgetSeconds !== null ? String(project.budgetSeconds / 3600) : "",
 	budgetCadence: asCadence(project.budgetCadence),
 	cadenceTouched: true,
+	budgetByPerson: project.budgetByPerson === true,
 	startDate: project.startDate ?? "",
 	deliveryDate: project.deliveryDate ?? "",
 	budgetAmount: project.budgetAmount ?? "",
@@ -228,7 +232,7 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 	if (!form.name.trim()) errors.name = "Required";
 	if (!form.clientId) errors.clientId = "Required";
 	const hours = form.budgetHours.trim();
-	if (hours) {
+	if (hours && !form.budgetByPerson) {
 		const value = Number(hours);
 		if (!HOURS.test(hours)) errors.budgetHours = "Must be an amount";
 		else if (!(value > 0 && value <= 100_000)) {
@@ -277,12 +281,13 @@ export const patchOf = (
 	if (after.clientId !== before.clientId) patch.clientId = after.clientId;
 	if (after.icon.trim() !== before.icon) patch.icon = after.icon.trim() || null;
 	// The hours budget, its cadence and the dates do not depend on the type.
-	if (after.budgetHours.trim() !== before.budgetHours) {
+	const byPerson = after.budgetByPerson === true;
+	if (!byPerson && after.budgetHours.trim() !== before.budgetHours) {
 		patch.budgetHours = after.budgetHours.trim()
 			? Number(after.budgetHours.trim())
 			: null;
 	}
-	if (after.budgetCadence !== before.budgetCadence) {
+	if (!byPerson && after.budgetCadence !== before.budgetCadence) {
 		patch.budgetCadence = after.budgetCadence;
 	}
 	if (after.startDate !== before.startDate) {

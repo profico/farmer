@@ -173,6 +173,25 @@ describe("the project form", () => {
 		});
 	});
 
+	test("a budget for each person sends no hours and no cadence", () => {
+		const before = formOf({
+			...project("Site", "Acme", 0),
+			budgetByPerson: true,
+		});
+		expect(before.budgetByPerson).toBe(true);
+		expect(
+			patchOf(before, {
+				...before,
+				budgetHours: "500",
+				budgetCadence: "yearly",
+				name: "Web",
+			}),
+		).toEqual({ name: "Web" });
+		expect(
+			validateForm({ ...before, budgetHours: "abc" }).budgetHours,
+		).toBeUndefined();
+	});
+
 	test("the cadence and the dates are a patch of their own", () => {
 		const before = formOf(project("Site", "Acme", 0));
 		expect(

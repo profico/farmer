@@ -95,30 +95,42 @@ function BudgetFields({
 		<FormCluster>
 			<FormPart
 				footerError={Boolean(errors.budgetHours ?? errors.deliveryDate)}
-				groupFooter={errors.budgetHours ?? errors.deliveryDate ?? HOURS_HINT}
+				groupFooter={
+					errors.budgetHours ??
+					errors.deliveryDate ??
+					(form.budgetByPerson ? undefined : HOURS_HINT)
+				}
 			>
-				<Field
-					label="Budget, hours"
-					value={form.budgetHours}
-					onChangeText={(budgetHours) => set({ budgetHours })}
-					placeholder="e.g. 400"
-					keyboardType="decimal-pad"
-					error={errors.budgetHours}
-				/>
-				{noted(
-					<MenuPicker<BudgetCadence>
-						label="Budget covers"
-						row
-						fill
-						options={BUDGET_CADENCES}
-						value={form.budgetCadence}
-						onChange={(budgetCadence) =>
-							set({ budgetCadence, cadenceTouched: true })
-						}
-					/>,
-					<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-						{HOURS_HINT}
-					</Text>,
+				{form.budgetByPerson ? (
+					<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
+						Monthly, the sum of the shares
+					</Text>
+				) : (
+					<>
+						<Field
+							label="Budget, hours"
+							value={form.budgetHours}
+							onChangeText={(budgetHours) => set({ budgetHours })}
+							placeholder="e.g. 400"
+							keyboardType="decimal-pad"
+							error={errors.budgetHours}
+						/>
+						{noted(
+							<MenuPicker<BudgetCadence>
+								label="Budget covers"
+								row
+								fill
+								options={BUDGET_CADENCES}
+								value={form.budgetCadence}
+								onChange={(budgetCadence) =>
+									set({ budgetCadence, cadenceTouched: true })
+								}
+							/>,
+							<Text variant="bodySmall" color={palette.onSurfaceVariant}>
+								{HOURS_HINT}
+							</Text>,
+						)}
+					</>
 				)}
 				<OptionalDate
 					title="Start date"
@@ -126,7 +138,7 @@ function BudgetFields({
 					onChange={(startDate) => set({ startDate })}
 				/>
 				{/* Only a total budget uses it. A stored value stays. */}
-				{form.budgetCadence === "total" ? (
+				{form.budgetCadence === "total" && !form.budgetByPerson ? (
 					<OptionalDate
 						title="Delivery date"
 						value={form.deliveryDate}
