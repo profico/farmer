@@ -21,9 +21,8 @@ import {
 	useRouteContext,
 	useRouter,
 } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
 import type { Survey } from "posthog-js";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AskShortcutHint } from "#/components/assistant/ask-assistant.tsx";
@@ -38,9 +37,14 @@ import {
 import { OrgSwitcher } from "#/components/org-switcher.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import {
+	ProjectsPanel,
+	useKeptRoute,
+} from "#/components/projects/projects-panel.tsx";
+import {
 	settingsNavGroups,
 	settingsSubNavItems,
 } from "#/components/settings-nav.tsx";
+import { ActiveFill, useFillFrom } from "#/components/sidebar-fill.tsx";
 import { TimerCard } from "#/components/time/timer-row.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import {
@@ -65,7 +69,6 @@ import { useUnfiledCount } from "#/hooks/use-unfiled-count.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { stopImpersonating } from "#/lib/impersonation.ts";
 import { githubLinks } from "#/lib/links.ts";
-import { easeOut } from "#/lib/motion.ts";
 import {
 	setNavCollapsed,
 	useNavCollapsed,
@@ -82,6 +85,7 @@ import {
 	SETTINGS_ITEM,
 	WORK_ITEMS,
 } from "#/lib/nav-items.ts";
+import { projectRouteOf } from "#/lib/project-panel.ts";
 import { REWIND_GRADIENT, useRewindSeen } from "#/lib/rewind-entry.ts";
 import { useTheme } from "#/lib/theme.ts";
 import { cn } from "#/lib/utils.ts";
@@ -93,8 +97,9 @@ import { forgetEntered } from "#/queries/entered.ts";
  * beside it that lists what is inside the current section.
  *
  * The panel exists only where there is a list to show: Settings (the hub's two
- * groups) and Chat (the thread list). The other sections have no second level,
- * so the nav keeps its labels there and the page takes the width.
+ * groups), Chat (the thread list) and, inside a project, the projects. The
+ * other sections have no second level, so the nav keeps its labels there and
+ * the page takes the width.
  *
  * The nav collapses to an icon rail when a panel opens, so two labelled columns
  * never sit side by side. The reader can also collapse it, and that choice
@@ -106,7 +111,13 @@ import { forgetEntered } from "#/queries/entered.ts";
  */
 
 /** Which list the panel is showing, or `null` for a section that has none. */
-type PanelKind = "settings" | "chat" | null;
+type PanelKind = "settings" | "chat" | "projects" | null;
+
+const PANEL_TITLE = {
+	settings: "Settings",
+	chat: "Chats",
+	projects: "Projects",
+} as const satisfies Record<Exclude<PanelKind, null>, string>;
 
 export function AppSidebar({
 	orgSlug,
@@ -175,11 +186,16 @@ export function AppSidebar({
 
 	const inSettings = isNavItemActive(pathname, SETTINGS_ITEM.to, orgSlug);
 	const onAssistant = isNavItemActive(pathname, ASSISTANT_ITEM.to, orgSlug);
+	// Only inside a project, not on the list: the panel is the way back to it.
+	const projectRoute = projectRouteOf(pathname, orgSlug);
+	const keptRoute = useKeptRoute(projectRoute);
 	const panel: PanelKind = inSettings
 		? "settings"
 		: onAssistant
 			? "chat"
-			: null;
+			: projectRoute
+				? "projects"
+				: null;
 
 	// Three things collapse the column and they are not the same thing: a panel
 	// (the URL's doing, and the server knows it), the reader's own choice
@@ -575,7 +591,7 @@ export function AppSidebar({
 						    section the list belongs to. */}
 						<div className="shrink-0 px-4 pt-4 pb-2">
 							<h2 className="h2 text-[15px] font-semibold">
-								{shown === "settings" ? "Settings" : "Chats"}
+								{PANEL_TITLE[shown]}
 							</h2>
 						</div>
 						{/* `overflow-x-hidden` for the reason the nav column above carries it:
@@ -608,6 +624,14 @@ export function AppSidebar({
 											</ul>
 										</div>
 									))
+								) : shown === "projects" ? (
+									keptRoute && (
+										<ProjectsPanel
+											orgSlug={orgSlug}
+											organizationName={organizationName}
+											route={keptRoute}
+										/>
+									)
 								) : (
 									<div className="pt-1">
 										<ConversationList orgSlug={orgSlug} />
@@ -639,79 +663,6 @@ export function AppSidebar({
 				</div>
 			</div>
 		</TooltipProvider>
-	);
-}
-
-/**
- * Which edge the lit row's background grows from: the one the reader came from.
- * Moving down the column fills from the top, moving up fills from the bottom,
- * and the first paint does not fill at all.
- *
- * `null` for a render that changed nothing, which is every render except the
- * one a navigation commits — the fill element does not remount then, so its
- * `initial` is never read again and the answer costs nothing.
- */
-function useFillFrom(
-	order: string[],
-	active: string | null,
-): "top" | "bottom" | null {
-	// -1 for a column with nothing lit — the chat panel draws no `panelLink` at
-	// all — which compares like any other position, so arriving from it fills
-	// downwards and nothing has to special-case it.
-	const index = active === null ? -1 : order.indexOf(active);
-	// Read during render and written after it: on the render that commits a
-	// navigation this still holds where the reader WAS, which is the whole
-	// question being asked.
-	const previous = useRef<number | null>(null);
-	useEffect(() => {
-		previous.current = index;
-	}, [index]);
-	if (previous.current === null || previous.current === index) return null;
-	return index > previous.current ? "top" : "bottom";
-}
-
-/**
- * The lit row's background.
- *
- * A background ON the row, not a pill that travels between rows. The pill was a
- * `layoutId` shared element, which put an object in the sidebar that existed
- * independently of any row and slid around behind them — and beside the
- * column's own width transition it was a second clock: it measured its
- * destination while `.app-nav` was still at its old width, glided to a box that
- * was no longer there, and snapped. Filling in place has no destination to
- * measure and nothing to keep in step with.
- *
- * `clip-path` rather than `scaleY`, which would squash the corner radius on the
- * way in. The element keeps its own radius and the clip simply uncovers it.
- */
-function ActiveFill({
-	from,
-	className,
-}: {
-	from: "top" | "bottom" | null;
-	className?: string;
-}) {
-	// The app's own "Less movement" switch reaches Motion through
-	// `MotionGlobalConfig.instantAnimations`; this is the OS preference, which
-	// only `useReducedMotion` can see.
-	const reduced = useReducedMotion();
-	return (
-		<motion.span
-			aria-hidden
-			initial={
-				from === null || reduced
-					? false
-					: {
-							clipPath:
-								from === "top" ? "inset(0 0 100% 0)" : "inset(100% 0 0 0)",
-						}
-			}
-			animate={{ clipPath: "inset(0 0 0 0)" }}
-			// 180ms is `--dur-slow`, and `easeOut` is `--ease-out`. Both are typed
-			// here because a Motion transition cannot read a CSS custom property.
-			transition={{ duration: 0.18, ease: easeOut }}
-			className={cn("absolute inset-0 bg-sidebar-accent", className)}
-		/>
 	);
 }
 
