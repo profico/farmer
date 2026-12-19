@@ -15,8 +15,6 @@ import {
 import { cn } from "#/lib/utils.ts";
 import { projectBudgetsQuery, projectsQuery } from "#/queries/projects.ts";
 
-type Budget = BudgetLike;
-
 /**
  * The projects panel's list: the projects the reader can see, under their
  * client, with the one on show marked. A row keeps the tab that is open, so
@@ -99,7 +97,7 @@ function ProjectRow({
 		icon: string | null;
 	};
 	route: ProjectRoute;
-	budget: Budget | undefined;
+	budget: BudgetLike | undefined;
 	fillFrom: "top" | "bottom" | null;
 }) {
 	const isActive = project.id === route.projectId;
@@ -136,7 +134,7 @@ function ProjectRow({
 }
 
 /** The share of the hours budget used, in the colour of the budget meter. */
-function BudgetPercent({ budget }: { budget: Budget }) {
+function BudgetPercent({ budget }: { budget: BudgetLike }) {
 	const percent = Math.round((budget.usedSeconds / budget.budgetSeconds) * 100);
 	return (
 		<span
