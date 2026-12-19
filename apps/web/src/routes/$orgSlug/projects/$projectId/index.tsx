@@ -7,7 +7,6 @@ import { Suspense, useDeferredValue } from "react";
 import { z } from "zod";
 
 import { BudgetCard } from "#/components/budget-meter.tsx";
-import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import {
 	EntriesDrilldown,
 	EntriesExport,
@@ -16,8 +15,8 @@ import {
 } from "#/components/reports/entries-drilldown.tsx";
 import { periodSearch } from "#/components/reports/search.ts";
 import { FigurePending, PeriodPicker } from "#/components/reports/shared.tsx";
+import { ListLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Page } from "#/components/ui/page-header.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { useToday } from "#/hooks/use-today.ts";
@@ -58,6 +57,7 @@ export const Route = createFileRoute("/$orgSlug/projects/$projectId/")({
 			),
 			context.queryClient.ensureQueryData(myAccessQuery(params.orgSlug)),
 		]),
+	pendingComponent: ListLoadingSkeleton,
 	component: ProjectPage,
 });
 
@@ -104,9 +104,7 @@ function ProjectPage() {
 		: undefined;
 
 	return (
-		<Page>
-			<ProjectHub orgSlug={orgSlug} projectId={projectId} current="overview" />
-
+		<>
 			<ProjectBudget orgSlug={orgSlug} projectId={projectId} />
 
 			{!access.canView ? (
@@ -189,7 +187,7 @@ function ProjectPage() {
 					</p>
 				</>
 			)}
-		</Page>
+		</>
 	);
 }
 

@@ -20,9 +20,9 @@ import {
 	budgetFieldsSchema,
 } from "#/components/projects/budget-fields.tsx";
 import { ProjectGithubRepos } from "#/components/projects/project-github-repos.tsx";
-import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
+import { ListLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -45,7 +45,7 @@ import {
 } from "#/components/ui/form.tsx";
 import { InputGroup, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Page, PageSection } from "#/components/ui/page-header.tsx";
+import { PageSection } from "#/components/ui/page-header.tsx";
 import {
 	Select,
 	SelectContent,
@@ -132,6 +132,7 @@ export const Route = createFileRoute("/$orgSlug/projects/$projectId/settings")({
 			),
 			context.queryClient.ensureQueryData(clientsQuery(params.orgSlug)),
 		]),
+	pendingComponent: ListLoadingSkeleton,
 	component: SettingsPage,
 });
 
@@ -249,18 +250,11 @@ function SettingsPage() {
 			toast.error(error.message ?? "Could not change the project's status"),
 	});
 
-	const hub = (
-		<ProjectHub orgSlug={orgSlug} projectId={projectId} current="settings" />
-	);
-
 	if (!access.canManageSettings) {
 		return (
-			<Page>
-				{hub}
-				<p className="max-w-[62ch] text-base text-muted-foreground">
-					The settings are managed by the project's PMs.
-				</p>
-			</Page>
+			<p className="max-w-[62ch] text-base text-muted-foreground">
+				The settings are managed by the project's PMs.
+			</p>
 		);
 	}
 
@@ -270,202 +264,171 @@ function SettingsPage() {
 	const dirty = form.formState.isDirty;
 
 	return (
-		<Page>
-			{hub}
-			<Form {...form}>
-				<form onSubmit={form.handleSubmit((values) => save.mutate(values))}>
-					<PageSection title="Icon">
-						<FormField
-							control={form.control}
-							name="icon"
-							render={({ field }) => (
-								<FormItem>
-									<div className="flex items-center gap-4">
-										<ProjectIcon
-											icon={field.value}
-											name={nameNow || project.name}
-											size="lg"
+		<Form {...form}>
+			<form onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+				{/* The tab row above already draws the line. */}
+				<PageSection title="Icon" className="mt-0 border-t-0 pt-0">
+					<FormField
+						control={form.control}
+						name="icon"
+						render={({ field }) => (
+							<FormItem>
+								<div className="flex items-center gap-4">
+									<ProjectIcon
+										icon={field.value}
+										name={nameNow || project.name}
+										size="lg"
+									/>
+									<div>
+										<ProjectIconPicker
+											value={field.value}
+											onChange={field.onChange}
+											recent={recentIcons}
+											trigger={
+												<Button type="button" variant="outline">
+													{field.value ? "Change icon…" : "Choose an icon…"}
+												</Button>
+											}
 										/>
-										<div>
-											<ProjectIconPicker
-												value={field.value}
-												onChange={field.onChange}
-												recent={recentIcons}
-												trigger={
-													<Button type="button" variant="outline">
-														{field.value ? "Change icon…" : "Choose an icon…"}
-													</Button>
-												}
-											/>
-											<p className="mt-1.5 text-xs text-muted-foreground">
-												{isUploadedFile(field.value)
-													? "An uploaded image."
-													: field.value
-														? "An emoji."
-														: "No icon — the first letter of the name."}
-											</p>
-										</div>
+										<p className="mt-1.5 text-xs text-muted-foreground">
+											{isUploadedFile(field.value)
+												? "An uploaded image."
+												: field.value
+													? "An emoji."
+													: "No icon — the first letter of the name."}
+										</p>
 									</div>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</PageSection>
+								</div>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</PageSection>
 
-					<PageSection
-						title="Details"
-						description="The name and code appear as [CODE] Name everywhere."
-					>
-						<div className="grid max-w-2xl gap-4">
-							<div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-								<FormField
-									control={form.control}
-									name="name"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel required>Name</FormLabel>
-											<InputGroup>
-												<FormControl>
-													<InputGroupInput
-														maxLength={NAME_MAX_LENGTH}
-														{...field}
-													/>
-												</FormControl>
-												<FormMessage />
-											</InputGroup>
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="code"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Code</FormLabel>
+				<PageSection
+					title="Details"
+					description="The name and code appear as [CODE] Name everywhere."
+				>
+					<div className="grid max-w-2xl gap-4">
+						<div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel required>Name</FormLabel>
+										<InputGroup>
 											<FormControl>
-												<Input
-													className="mono"
-													placeholder="VINW"
-													maxLength={CODE_MAX_LENGTH}
+												<InputGroupInput
+													maxLength={NAME_MAX_LENGTH}
 													{...field}
 												/>
 											</FormControl>
 											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<div className="grid items-start gap-4 sm:grid-cols-2">
+										</InputGroup>
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="code"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Code</FormLabel>
+										<FormControl>
+											<Input
+												className="mono"
+												placeholder="VINW"
+												maxLength={CODE_MAX_LENGTH}
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+						<div className="grid items-start gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="clientId"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel required>Client</FormLabel>
+										<Select
+											value={field.value}
+											onValueChange={field.onChange}
+											items={clients.map((c) => ({
+												value: c.id,
+												label: c.name,
+											}))}
+										>
+											<FormControl>
+												<SelectTrigger className="w-full">
+													<SelectValue />
+													<FormMessage aria-hidden />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{clients.map((c) => (
+													<SelectItem key={c.id} value={c.id}>
+														{c.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="type"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel required>Type</FormLabel>
+										<Select
+											value={field.value}
+											onValueChange={field.onChange}
+											items={PROJECT_TYPES.map((t) => ({
+												value: t.value,
+												label: t.label,
+											}))}
+										>
+											<FormControl>
+												<SelectTrigger className="w-full">
+													<SelectValue />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{PROJECT_TYPES.map((t) => (
+													<SelectItem key={t.value} value={t.value}>
+														{t.label}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<p className="text-sm text-muted-foreground">
+											{PROJECT_TYPES.find((t) => t.value === field.value)?.hint}
+										</p>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+						<BudgetFields />
+						{typeNow === "fixed_scope" && (
+							<div className="grid gap-4 border-t pt-3.5">
 								<FormField
 									control={form.control}
-									name="clientId"
+									name="budgetAmount"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel required>Client</FormLabel>
-											<Select
-												value={field.value}
-												onValueChange={field.onChange}
-												items={clients.map((c) => ({
-													value: c.id,
-													label: c.name,
-												}))}
-											>
-												<FormControl>
-													<SelectTrigger className="w-full">
-														<SelectValue />
-														<FormMessage aria-hidden />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{clients.map((c) => (
-														<SelectItem key={c.id} value={c.id}>
-															{c.name}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="type"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel required>Type</FormLabel>
-											<Select
-												value={field.value}
-												onValueChange={field.onChange}
-												items={PROJECT_TYPES.map((t) => ({
-													value: t.value,
-													label: t.label,
-												}))}
-											>
-												<FormControl>
-													<SelectTrigger className="w-full">
-														<SelectValue />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{PROJECT_TYPES.map((t) => (
-														<SelectItem key={t.value} value={t.value}>
-															{t.label}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-											<p className="text-sm text-muted-foreground">
-												{
-													PROJECT_TYPES.find((t) => t.value === field.value)
-														?.hint
-												}
-											</p>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<BudgetFields />
-							{typeNow === "fixed_scope" && (
-								<div className="grid gap-4 border-t pt-3.5">
-									<FormField
-										control={form.control}
-										name="budgetAmount"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Budget, amount</FormLabel>
-												<InputGroup>
-													<FormControl>
-														<InputGroupInput
-															inputMode="decimal"
-															placeholder="e.g. 32000"
-															{...field}
-															value={field.value ?? ""}
-														/>
-													</FormControl>
-													<FormMessage />
-												</InputGroup>
-												<p className="text-sm text-muted-foreground">
-													The project page shows how much of it is used, in
-													proportion to the hours.
-												</p>
-											</FormItem>
-										)}
-									/>
-								</div>
-							)}
-							{typeNow === "hourly" && (
-								<FormField
-									control={form.control}
-									name="hourlyPrice"
-									render={({ field }) => (
-										<FormItem className="border-t pt-3.5">
-											<FormLabel>Hourly price</FormLabel>
+											<FormLabel>Budget, amount</FormLabel>
 											<InputGroup>
 												<FormControl>
 													<InputGroupInput
 														inputMode="decimal"
-														placeholder="e.g. 85"
+														placeholder="e.g. 32000"
 														{...field}
 														value={field.value ?? ""}
 													/>
@@ -473,96 +436,122 @@ function SettingsPage() {
 												<FormMessage />
 											</InputGroup>
 											<p className="text-sm text-muted-foreground">
-												Visible to this project's PMs and admins only.
+												The project page shows how much of it is used, in
+												proportion to the hours.
 											</p>
 										</FormItem>
 									)}
 								/>
-							)}
-						</div>
-					</PageSection>
-
-					{isAdmin && (
-						<PageSection
-							title="GitHub repositories"
-							description="Commits on a linked repository attach to the day's entry on this project."
-						>
-							<ProjectGithubRepos
-								projectId={projectId}
-								projectName={project.name}
-								orgSlug={orgSlug}
-								className="max-w-2xl"
+							</div>
+						)}
+						{typeNow === "hourly" && (
+							<FormField
+								control={form.control}
+								name="hourlyPrice"
+								render={({ field }) => (
+									<FormItem className="border-t pt-3.5">
+										<FormLabel>Hourly price</FormLabel>
+										<InputGroup>
+											<FormControl>
+												<InputGroupInput
+													inputMode="decimal"
+													placeholder="e.g. 85"
+													{...field}
+													value={field.value ?? ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</InputGroup>
+										<p className="text-sm text-muted-foreground">
+											Visible to this project's PMs and admins only.
+										</p>
+									</FormItem>
+								)}
 							/>
-						</PageSection>
-					)}
+						)}
+					</div>
+				</PageSection>
 
+				{isAdmin && (
 					<PageSection
-						title={archived ? "Restore" : "Archive"}
-						description={
-							archived
-								? "Restoring puts the project back in the pickers and in “Active projects only”."
-								: "Archiving hides the project from the pickers and from “Active projects only”. Nothing is deleted; its history stays in every report, and it can be restored at any time."
-						}
+						title="GitHub repositories"
+						description="Commits on a linked repository attach to the day's entry on this project."
 					>
-						<AlertDialog>
-							<AlertDialogTrigger
-								render={
-									<Button
-										type="button"
-										variant="outline"
-										className={archived ? undefined : "hover:text-destructive"}
-										disabled={status.isPending}
-									/>
-								}
-							>
-								{archived ? "Restore project" : "Archive project…"}
-							</AlertDialogTrigger>
-							<AlertDialogContent>
-								<AlertDialogHeader>
-									<AlertDialogTitle>
-										{archived
-											? `Restore ${project.name}?`
-											: `Archive ${project.name}?`}
-									</AlertDialogTitle>
-									<AlertDialogDescription>
-										{archived
-											? "People assigned to it can log time on it again."
-											: "Nobody can log more time on it until it is restored. Everything already logged stays where it is."}
-									</AlertDialogDescription>
-								</AlertDialogHeader>
-								<AlertDialogFooter>
-									<AlertDialogCancel>Cancel</AlertDialogCancel>
-									<AlertDialogAction
-										variant={archived ? "default" : "destructive"}
-										onClick={() => status.mutate()}
-									>
-										{archived ? "Restore" : "Archive"}
-									</AlertDialogAction>
-								</AlertDialogFooter>
-							</AlertDialogContent>
-						</AlertDialog>
+						<ProjectGithubRepos
+							projectId={projectId}
+							projectName={project.name}
+							orgSlug={orgSlug}
+							className="max-w-2xl"
+						/>
 					</PageSection>
+				)}
 
-					{dirty && (
-						<div className="sticky bottom-4 mt-7 flex max-w-2xl items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-[var(--shadow-pop)]">
-							<span className="mr-auto text-sm text-muted-foreground">
-								Unsaved changes
-							</span>
-							<Button
-								type="button"
-								variant="ghost"
-								onClick={() => form.reset()}
-								disabled={save.isPending}
-							>
-								Discard
-							</Button>
-							<Button type="submit" disabled={save.isPending}>
-								{save.isPending ? "Saving…" : "Save changes"}
-							</Button>
-						</div>
-					)}
-				</form>
-			</Form>
-		</Page>
+				<PageSection
+					title={archived ? "Restore" : "Archive"}
+					description={
+						archived
+							? "Restoring puts the project back in the pickers and in “Active projects only”."
+							: "Archiving hides the project from the pickers and from “Active projects only”. Nothing is deleted; its history stays in every report, and it can be restored at any time."
+					}
+				>
+					<AlertDialog>
+						<AlertDialogTrigger
+							render={
+								<Button
+									type="button"
+									variant="outline"
+									className={archived ? undefined : "hover:text-destructive"}
+									disabled={status.isPending}
+								/>
+							}
+						>
+							{archived ? "Restore project" : "Archive project…"}
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>
+									{archived
+										? `Restore ${project.name}?`
+										: `Archive ${project.name}?`}
+								</AlertDialogTitle>
+								<AlertDialogDescription>
+									{archived
+										? "People assigned to it can log time on it again."
+										: "Nobody can log more time on it until it is restored. Everything already logged stays where it is."}
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Cancel</AlertDialogCancel>
+								<AlertDialogAction
+									variant={archived ? "default" : "destructive"}
+									onClick={() => status.mutate()}
+								>
+									{archived ? "Restore" : "Archive"}
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				</PageSection>
+
+				{dirty && (
+					<div className="sticky bottom-4 mt-7 flex max-w-2xl items-center gap-3 rounded-lg border bg-background px-4 py-3 shadow-[var(--shadow-pop)]">
+						<span className="mr-auto text-sm text-muted-foreground">
+							Unsaved changes
+						</span>
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => form.reset()}
+							disabled={save.isPending}
+						>
+							Discard
+						</Button>
+						<Button type="submit" disabled={save.isPending}>
+							{save.isPending ? "Saving…" : "Save changes"}
+						</Button>
+					</div>
+				)}
+			</form>
+		</Form>
 	);
 }

@@ -12,7 +12,6 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { PersonAvatar } from "#/components/person-avatar.tsx";
-import { ProjectHub } from "#/components/projects/project-hub.tsx";
 import {
 	byNumber,
 	byText,
@@ -20,6 +19,7 @@ import {
 	SortHead,
 	toggleSort,
 } from "#/components/reports/shared.tsx";
+import { ListLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Combobox,
@@ -31,7 +31,7 @@ import {
 	ComboboxTrigger,
 	ComboboxValue,
 } from "#/components/ui/combobox.tsx";
-import { Page, SettingList, SettingRow } from "#/components/ui/page-header.tsx";
+import { SettingList, SettingRow } from "#/components/ui/page-header.tsx";
 import {
 	Select,
 	SelectContent,
@@ -89,6 +89,7 @@ export const Route = createFileRoute("/$orgSlug/projects/$projectId/team")({
 		context.queryClient.ensureQueryData(
 			projectQuery(params.orgSlug, params.projectId),
 		),
+	pendingComponent: ListLoadingSkeleton,
 	component: TeamPage,
 });
 
@@ -117,24 +118,16 @@ function TeamPage() {
 	const { data: project } = useSuspenseQuery(projectQuery(orgSlug, projectId));
 	const access = projectPageAccess(isAdmin, project.myRole);
 
-	const hub = (
-		<ProjectHub orgSlug={orgSlug} projectId={projectId} current="team" />
-	);
-
 	if (!access.canManageTeam) {
 		return (
-			<Page>
-				{hub}
-				<p className="max-w-[62ch] text-base text-muted-foreground">
-					The team is managed by the project's team leads and PMs.
-				</p>
-			</Page>
+			<p className="max-w-[62ch] text-base text-muted-foreground">
+				The team is managed by the project's team leads and PMs.
+			</p>
 		);
 	}
 
 	return (
-		<Page>
-			{hub}
+		<>
 			<p className="mb-5 max-w-[62ch] text-sm text-muted-foreground">
 				A Team Lead here runs the project as a PM does.
 			</p>
@@ -150,7 +143,7 @@ function TeamPage() {
 				isAdmin={isAdmin}
 				heldRole={project.myRole}
 			/>
-		</Page>
+		</>
 	);
 }
 
