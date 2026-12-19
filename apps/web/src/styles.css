@@ -2825,6 +2825,12 @@ html {
   padding-top: 0;
 }
 
+/* A stat band that follows the project tabs shares the tab row's line. Unlayered
+ * for the reason above. */
+[data-slot='hub-tabs'] + [data-slot='stat-tiles'] {
+  border-top-width: 0;
+}
+
 /* The Rewind row in the sidebar grows into the story, and shrinks back on
  * close (`viewTransition` in `app-sidebar.tsx` and the route's `useClose`).
  * The name is CSS, not React state: the browser reads it at each capture, and
