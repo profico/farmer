@@ -61,55 +61,55 @@ export function BudgetFields() {
 					Monthly, the sum of the shares
 				</p>
 			) : (
-			<div className="grid grid-cols-2 items-start gap-4">
-				<FormField
-					control={control}
-					name="budgetHours"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Budget, hours</FormLabel>
-							<InputGroup>
-								<FormControl>
-									<InputGroupInput
-										inputMode="decimal"
-										placeholder="e.g. 400"
-										{...field}
-										value={field.value ?? ""}
-									/>
-								</FormControl>
-								<FormMessage />
-							</InputGroup>
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={control}
-					name="budgetCadence"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Budget covers</FormLabel>
-							<Select
-								value={field.value}
-								onValueChange={field.onChange}
-								items={CADENCES}
-							>
-								<FormControl>
-									<SelectTrigger className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-								</FormControl>
-								<SelectContent>
-									{CADENCES.map((c) => (
-										<SelectItem key={c.value} value={c.value}>
-											{c.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</FormItem>
-					)}
-				/>
-			</div>
+				<div className="grid grid-cols-2 items-start gap-4">
+					<FormField
+						control={control}
+						name="budgetHours"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Budget, hours</FormLabel>
+								<InputGroup>
+									<FormControl>
+										<InputGroupInput
+											inputMode="decimal"
+											placeholder="e.g. 400"
+											{...field}
+											value={field.value ?? ""}
+										/>
+									</FormControl>
+									<FormMessage />
+								</InputGroup>
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={control}
+						name="budgetCadence"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Budget covers</FormLabel>
+								<Select
+									value={field.value}
+									onValueChange={field.onChange}
+									items={CADENCES}
+								>
+									<FormControl>
+										<SelectTrigger className="w-full">
+											<SelectValue />
+										</SelectTrigger>
+									</FormControl>
+									<SelectContent>
+										{CADENCES.map((c) => (
+											<SelectItem key={c.value} value={c.value}>
+												{c.label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</FormItem>
+						)}
+					/>
+				</div>
 			)}
 			<FormField
 				control={control}

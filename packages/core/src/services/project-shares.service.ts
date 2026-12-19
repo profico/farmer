@@ -100,7 +100,10 @@ export const agreedSecondsByProject = async (
 		[...new Set(people.map((p) => p.userId))],
 	);
 	for (const p of people) {
-		const share = resolveShare(byLine.get(`${p.projectId}|${p.userId}`) ?? [], month);
+		const share = resolveShare(
+			byLine.get(`${p.projectId}|${p.userId}`) ?? [],
+			month,
+		);
 		const agreed = agreedSecondsOf(
 			expected.get(p.userId) ?? null,
 			share?.sharePct ?? null,
