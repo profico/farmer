@@ -53,6 +53,7 @@ function Table({
 	return (
 		<div
 			data-slot="table-container"
+			data-bleed={bleed || undefined}
 			className={cn(
 				"relative",
 				!stickyHeader && "overflow-x-auto",

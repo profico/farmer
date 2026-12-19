@@ -105,16 +105,16 @@ export function PageColumn({
 }
 
 /**
- * The header a screen opens with: an optional eyebrow line, the serif title
- * under it, and optionally a line of lede.
+ * The header a screen opens with: an optional eyebrow line, the title under
+ * it, and optionally a line of lede.
  *
- * The eyebrow row holds `action` at its far right, so the title begins at the
- * same height whether or not the screen has one, and a control never moves as
- * you walk through the sidebar.
+ * `action` sits at the far right of the title row. The row keeps the height
+ * of a button with or without one, so the lede starts at the same place on
+ * every screen.
  *
  * An eyebrow carries live context or a way back: a date, a period, a count, a
- * return link. It is never a static label. With neither an eyebrow nor an
- * action the row is dropped and the title opens the header.
+ * return link. It is never a static label. Without one, the title opens the
+ * header.
  *
  * The header owns the gap under itself (`mb-7`, the same 1.75rem as between
  * two `PageSection`s), and no caller may set it. Every screen must open with
@@ -139,18 +139,13 @@ export function PageHeader({
 	/** Layout only — never a margin. See the note above. */
 	className?: string;
 }) {
-	const hasRow = eyebrow != null || action != null;
 	return (
 		<header className={cn("mb-7", className)}>
-			{/* min-h holds the row open on screens with no action, so a missing
-			    button can't pull the title up a line. */}
-			{hasRow && (
-				<div className="section-head min-h-3.5">
-					<div className="eyebrow-lg">{eyebrow}</div>
-					{action}
-				</div>
-			)}
-			<h1 className={cn("h1", hasRow && "mt-4")}>{title}</h1>
+			{eyebrow != null && <div className="eyebrow-lg mb-3">{eyebrow}</div>}
+			<div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+				<h1 className="h1">{title}</h1>
+				{action}
+			</div>
 			{lede && <p className="lede mt-2 max-w-[62ch]">{lede}</p>}
 		</header>
 	);
