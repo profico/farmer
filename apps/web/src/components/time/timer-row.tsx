@@ -5,7 +5,7 @@ import {
 	StopIcon,
 	TrashIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -15,6 +15,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useTimer } from "#/hooks/use-timer.ts";
 import { formatDateKeyShort } from "#/lib/format-date.ts";
+import { onStopTimer } from "#/lib/timer-events.ts";
 import { cn } from "#/lib/utils.ts";
 
 import {
@@ -127,6 +128,13 @@ function TimerCardBody({
 		if (!timer.paused) pause.mutate();
 		setStopOpen(true);
 	};
+	// The command bar's "Stop the timer". Registered once; the ref keeps the
+	// latest `openStop`.
+	const openStopRef = useRef(openStop);
+	useEffect(() => {
+		openStopRef.current = openStop;
+	});
+	useEffect(() => onStopTimer(() => openStopRef.current()), []);
 
 	return (
 		<>

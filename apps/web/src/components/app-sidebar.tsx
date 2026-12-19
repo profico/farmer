@@ -6,20 +6,19 @@ import {
 	CaretUpDownIcon,
 	ChatCircleDotsIcon,
 	GithubLogoIcon,
+	MagnifyingGlassIcon,
 	MoonIcon,
 	RewindIcon,
 	SignOutIcon,
 	SunIcon,
 	UserSwitchIcon,
 } from "@phosphor-icons/react";
-import { usePostHog } from "@posthog/react";
 import { useQuery } from "@tanstack/react-query";
 import {
 	Link,
 	useLocation,
 	useNavigate,
 	useRouteContext,
-	useRouter,
 } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
 import type { Survey } from "posthog-js";
@@ -30,6 +29,7 @@ import { AskShortcutHint } from "#/components/assistant/ask-assistant.tsx";
 import { ReopenRailButton } from "#/components/assistant/assistant-rail.tsx";
 import { ConversationList } from "#/components/assistant/chat-rail.tsx";
 import { useRailReopenRow } from "#/components/assistant/rail-state.ts";
+import { useCommandBar } from "#/components/command-bar.tsx";
 import { ContributorsCard } from "#/components/contributors-card.tsx";
 import {
 	FeedbackDialog,
@@ -62,7 +62,6 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useToday } from "#/hooks/use-today.ts";
 import { useUnfiledCount } from "#/hooks/use-unfiled-count.ts";
-import { authClient } from "#/lib/auth-client.ts";
 import { stopImpersonating } from "#/lib/impersonation.ts";
 import { githubLinks } from "#/lib/links.ts";
 import { easeOut } from "#/lib/motion.ts";
@@ -84,9 +83,9 @@ import {
 } from "#/lib/nav-items.ts";
 import { REWIND_GRADIENT, useRewindSeen } from "#/lib/rewind-entry.ts";
 import { useTheme } from "#/lib/theme.ts";
+import { useSignOut } from "#/lib/use-sign-out.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
-import { forgetEntered } from "#/queries/entered.ts";
 
 /**
  * The shell's left edge: a NAV column that names the sections, and a PANEL
@@ -346,12 +345,6 @@ export function AppSidebar({
 								<span className="min-w-0 flex-1 truncate text-base">
 									{item.label}
 								</span>
-								{item.to === ASSISTANT_ITEM.to && (
-									// The reopen button takes this place.
-									<span hidden={reopen}>
-										<AskShortcutHint />
-									</span>
-								)}
 								{badge !== undefined && badge > 0 && (
 									<Badge
 										variant="secondary"
@@ -470,6 +463,7 @@ export function AppSidebar({
 								"scroll-fade mt-1 flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden px-2",
 							)}
 						>
+							<SearchRow collapsed={collapsed} />
 							{navItems.map((item) =>
 								navRow(
 									item,
@@ -749,6 +743,35 @@ const navRowBase =
  * transition is silently dropped and the element snaps.
  */
 const navRowClass = `${navRowBase} transition-[color,transform] duration-(--dur-base)`;
+
+/** Opens the command bar. A row like the others, so it folds to its icon. */
+function SearchRow({ collapsed }: { collapsed: boolean }) {
+	const openCommandBar = useCommandBar();
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						type="button"
+						onClick={() => openCommandBar(true)}
+						aria-label="Search"
+						aria-keyshortcuts="Control+K Meta+K"
+						className={cn(navRowClass, "text-left")}
+					>
+						<MagnifyingGlassIcon className="relative size-4.5 shrink-0" />
+						<span className="nav-label">
+							<span className="min-w-0 flex-1 truncate text-base">Search</span>
+							<AskShortcutHint />
+						</span>
+					</button>
+				}
+			/>
+			<TooltipContent side="right" sideOffset={8} hidden={!collapsed}>
+				Search
+			</TooltipContent>
+		</Tooltip>
+	);
+}
 
 /**
  * "You are not you" — the one row in the column that is a warning.
@@ -1072,21 +1095,13 @@ function UserMenu({
 	/** The new issue link, or null when the sidebar row already is that link. */
 	githubIssueUrl: string | null;
 }) {
-	const router = useRouter();
-	const posthog = usePostHog();
+	const handleLogout = useSignOut();
 	const { theme, toggle } = useTheme();
 	// Shows the theme you'd get by choosing it, not the one you're in: the item
 	// is a destination, and "Light mode" on a light page is a statement of the
 	// obvious.
 	const nextTheme = theme === "dark" ? "light" : "dark";
 	const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon;
-
-	const handleLogout = async () => {
-		await authClient.signOut();
-		posthog.reset();
-		forgetEntered(router.options.context.queryClient);
-		await router.invalidate();
-	};
 
 	return (
 		<DropdownMenu>

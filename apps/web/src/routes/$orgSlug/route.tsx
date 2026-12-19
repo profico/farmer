@@ -12,6 +12,7 @@ import { AppSidebar } from "#/components/app-sidebar.tsx";
 import { AskAssistantProvider } from "#/components/assistant/ask-assistant.tsx";
 import { AssistantRail } from "#/components/assistant/assistant-rail.tsx";
 import { AssistantRunsProvider } from "#/components/assistant/assistant-runs.tsx";
+import { CommandBarProvider } from "#/components/command-bar.tsx";
 import { Field } from "#/components/field.tsx";
 import { MobileTabBar } from "#/components/mobile-tab-bar.tsx";
 import { AppShellLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
@@ -223,44 +224,53 @@ function OrgLayout() {
 				weekStartsOn={organization.weekStartsOn}
 				available={assistantAvailable}
 			>
-				{/* Outside the frame on purpose: SidebarProvider's element IS
+				<CommandBarProvider
+					orgSlug={organization.slug}
+					userId={session.user.id}
+					isAdmin={isAdmin}
+					isPlatformAdmin={isPlatformAdmin}
+					assistantAvailable={assistantAvailable}
+					singleOrg={singleOrg}
+				>
+					{/* Outside the frame on purpose: SidebarProvider's element IS
 			    `.app-frame`, so anything inside it is a flex child of the two
 			    islands. The field is a fixed sibling painted behind them. */}
-				<Field timezone={organization.timezone} />
-				<SidebarProvider>
-					<AppSidebar
-						orgSlug={organization.slug}
-						organizationName={organization.name}
-						organizationLogo={organization.logo}
-						isAdmin={isAdmin}
-						isPlatformAdmin={isPlatformAdmin}
-						userName={session.user.name}
-						userEmail={session.user.email}
-						userImage={session.user.image ?? null}
-						singleOrg={singleOrg}
-						assistantAvailable={assistantAvailable}
-						timezone={organization.timezone}
-						impersonating={impersonating}
-					/>
-					<SidebarInset>
-						<Outlet />
-					</SidebarInset>
-					<AssistantRail
-						orgSlug={organization.slug}
-						timezone={organization.timezone}
-						assistantAvailable={assistantAvailable}
-					/>
-					<MobileTabBar
-						orgSlug={organization.slug}
-						isAdmin={isAdmin}
-						isPlatformAdmin={isPlatformAdmin}
-						userName={session.user.name}
-						userEmail={session.user.email}
-						userImage={session.user.image ?? null}
-						assistantAvailable={assistantAvailable}
-						timezone={organization.timezone}
-					/>
-				</SidebarProvider>
+					<Field timezone={organization.timezone} />
+					<SidebarProvider>
+						<AppSidebar
+							orgSlug={organization.slug}
+							organizationName={organization.name}
+							organizationLogo={organization.logo}
+							isAdmin={isAdmin}
+							isPlatformAdmin={isPlatformAdmin}
+							userName={session.user.name}
+							userEmail={session.user.email}
+							userImage={session.user.image ?? null}
+							singleOrg={singleOrg}
+							assistantAvailable={assistantAvailable}
+							timezone={organization.timezone}
+							impersonating={impersonating}
+						/>
+						<SidebarInset>
+							<Outlet />
+						</SidebarInset>
+						<AssistantRail
+							orgSlug={organization.slug}
+							timezone={organization.timezone}
+							assistantAvailable={assistantAvailable}
+						/>
+						<MobileTabBar
+							orgSlug={organization.slug}
+							isAdmin={isAdmin}
+							isPlatformAdmin={isPlatformAdmin}
+							userName={session.user.name}
+							userEmail={session.user.email}
+							userImage={session.user.image ?? null}
+							assistantAvailable={assistantAvailable}
+							timezone={organization.timezone}
+						/>
+					</SidebarProvider>
+				</CommandBarProvider>
 			</AskAssistantProvider>
 		</AssistantRunsProvider>
 	);

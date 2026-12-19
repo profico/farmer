@@ -145,6 +145,9 @@ export type MyAccess = {
 	isLeadSomewhere: boolean;
 	/** Has people on their Team Lead list. */
 	isTeamLead: boolean;
+	/** The people on their Team Lead list: whose entries they may view besides
+	 *  their own. */
+	peopleLed: string[];
 };
 
 // For an admin page's `beforeLoad`, given the role from the `/$orgSlug`
@@ -297,6 +300,7 @@ export const getMyAccess = createServerFn({ method: "GET" })
 			isPmSomewhere: Object.values(projectRoles).includes("pm"),
 			isLeadSomewhere: access.isLeadSomewhere,
 			isTeamLead: access.isTeamLead,
+			peopleLed: access.peopleLed(),
 		};
 	});
 

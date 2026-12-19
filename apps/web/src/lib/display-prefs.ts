@@ -96,7 +96,7 @@ if (!import.meta.env.SSR) {
 	});
 }
 
-const setDisplayPref = (name: DisplayPref, on: boolean) => {
+export const setDisplayPref = (name: DisplayPref, on: boolean) => {
 	const pref = PREFS[name];
 	apply(pref, on);
 	try {
@@ -128,4 +128,22 @@ export function useDisplayPref(name: DisplayPref) {
 		[name],
 	);
 	return [on, set] as const;
+}
+
+const PREF_NAMES = Object.keys(PREFS).filter(
+	(name): name is DisplayPref => name in PREFS,
+);
+
+/** Reads every Display switch through one subscription: `isOn(name)`. For a
+ *  list of switches, where one hook per switch would be a hook in a loop. */
+export function useDisplayPrefReader() {
+	const bits = useSyncExternalStore(
+		subscribe,
+		() => PREF_NAMES.map((name) => (read(PREFS[name]) ? "1" : "0")).join(""),
+		() => "0".repeat(PREF_NAMES.length),
+	);
+	return useCallback(
+		(name: DisplayPref) => bits[PREF_NAMES.indexOf(name)] === "1",
+		[bits],
+	);
 }

@@ -2,7 +2,14 @@ import type { WeekStartsOn } from "@farmer/core/lib/time";
 import { XIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+	createContext,
+	useMemo,
+	useContext,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 
 import { useAssistantActions } from "#/components/assistant/assistant-runs.tsx";
@@ -25,7 +32,7 @@ import { queryKeys } from "#/queries/keys.ts";
 import { projectQuery } from "#/queries/projects.ts";
 import { createConversation } from "#/server/assistant.ts";
 
-// Ask the assistant from any page. The shortcut opens one small dialog. Send
+// Ask the assistant from any page. The command bar opens one small dialog. Send
 // starts a new chat in the run store of the layout, so the answer keeps
 // streaming after the dialog closes.
 
@@ -62,36 +69,48 @@ type ProviderProps = {
 	children: React.ReactNode;
 };
 
+type AskControls = { open: (text?: string) => void; close: () => void };
+
+const AskContext = createContext<AskControls | null>(null);
+
+/** Opens the Ask dialog with the text filled in, or closes it. Null when the
+ *  assistant is off. */
+export const useAsk = () => useContext(AskContext);
+
 export function AskAssistantProvider({
 	available,
 	children,
 	...page
 }: ProviderProps) {
 	const [isOpen, setOpen] = useState(false);
-
-	useEffect(() => {
-		if (!available) return;
-		const onKeyDown = (event: KeyboardEvent) => {
-			const chord = event.metaKey || event.ctrlKey;
-			if (!chord || event.shiftKey || event.altKey || event.isComposing) return;
-			if (event.key.toLowerCase() !== "k") return;
-			event.preventDefault();
-			setOpen((current) => !current);
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [available]);
+	const [initialText, setInitialText] = useState("");
+	const controls = useMemo(
+		() => ({
+			open: (text = "") => {
+				setInitialText(text);
+				setOpen(true);
+			},
+			close: () => setOpen(false),
+		}),
+		[],
+	);
 
 	if (!available) return children;
 	return (
-		<>
+		<AskContext.Provider value={controls}>
 			{children}
-			<AskDialog open={isOpen} onOpenChange={setOpen} {...page} />
-		</>
+			<AskDialog
+				open={isOpen}
+				onOpenChange={setOpen}
+				initialText={initialText}
+				{...page}
+			/>
+		</AskContext.Provider>
 	);
 }
 
 type DialogProps = Omit<ProviderProps, "available" | "children"> & {
+	initialText?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 };
@@ -101,7 +120,7 @@ function AskDialog({ open, onOpenChange, ...page }: DialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			{/* Without it, focus lands on the chip's remove button. */}
-			<DialogContent initialFocus={inputRef}>
+			<DialogContent initialFocus={inputRef} data-ask-dialog="">
 				{/* Mounted only while open, so the field and the chip start fresh. */}
 				<AskForm
 					{...page}
@@ -117,6 +136,7 @@ function AskForm({
 	orgSlug,
 	timezone,
 	weekStartsOn,
+	initialText = "",
 	close,
 	inputRef,
 }: Omit<DialogProps, "open" | "onOpenChange"> & {
@@ -142,7 +162,7 @@ function AskForm({
 		projectName: project?.name,
 	});
 	const [chip, setChip] = useState(true);
-	const [text, setText] = useState("");
+	const [text, setText] = useState(initialText);
 	const [busy, setBusy] = useState(false);
 
 	const send = async () => {
