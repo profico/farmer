@@ -40,16 +40,23 @@ const CommandBarContext = createContext<(open: boolean) => void>(() => {});
 /** Opens or closes the command bar. */
 export const useCommandBar = () => useContext(CommandBarContext);
 
+// A popover has role="dialog" too but is not modal, so it gives way.
+const MODAL =
+	'[role="dialog"]:not([data-closed]):not([data-slot="popover-content"]), [role="alertdialog"]:not([data-closed])';
+
 /** The topmost modal dialog on screen: the bar, the Ask dialog or another. */
 function openModal(): "bar" | "ask" | "other" | null {
-	const all = document.querySelectorAll(
-		'[role="dialog"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
-	);
+	const all = document.querySelectorAll(MODAL);
 	const top = all.item(all.length - 1);
 	if (!top) return null;
 	if (top.hasAttribute("data-command-bar")) return "bar";
 	return top.hasAttribute("data-ask-dialog") ? "ask" : "other";
 }
+
+/** What is typed in the Ask dialog's field. */
+const askDraft = () =>
+	document.querySelector<HTMLInputElement>("[data-ask-dialog] input")?.value ??
+	"";
 
 const isBarChord = (event: KeyboardEvent) =>
 	(event.metaKey || event.ctrlKey) &&
@@ -63,6 +70,7 @@ export function CommandBarProvider({
 	...audience
 }: Audience & { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
+	const [seed, setSeed] = useState("");
 	const close = useCallback(() => setOpen(false), []);
 	const ask = useAsk();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -87,6 +95,9 @@ export function CommandBarProvider({
 			// Another dialog keeps the keys it has; the Ask dialog gives way.
 			if (modal === "other") return;
 			event.preventDefault();
+			if (event.repeat) return;
+			// The Ask draft moves into the bar's field.
+			setSeed(modal === "ask" ? askDraft() : "");
 			if (modal === "ask") ask?.close();
 			setOpen(modal === "ask" ? true : (current) => !current);
 		};
@@ -104,7 +115,12 @@ export function CommandBarProvider({
 					initialFocus={inputRef}
 					data-command-bar=""
 				>
-					<CommandBody audience={stable} close={close} inputRef={inputRef} />
+					<CommandBody
+						audience={stable}
+						close={close}
+						inputRef={inputRef}
+						initialQuery={seed}
+					/>
 				</DialogContent>
 			</Dialog>
 		</CommandBarContext.Provider>
@@ -172,6 +188,14 @@ const optionId = (index: number) => `command-bar-option-${index}`;
 const groupId = (group: string) =>
 	`command-bar-group-${group.toLowerCase().replaceAll(" ", "-")}`;
 
+/** Home and End belong to the caret while there is text, unless Ctrl or Meta
+ *  asks for the list. */
+const keepsCaret = (event: React.KeyboardEvent, query: string) =>
+	(event.key === "Home" || event.key === "End") &&
+	query !== "" &&
+	!event.ctrlKey &&
+	!event.metaKey;
+
 /** The text of the status line: the result count, or why there is none. */
 function statusText(matches: number, pending: boolean) {
 	if (matches > 0) return `${matches} ${matches === 1 ? "result" : "results"}`;
@@ -182,14 +206,16 @@ function CommandBody({
 	audience,
 	close,
 	inputRef,
+	initialQuery,
 }: {
 	audience: Audience;
 	close: () => void;
 	inputRef: RefObject<HTMLInputElement | null>;
+	initialQuery: string;
 }) {
 	const ask = useAsk();
 	const { entries, pending } = useEntries(audience, close);
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = useState(initialQuery);
 	const [active, setActive] = useState(0);
 	const [expanded, setExpanded] = useState<Set<string>>(new Set());
 	const [scope, setScope] = useState<Scope | null>(null);
@@ -203,15 +229,24 @@ function CommandBody({
 		openAsk,
 	});
 	const current = Math.min(active, options.length - 1);
-	const matches = options.filter((option) => option.id !== "ask").length;
+	const matches = options.filter(
+		(option) => option.id !== "ask" && !option.id.startsWith("more:"),
+	).length;
 
+	// Every render consumes the flag, so a later hover never scrolls.
 	useEffect(() => {
-		if (!keyboardMove.current) return;
+		const moved = keyboardMove.current;
 		keyboardMove.current = false;
+		if (!moved) return;
 		document
 			.getElementById(optionId(current))
 			?.scrollIntoView({ block: "nearest" });
-	}, [current]);
+	});
+
+	// A new query or scope starts at the top of the list.
+	useEffect(() => {
+		document.getElementById("command-bar-list")?.scrollTo({ top: 0 });
+	}, [query, scope]);
 
 	const enter = (next: Scope | null) => {
 		setScope(next);
@@ -239,6 +274,7 @@ function CommandBody({
 			options[current]?.run();
 			return;
 		}
+		if (keepsCaret(event, query)) return;
 		const target = moveIndex(event.key, current, options.length);
 		if (target === null) return;
 		event.preventDefault();

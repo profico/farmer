@@ -17,7 +17,7 @@ The lists load when the dialog opens. The body mounts only while the dialog is o
 
 - A project row and Overview need `projectPageAccess(...).canView`. Team needs `canManageTeam`. Settings needs `canManageSettings`.
 - A client row needs a project that the reader may view, or admin.
-- A person row needs admin, the reader's own id, or a person on the reader's Team Lead list (`peopleLed` in `getMyAccess`). Reports applies the same rule.
+- A person row needs admin, the reader's own id, or a person on the reader's Team Lead list (`peopleLed` in `getMyAccess`). The row opens the Time report filtered to that person, and that report uses the same rule: the reader and the people the reader leads.
 - A create shortcut needs `canCreateProjects`.
 - The organization rows are left out in single-organization mode.
 
@@ -32,6 +32,6 @@ A project page shows only when the query names the project and adds a word ("acm
 ## Rules
 
 - A shortcut that only opens a page says so in its label ("Go to Clients to add a client"). No page opens its create dialog from the URL.
-- "Stop the timer" shows only while the sidebar timer card is mounted, because the Stop dialog lives there (`lib/timer-events.ts`).
+- "Stop the timer" shows only where the sidebar timer card is mounted, because the Stop dialog lives there (`lib/timer-events.ts`). On a phone the card is not mounted, so the row is not shown.
 - The Display switches are one list in `command-extra-entries.tsx`. Remove a line when its switch leaves Preferences.
-- The assistant row hands the query to the Ask dialog (`useAsk`). Ctrl/Cmd K closes the Ask dialog and opens the bar, and does nothing while any other modal is open.
+- The assistant row hands the query to the Ask dialog (`useAsk`). Ctrl/Cmd K closes the Ask dialog and opens the bar with the Ask draft as the query. It does nothing while any other modal dialog is open. A popover is not a modal, so it gives way.
