@@ -257,7 +257,7 @@ export function PeriodPicker<S extends PeriodSearch>({
 					);
 				}}
 			>
-				<SelectTrigger aria-label="Period" className="h-8 w-28 text-sm">
+				<SelectTrigger aria-label="Period" className="w-28">
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>
@@ -642,7 +642,7 @@ export function ExportMenu({
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				disabled={disabled}
-				render={<Button variant="outline" size="sm" disabled={disabled} />}
+				render={<Button variant="outline" disabled={disabled} />}
 			>
 				Export
 				<CaretDownIcon weight="bold" data-icon="inline-end" />

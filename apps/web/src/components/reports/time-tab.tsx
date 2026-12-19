@@ -187,7 +187,7 @@ export function TimeTab({
 				<ActiveOnlyToggle orgSlug={orgSlug} search={search} />
 				<Suspense
 					fallback={
-						<Button variant="outline" size="sm" disabled>
+						<Button variant="outline" disabled>
 							Export
 						</Button>
 					}
@@ -940,7 +940,7 @@ function DrillHeader({
 				return (
 					<span
 						key={k.kind}
-						className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border pr-1 pl-3 text-sm"
+						className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border pr-1 pl-3 text-[13px]"
 					>
 						<span className="text-muted-foreground">{k.label}</span>
 						<span className="font-medium">

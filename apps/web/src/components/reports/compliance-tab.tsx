@@ -147,7 +147,6 @@ function PingButton({
 	return (
 		<Button
 			variant="outline"
-			size="sm"
 			disabled={recent || ping.isPending}
 			onClick={() => ping.mutate()}
 		>
@@ -220,7 +219,6 @@ function PingEveryoneButton({
 		<>
 			<Button
 				variant="outline"
-				size="sm"
 				disabled={ping.isPending}
 				onClick={() => setOpen(true)}
 			>

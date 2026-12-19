@@ -53,7 +53,7 @@ function RoleSelect({
 				if (picked) onChange(picked.value);
 			}}
 		>
-			<SelectTrigger className="h-8 w-32 text-sm" aria-label={label}>
+			<SelectTrigger className="w-32" aria-label={label}>
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -225,7 +225,7 @@ export function MemberProjectsDialog({
 							value={picked}
 							onValueChange={(next: string | null) => setNewProject(next)}
 						>
-							<SelectTrigger className="h-8 min-w-0 flex-1 text-sm">
+							<SelectTrigger className="min-w-0 flex-1">
 								<SelectValue placeholder="Add a project…" />
 							</SelectTrigger>
 							<SelectContent>

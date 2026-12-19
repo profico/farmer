@@ -112,7 +112,7 @@ export function AbsenceTab({
 			>
 				<Suspense
 					fallback={
-						<Button variant="outline" size="sm" disabled>
+						<Button variant="outline" disabled>
 							Export
 						</Button>
 					}

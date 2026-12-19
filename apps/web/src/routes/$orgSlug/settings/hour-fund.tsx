@@ -113,7 +113,7 @@ function MonthRow({
 			<TableCell className="font-medium">{MONTHS[month - 1]}</TableCell>
 			<TableCell>
 				<Input
-					className="h-8 w-24 mono text-right"
+					className="w-24 mono text-right"
 					inputMode="decimal"
 					placeholder="—"
 					value={text}

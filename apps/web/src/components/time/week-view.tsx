@@ -434,7 +434,7 @@ export function WeekView({
 					orgSlug={orgSlug}
 					defaultDate={weekStart}
 					trigger={
-						<Button variant="outline" size="sm">
+						<Button variant="outline">
 							<UmbrellaSimpleIcon className="size-4" />
 							Time off
 						</Button>
@@ -687,7 +687,7 @@ export function WeekView({
 					existingKeys={new Set(rows.map((r) => r.key))}
 					onAdd={(row) => setDraftRows((current) => [...current, row])}
 					trigger={
-						<Button variant="outline" size="sm">
+						<Button variant="outline">
 							<PlusIcon weight="regular" className="size-4" />
 							Add row
 						</Button>
@@ -697,7 +697,6 @@ export function WeekView({
 				    the more common case, and the one Harvest offers it for. */}
 				<Button
 					variant="outline"
-					size="sm"
 					disabled={copyWeek.isPending}
 					onClick={() => copyWeek.mutate()}
 				>
@@ -781,7 +780,7 @@ function GridCell({
 	return (
 		<Input
 			className={cn(
-				"mono h-8 w-full min-w-20 pl-6 pr-2 text-center text-sm",
+				"mono h-7 w-full min-w-20 pl-6 pr-2 text-center text-sm",
 				// An empty cell is quieter than a filled one, but it is still a box.
 				// Seven days × N rows of full-strength outlines reads as the content
 				// rather than the frame, so the border thins out — it does not

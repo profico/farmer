@@ -56,7 +56,7 @@ export function DateStepper({
 }) {
 	return (
 		<>
-			<div className="flex h-8 w-fit items-center rounded-lg border text-sm">
+			<div className="flex h-7 w-fit items-center rounded-[8px] border text-[13px]">
 				<button
 					type="button"
 					className={cn(

@@ -120,7 +120,7 @@ export function EntriesDrilldown<G extends EntryGroup>({
 							onByChange(picked.id);
 						}}
 					>
-						<SelectTrigger className="h-8 w-32 text-sm">
+						<SelectTrigger className="w-32">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
