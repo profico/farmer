@@ -95,7 +95,7 @@ const SERVICES = {
 		coverage: {
 			recorded: {},
 			exempt: {},
-			reads: ["usage", "usageMany"],
+			reads: ["usage", "usageMany", "series"],
 		},
 	},
 	tasksService: {

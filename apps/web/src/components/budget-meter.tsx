@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
+import {
+	type BudgetSeriesLike,
+	forecastCaption,
+	timePercent,
+} from "#/lib/budget-graph.ts";
 import {
 	type BudgetLike,
 	type BudgetTone,
@@ -77,13 +83,24 @@ export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
 export function BudgetCard({
 	usage,
 	moneyUsed,
+	series,
 }: {
 	usage: BudgetLike;
 	moneyUsed?: string | null;
+	/** The hours for each period. Without it the tiles draw plain bars. */
+	series?: BudgetSeriesLike | null;
 }) {
 	const tone = budgetTone(usage);
 	const over = usage.remainingSeconds < 0;
-	const { pace } = usage;
+	// A total budget with no dates has no schedule to pace against.
+	const pace =
+		usage.pace ??
+		(series && usage.cadence !== "total"
+			? {
+					usedPct: Math.round((usage.usedSeconds / usage.budgetSeconds) * 100),
+					timePct: timePercent(series),
+				}
+			: null);
 	const cells = 1 + (pace ? 1 : 0) + (moneyUsed != null ? 1 : 0);
 	return (
 		// The stats band below draws the line between the two bands.
@@ -111,12 +128,17 @@ export function BudgetCard({
 					</>
 				}
 				caption={
-					over
-						? `${budgetHours(-usage.remainingSeconds)} h over`
-						: `${budgetHours(usage.remainingSeconds)} h left`
+					series
+						? forecastCaption(usage, series)
+						: over
+							? `${budgetHours(-usage.remainingSeconds)} h over`
+							: `${budgetHours(usage.remainingSeconds)} h left`
 				}
 				percent={budgetPercent(usage)}
 				tone={tone}
+				graph={
+					series && <BurnUpGraph usage={usage} series={series} tone={tone} />
+				}
 				className={cells === 1 ? "@xl/page:col-span-2" : undefined}
 			/>
 			{pace && (
@@ -127,8 +149,13 @@ export function BudgetCard({
 							{pace.usedPct}%<Of>of the hours</Of>
 						</>
 					}
-					caption={`${pace.timePct}% of the time has passed`}
+					caption={
+						series
+							? `${pace.timePct}% of the time has passed · bars are hours per ${series.unit}`
+							: `${pace.timePct}% of the time has passed`
+					}
 					percent={pace.timePct}
+					graph={series && <RateGraph usage={usage} series={series} />}
 				/>
 			)}
 			{moneyUsed != null && (

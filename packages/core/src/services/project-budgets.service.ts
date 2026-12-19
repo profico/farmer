@@ -8,10 +8,10 @@ import {
 	budgetWindow,
 } from "../lib/budget-window";
 import { orgTimezone } from "../lib/org-time";
-import { dayKeyInTz } from "../lib/time";
+import { addDaysToKey, datesBetween, dayKeyInTz } from "../lib/time";
 import { ctxAccess } from "./context";
 import { PROJECT_NOT_FOUND_MESSAGE } from "./guards";
-import { ledgerByProject } from "./ledger";
+import { ledgerByDay, ledgerByProject } from "./ledger";
 import type { Ctx } from "./types";
 
 /** The columns the budget arithmetic reads. */
@@ -137,6 +137,74 @@ export const computeBudgetUsage = async (
 	});
 };
 
+export type BudgetSeriesUnit = "day" | "week" | "month";
+
+/** Hours of one project for each period of its budget window, past and
+ *  future, so a chart can draw the whole window. */
+export type BudgetSeries = {
+	unit: BudgetSeriesUnit;
+	today: string;
+	/** `start` is a day key. Future periods hold 0 seconds. */
+	periods: { start: string; seconds: number }[];
+};
+
+const monthIndex = (key: string): number =>
+	Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
+
+const monthStart = (from: string, offset: number): string => {
+	const index = monthIndex(from) + offset;
+	const month = String((index % 12) + 1).padStart(2, "0");
+	return `${String(Math.floor(index / 12)).padStart(4, "0")}-${month}-01`;
+};
+
+// A yearly window is always 12 periods. The first one starts on the anniversary.
+const periodStarts = (
+	unit: BudgetSeriesUnit,
+	from: string,
+	to: string,
+): string[] => {
+	if (unit === "day") return datesBetween(from, to);
+	if (unit === "week") {
+		const count = Math.floor((daysInclusive(from, to) - 1) / 7) + 1;
+		return Array.from({ length: count }, (_, i) => addDaysToKey(from, i * 7));
+	}
+	return Array.from({ length: 12 }, (_, i) =>
+		i === 0 ? from : monthStart(from, i),
+	);
+};
+
+const bucketOf = (
+	unit: BudgetSeriesUnit,
+	from: string,
+	key: string,
+): number => {
+	if (unit === "day") return daysInclusive(from, key) - 1;
+	if (unit === "week") return Math.floor((daysInclusive(from, key) - 1) / 7);
+	return monthIndex(key) - monthIndex(from);
+};
+
+type SeriesSpan = { unit: BudgetSeriesUnit; from: string; to: string };
+
+/** The unit and the span of the series. A total budget starts on the start
+ *  date, else on the first tracked day, and ends on the delivery date, else
+ *  today. */
+const seriesSpan = (
+	row: BudgetProjectRow,
+	window: BudgetWindow,
+	today: string,
+	byDay: Map<string, number>,
+): SeriesSpan => {
+	if (row.budgetCadence === "monthly") return { unit: "day", ...window };
+	if (row.budgetCadence === "yearly") return { unit: "month", ...window };
+	const first = [...byDay.keys()].sort()[0];
+	return {
+		unit: "week",
+		from: row.startDate ?? first ?? today,
+		// Time tracked after the delivery date still counts in the usage.
+		to: [row.deliveryDate ?? today, today].sort().at(-1) ?? today,
+	};
+};
+
 export const projectBudgetsService = {
 	/** The budget meter of one project. Null when it has no hours budget. Any
 	 *  caller who may track on the project, as `projectsService.get` asks. It
@@ -160,6 +228,50 @@ export const projectBudgetsService = {
 			showMoney: (id) => access.canViewProjectMoney(id),
 		});
 		return usage ?? null;
+	},
+
+	/** The hours of one project for each period of its budget window. Same
+	 *  access as `usage`. Null when the project has no hours budget. Read only. */
+	series: async (
+		ctx: Ctx,
+		projectId: string,
+		opts: { now?: Date } = {},
+	): Promise<BudgetSeries | null> => {
+		const access = await ctxAccess(ctx);
+		access.assertCanTrackOn(projectId);
+		const row = await db.query.project.findFirst({
+			where: and(
+				eq(project.id, projectId),
+				eq(project.organizationId, ctx.organizationId),
+			),
+		});
+		if (!row) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
+		if ((row.budgetSeconds ?? 0) <= 0) return null;
+		const tz = await orgTimezone(ctx.organizationId);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const window = budgetWindow(
+			row.budgetCadence,
+			today,
+			row.startDate ?? dayKeyInTz(row.createdAt, tz),
+		);
+		const byDay = await ledgerByDay(ctx, window, "project", {
+			projectIds: [projectId],
+		});
+		const { unit, from, to } = seriesSpan(row, window, today, byDay);
+		const periods = periodStarts(unit, from, to).map((start) => ({
+			start,
+			seconds: 0,
+		}));
+		for (const [key, seconds] of byDay) {
+			// Time before the span (a late start date) goes in the first period.
+			const at = Math.min(
+				Math.max(bucketOf(unit, from, key), 0),
+				periods.length - 1,
+			);
+			const period = periods[at];
+			if (period) period.seconds += seconds;
+		}
+		return { unit, today, periods };
 	},
 
 	/** The budget meters of many projects, one ledger query for each distinct

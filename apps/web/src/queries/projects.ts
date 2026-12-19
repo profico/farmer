@@ -3,6 +3,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import {
 	getProject,
 	getProjectBudget,
+	getProjectBudgetSeries,
 	getProjectOverview,
 	listAssignableMembers,
 	listProjectBudgets,
@@ -78,6 +79,13 @@ export const projectBudgetQuery = (org: string, projectId: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "budget", projectId],
 		queryFn: () => getProjectBudget({ data: projectId }),
+	});
+
+// Under the "budget" key, so the same writes refresh the graph.
+export const projectBudgetSeriesQuery = (org: string, projectId: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budget", "series", projectId],
+		queryFn: () => getProjectBudgetSeries({ data: projectId }),
 	});
 
 export const projectBudgetsQuery = (org: string) =>

@@ -86,6 +86,7 @@ export function StatTile({
 	percent,
 	tone = "neutral",
 	visual,
+	graph,
 	className,
 }: {
 	label: ReactNode;
@@ -97,6 +98,8 @@ export function StatTile({
 	tone?: Tone;
 	/** A 44px picture between the figure and the caption. Replaces the meter. */
 	visual?: ReactNode;
+	/** A strip under the caption, edge to edge. Replaces the meter. */
+	graph?: ReactNode;
 	className?: string;
 }) {
 	// Three answers, not two: a figure with a target draws a fill, a figure whose
@@ -136,7 +139,12 @@ export function StatTile({
 			<div className="mt-2 h-[17px] truncate text-xs text-muted-foreground">
 				{caption}
 			</div>
-			{visual == null && percent !== undefined && (
+			{graph != null && (
+				<div className="-mx-4 -mb-4 mt-3 h-[68px] overflow-hidden sm:-mx-(--stat-tile-px)">
+					{graph}
+				</div>
+			)}
+			{visual == null && graph == null && percent !== undefined && (
 				<div className="mt-3 h-[3px] overflow-hidden rounded-full bg-line2">
 					{shown != null && (
 						<span

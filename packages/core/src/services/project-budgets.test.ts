@@ -172,6 +172,10 @@ beforeAll(async () => {
 		},
 		[],
 	);
+	await addProject("totalNoStart", { budgetSeconds: 10 * HOUR }, [
+		["2026-08-03", 1],
+		["2026-08-12", 2],
+	]);
 	await addProject("noBudget", {}, [["2026-08-01", 1]]);
 	await addProject(
 		"over",
@@ -312,6 +316,81 @@ describe("access", () => {
 			{ now: NOW },
 		);
 		expect(at(asked, 0).usedSeconds).toBe(3 * HOUR);
+	});
+});
+
+describe("series", () => {
+	const seriesOf = async (key: string, userId = PM) =>
+		present(
+			await projectBudgetsService.series(ctx(userId), ids[key] ?? "", {
+				now: NOW,
+			}),
+			key,
+		);
+	const hours = (s: { periods: { seconds: number }[] }) =>
+		s.periods.map((p) => p.seconds / HOUR);
+
+	test("a monthly budget has one period for each day of the month", async () => {
+		const s = await seriesOf("monthly");
+		expect(s.unit).toBe("day");
+		expect(s.today).toBe("2026-08-15");
+		expect(s.periods).toHaveLength(31);
+		expect(at(s.periods, 0).start).toBe("2026-08-01");
+		// 31 July is outside the month.
+		expect(hours(s).filter((h) => h > 0)).toEqual([2, 1]);
+		expect(at(s.periods, 30).seconds).toBe(HOUR);
+	});
+
+	test("a yearly budget has 12 periods from the anniversary", async () => {
+		const s = await seriesOf("yearlyStart");
+		expect(s.unit).toBe("month");
+		expect(s.periods.map((p) => p.start).slice(0, 3)).toEqual([
+			"2026-03-15",
+			"2026-04-01",
+			"2026-05-01",
+		]);
+		expect(s.periods).toHaveLength(12);
+		expect(hours(s)).toEqual([3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
+	});
+
+	test("a total budget runs by week from the start date to today", async () => {
+		const s = await seriesOf("total");
+		expect(s.unit).toBe("week");
+		expect(at(s.periods, 0).start).toBe("2026-01-01");
+		// 1 January to 15 August is 227 days: 33 weeks.
+		expect(s.periods).toHaveLength(33);
+		// The 2019 entry joins the first week, so the sum equals the usage.
+		expect(at(s.periods, 0).seconds).toBe(2 * HOUR);
+		expect(at(s.periods, 1).seconds).toBe(5 * HOUR);
+		expect(at(s.periods, 30).seconds).toBe(3 * HOUR);
+		expect(s.periods.reduce((a, p) => a + p.seconds, 0)).toBe(10 * HOUR);
+	});
+
+	test("a total budget with no start date begins on the first tracked day", async () => {
+		const s = await seriesOf("totalNoStart");
+		expect(at(s.periods, 0).start).toBe("2026-08-03");
+		expect(hours(s)).toEqual([1, 2]);
+	});
+
+	test("a delivery date in the future sets the end", async () => {
+		const s = await seriesOf("pace");
+		// 1 to 31 August: 5 weeks.
+		expect(s.periods).toHaveLength(5);
+		expect(hours(s)).toEqual([10, 0, 0, 0, 0]);
+	});
+
+	test("a project with no budget has no series", async () => {
+		expect(
+			await projectBudgetsService.series(ctx(PM), ids.noBudget ?? "", {
+				now: NOW,
+			}),
+		).toBeNull();
+	});
+
+	test("a caller who may not track on the project is refused", async () => {
+		await expect(
+			projectBudgetsService.series(ctx(MEMBER), ids.stray ?? ""),
+		).rejects.toBeInstanceOf(AccessError);
 	});
 });
 

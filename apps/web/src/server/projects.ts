@@ -156,6 +156,15 @@ export const getProjectBudget = createServerFn({ method: "GET" })
 		return projectBudgetsService.usage(context.ctx, projectId);
 	});
 
+// The hours of one project for each period of its budget window.
+export const getProjectBudgetSeries = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(projectIdInput)
+	.handler(async ({ data: projectId, context }) => {
+		const { projectBudgetsService } = await import("@farmer/core/services");
+		return projectBudgetsService.series(context.ctx, projectId);
+	});
+
 // The meters of every budgeted project the caller may log time on.
 export const listProjectBudgets = createServerFn({ method: "GET" })
 	.middleware([orgMiddleware])

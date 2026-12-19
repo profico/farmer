@@ -30,6 +30,7 @@ import { projectPageAccess } from "#/lib/project-access.ts";
 import { myAccessQuery } from "#/queries/access.ts";
 import {
 	projectBudgetQuery,
+	projectBudgetSeriesQuery,
 	projectMembersQuery,
 	projectOverviewQuery,
 	projectQuery,
@@ -352,8 +353,12 @@ function ProjectBudget({
 	projectId: string;
 }) {
 	const { data } = useQuery(projectBudgetQuery(orgSlug, projectId));
+	const { data: series } = useQuery({
+		...projectBudgetSeriesQuery(orgSlug, projectId),
+		enabled: data != null,
+	});
 	if (!data) return null;
-	return <BudgetCard usage={data} moneyUsed={data.moneyUsed} />;
+	return <BudgetCard usage={data} moneyUsed={data.moneyUsed} series={series} />;
 }
 
 function StripPending() {
