@@ -3726,7 +3726,7 @@ export const OPERATIONS: Operation[] = [
 		operationId: "createProject",
 		summary: "Create a project",
 		description:
-			"The caller becomes its PM. The type decides which of the budget and the hourly price it may carry.",
+			"The caller becomes its PM. The type fills in the settings that the request leaves out.",
 		tag: "Projects",
 		body: createProjectInput,
 		response: apiProjectDetail,

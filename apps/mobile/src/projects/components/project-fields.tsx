@@ -326,7 +326,7 @@ export function ProjectFields({
 			) : null}
 			{showMoney ? (
 				<Field
-					label="Hourly price"
+					label="Default hourly price"
 					value={form.hourlyPrice}
 					onChangeText={(hourlyPrice) => set({ hourlyPrice })}
 					placeholder="e.g. 85"

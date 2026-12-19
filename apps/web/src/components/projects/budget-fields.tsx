@@ -197,7 +197,7 @@ export function MoneyFields() {
 				name="hourlyPrice"
 				render={({ field }) => (
 					<FormItem>
-						<FormLabel>Hourly price</FormLabel>
+						<FormLabel>Default hourly price</FormLabel>
 						<InputGroup>
 							<FormControl>
 								<InputGroupInput

@@ -4074,7 +4074,7 @@
 			"post": {
 				"operationId": "createProject",
 				"summary": "Create a project",
-				"description": "The caller becomes its PM. The type decides which of the budget and the hourly price it may carry.\n\n**Who:** An admin, or a PM or team lead on any project.",
+				"description": "The caller becomes its PM. The type fills in the settings that the request leaves out.\n\n**Who:** An admin, or a PM or team lead on any project.",
 				"tags": [
 					"Projects"
 				],

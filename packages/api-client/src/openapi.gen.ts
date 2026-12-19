@@ -850,7 +850,7 @@ export interface paths {
         put?: never;
         /**
          * Create a project
-         * @description The caller becomes its PM. The type decides which of the budget and the hourly price it may carry.
+         * @description The caller becomes its PM. The type fills in the settings that the request leaves out.
          *
          *     **Who:** An admin, or a PM or team lead on any project.
          */
