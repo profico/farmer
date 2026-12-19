@@ -165,8 +165,9 @@ export function StatTile({
  *  body face, so the mono is kept for the figure that matters. */
 export function Of({ children }: { children: ReactNode }) {
 	return (
-		<span className="font-sans text-[13px] font-normal tracking-normal text-muted-foreground">
-			{" "}
+		// A margin, not a space: the value row is flex, and a flex item drops
+		// its leading space.
+		<span className="ml-1 font-sans text-[13px] font-normal tracking-normal text-muted-foreground">
 			{children}
 		</span>
 	);
