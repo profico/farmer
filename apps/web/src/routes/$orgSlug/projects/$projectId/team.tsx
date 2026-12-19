@@ -308,9 +308,14 @@ function Roster({
 			{ userId: m.userId },
 			{
 				onSuccess: () =>
-					undoable(`${m.name} removed from the team`, () =>
-						assign.mutate({ userId: m.userId, role: m.role }),
-					),
+					toast.success(`${m.name} removed from the team`, {
+						description:
+							"Their logged time stays. They cannot log more time here.",
+						action: {
+							label: "Undo",
+							onClick: () => assign.mutate({ userId: m.userId, role: m.role }),
+						},
+					}),
 			},
 		);
 	const addPerson = (p: Person) =>
@@ -450,9 +455,6 @@ function Roster({
 					Added as Member; change the role after.
 				</span>
 			</div>
-			<p className="mt-4 max-w-[72ch] text-sm text-muted-foreground">
-				Their history stays. They cannot log more time.
-			</p>
 		</>
 	);
 }
