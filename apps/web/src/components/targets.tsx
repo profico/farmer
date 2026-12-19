@@ -1,10 +1,20 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
-import type { PeriodTarget, TrackingStatus } from "@farmer/core/services";
+import type {
+	MyTargetsWithDays,
+	PeriodTarget,
+	TrackingStatus,
+} from "@farmer/core/services";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { StatusPill } from "#/components/status-pill.tsx";
+import {
+	type GraphTone,
+	MonthGraph,
+	WeekGraph,
+} from "#/components/target-graphs.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
+import { daysIn } from "#/lib/target-graph.ts";
 import { cn } from "#/lib/utils.ts";
 import { myTargetsQuery } from "#/queries/compliance.ts";
 
@@ -103,6 +113,26 @@ function Pill({ status }: { status: TrackingStatus | null }) {
 	return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
 }
 
+/** The graph under a tile. While the data loads it is an empty strip, so the
+ *  tile keeps its height. Null only when no target applies: the tile then
+ *  keeps its plain track. */
+function targetGraph(
+	key: "week" | "month",
+	data: MyTargetsWithDays | undefined,
+	tone: GraphTone,
+) {
+	const period = data?.[key];
+	if (period && period.targetSeconds == null) return null;
+	if (!data || !period) return <div />;
+	const days = daysIn(data.dayRows, period.from, period.to);
+	if (key === "month") {
+		return <MonthGraph days={days} today={data.today} tone={tone} />;
+	}
+	return (
+		<WeekGraph days={days} today={data.today} daySeconds={data.daySeconds} />
+	);
+}
+
 /**
  * The timesheet's two targets, in the same tiles the home page uses.
  *
@@ -133,33 +163,34 @@ export function TargetsStrip({
 	] as const;
 	return (
 		<StatTiles columns={2} className="mt-5 shrink-0">
-			{cells.map(({ key, title, period }) => (
-				<StatTile
-					key={key}
-					label={title}
-					aside={period?.status && <Pill status={period.status} />}
-					percent={
-						period?.targetSeconds
-							? (period.totalSeconds / period.targetSeconds) * 100
-							: null
-					}
-					tone={period?.status ? TARGET_TONE[period.status] : "neutral"}
-					value={
-						period ? (
-							<>
-								{formatReportHours(period.totalSeconds)}
-								{period.targetSeconds != null && (
-									<Of>/ {formatReportHours(period.targetSeconds)}</Of>
-								)}
-								<OvertimeOf period={period} />
-							</>
-						) : (
-							<Skeleton className="h-6 w-28" />
-						)
-					}
-					caption={period ? <TargetGap period={period} /> : null}
-				/>
-			))}
+			{cells.map(({ key, title, period }) => {
+				const tone = period?.status ? TARGET_TONE[period.status] : "neutral";
+				const graph = targetGraph(key, data, tone);
+				return (
+					<StatTile
+						key={key}
+						label={title}
+						aside={period?.status && <Pill status={period.status} />}
+						percent={null}
+						graph={graph}
+						tone={tone}
+						value={
+							period ? (
+								<>
+									{formatReportHours(period.totalSeconds)}
+									{period.targetSeconds != null && (
+										<Of>/ {formatReportHours(period.targetSeconds)}</Of>
+									)}
+									<OvertimeOf period={period} />
+								</>
+							) : (
+								<Skeleton className="h-6 w-28" />
+							)
+						}
+						caption={period ? <TargetGap period={period} /> : null}
+					/>
+				);
+			})}
 		</StatTiles>
 	);
 }

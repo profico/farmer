@@ -2874,6 +2874,11 @@ dialog[data-rewind] {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+}
+.tile-bg svg {
+  position: relative;
+  overflow: hidden;
 }
 .tile-bg svg * {
   vector-effect: non-scaling-stroke;
@@ -2895,14 +2900,31 @@ dialog[data-rewind] {
   stroke-dasharray: 2 4;
   opacity: 0.55;
 }
-.tb-bar {
-  fill: color-mix(in srgb, var(--fg) 13%, transparent);
+/* Bars of every strip graph (`SlotBar`): HTML, so the round top keeps its shape. */
+.tb-day {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--fg) 22%, transparent);
 }
-.tb-bar.tb-hot {
-  fill: color-mix(in srgb, var(--warn) 42%, transparent);
+.tb-day.tb-day-short {
+  background: var(--bad);
 }
-.tb-future {
-  fill: color-mix(in srgb, var(--fg) 8%, transparent);
+.tb-day.tb-day-hot {
+  background: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.tb-day.tb-day-future {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  border-radius: 0;
+}
+.tb-due {
+  fill: none;
+  stroke: var(--mut);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
 }
 .tb-even {
   fill: none;

@@ -351,6 +351,21 @@ export type MyTargets = {
 	month: PeriodTarget;
 };
 
+export type MyDays = {
+	today: string;
+	days: {
+		date: string;
+		/** A weekday that is not a public holiday. */
+		workingDay: boolean;
+		loggedSeconds: number;
+		monthDueSeconds: number | null;
+	}[];
+};
+
+export type MyTargetsWithDays = MyTargets & { dayRows: MyDays["days"] };
+
+type MyOpts = Pick<ComplianceOpts, "now"> & { report?: TrackingReport };
+
 export type MonthPace = {
 	/** Logged (work plus time off) minus the target, at the end of each day of
 	 *  the month through today. Empty when the person has no month target. */
@@ -413,10 +428,7 @@ export const complianceService = {
 	 * override, an overhead person, someone archived — but everybody gets
 	 * their hours.
 	 */
-	myTargets: async (
-		ctx: Ctx,
-		opts: Pick<ComplianceOpts, "now"> = {},
-	): Promise<MyTargets> => {
+	myTargets: async (ctx: Ctx, opts: MyOpts = {}): Promise<MyTargets> => {
 		const [tz, weekStartsOn] = await Promise.all([
 			ctxTimezone(ctx),
 			ctxWeekStartsOn(ctx),
@@ -424,11 +436,13 @@ export const complianceService = {
 		const today = dayKeyInTz(opts.now ?? new Date(), tz);
 		const year = Number(today.slice(0, 4));
 		const month = Number(today.slice(5, 7));
-		const report = await computeTracking(
-			ctx,
-			{ year, month },
-			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
-		);
+		const report =
+			opts.report ??
+			(await computeTracking(
+				ctx,
+				{ year, month },
+				{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
+			));
 		const me = report.rows[0] ?? null;
 		const daySeconds =
 			me?.monthTargetSeconds != null && report.workingDaysInMonth > 0
@@ -570,6 +584,78 @@ export const complianceService = {
 							),
 			},
 		};
+	},
+
+	/** `myTargets` plus the days behind the graphs, for the web app. The tracking
+	 *  report is read once and shared, so one request serves both. */
+	myTargetsWithDays: async (
+		ctx: Ctx,
+		opts: Pick<ComplianceOpts, "now"> = {},
+	): Promise<MyTargetsWithDays> => {
+		const tz = await ctxTimezone(ctx);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const report = await computeTracking(
+			ctx,
+			{ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) },
+			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
+		);
+		const shared = { now: opts.now, report };
+		const [targets, days] = await Promise.all([
+			complianceService.myTargets(ctx, shared),
+			complianceService.myDays(ctx, shared),
+		]);
+		return { ...targets, dayRows: days.days };
+	},
+
+	/** The caller's week and month day by day, for the graphs under the
+	 *  timesheet's target tiles. Logged is work plus time off, as the tiles count
+	 *  it, and includes days booked ahead: the client draws only through today.
+	 *  `monthDueSeconds` is the month's prorated fund through that day, null when
+	 *  no target applies. One range covers the week even when it crosses a
+	 *  month. Read-only. */
+	myDays: async (ctx: Ctx, opts: MyOpts = {}): Promise<MyDays> => {
+		const [tz, weekStartsOn] = await Promise.all([
+			ctxTimezone(ctx),
+			ctxWeekStartsOn(ctx),
+		]);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const year = Number(today.slice(0, 4));
+		const month = Number(today.slice(5, 7));
+		const monthRange = monthBounds(year, month);
+		const weekFrom = startOfWeekKey(today, weekStartsOn);
+		const from = weekFrom < monthRange.from ? weekFrom : monthRange.from;
+		const weekTo = addDaysToKey(weekFrom, 6);
+		const to = weekTo > monthRange.to ? weekTo : monthRange.to;
+		const filter = { userIds: [ctx.userId] };
+		const [report, holidays, work, off] = await Promise.all([
+			opts.report ??
+				computeTracking(
+					ctx,
+					{ year, month },
+					{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
+				),
+			holidaysService.holidaySetForRange(ctx, from, to),
+			ledgerByDay(ctx, { from, to }, "worked", filter),
+			ledgerByDay(ctx, { from, to }, "absence", filter),
+		]);
+		const monthTarget = report.rows[0]?.monthTargetSeconds ?? null;
+		let workingSoFar = 0;
+		const days = datesBetween(from, to).map((date) => {
+			const workingDay = workingDaysIn(date, date, holidays) > 0;
+			if (workingDay && date >= monthRange.from && date <= monthRange.to) {
+				workingSoFar += 1;
+			}
+			return {
+				date,
+				workingDay,
+				loggedSeconds: (work.get(date) ?? 0) + (off.get(date) ?? 0),
+				monthDueSeconds:
+					monthTarget == null
+						? null
+						: prorateFund(monthTarget, workingSoFar, report.workingDaysInMonth),
+			};
+		});
+		return { today, days };
 	},
 
 	/** The caller's month as a line: logged minus due, day by day through

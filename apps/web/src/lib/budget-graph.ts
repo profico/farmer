@@ -1,4 +1,5 @@
 import { type BudgetLike, budgetHours } from "#/lib/budget.ts";
+import { fixed, GRAPH_H, GRAPH_W } from "#/lib/graph-strip.ts";
 
 /** The drawing `projectBudgetsService.series` returns. */
 export type BudgetSeriesLike = {
@@ -10,10 +11,6 @@ export type BudgetSeriesLike = {
 	scheduleEnd: string;
 	periods: { start: string; seconds: number }[];
 };
-
-/** The viewBox of both graphs. The SVG stretches to the tile. */
-export const GRAPH_W = 400;
-export const GRAPH_H = 100;
 
 const DAY_MS = 86_400_000;
 
@@ -95,8 +92,6 @@ export const forecastCaption = (
 		? `${plain} · runs out about ${fmtDay(dayMs(s.today) + f.outDays * DAY_MS)}`
 		: `${plain} · on pace to finish under`;
 };
-
-const fixed = (n: number): string => n.toFixed(1);
 
 /** Points for the cumulative line, its area and the dashed forecast. */
 export const burnUpDrawing = (usage: BudgetLike, s: BudgetSeriesLike) => {

@@ -1,87 +1,22 @@
-import { type ReactNode, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId } from "react";
 
+import { GraphFrame, SlotBar, Tip } from "#/components/graph-strip.tsx";
 import {
 	type BudgetSeriesLike,
 	burnUpDrawing,
 	elapsedPeriods,
 	evenPace,
-	GRAPH_H,
-	GRAPH_W,
 	periodLabel,
 	rateDrawing,
 } from "#/lib/budget-graph.ts";
 import { type BudgetLike, type BudgetTone, budgetHours } from "#/lib/budget.ts";
+import { GRAPH_H, GRAPH_W } from "#/lib/graph-strip.ts";
 
 const TONE_VAR = {
 	ok: "var(--ok)",
 	warn: "var(--warn)",
 	bad: "var(--bad)",
 } as const satisfies Record<BudgetTone, string>;
-
-type Hover = { i: number; x: number; y: number };
-
-/** The hover layer: a crosshair on the period under the pointer, and a tip.
- *  The SVG is hidden from a screen reader. The figures above give the totals,
- *  and the tip gives the figure of one period to a pointer only. */
-function GraphFrame({
-	count,
-	tip,
-	children,
-}: {
-	count: number;
-	tip: (i: number) => ReactNode;
-	children: ReactNode;
-}) {
-	const [hover, setHover] = useState<Hover | null>(null);
-	return (
-		<div
-			className="tile-bg"
-			onPointerMove={(e) => {
-				const r = e.currentTarget.getBoundingClientRect();
-				const i = Math.floor(((e.clientX - r.left) / r.width) * count);
-				setHover({
-					i: Math.max(0, Math.min(count - 1, i)),
-					x: Math.min(window.innerWidth - 220, e.clientX + 14),
-					y: Math.min(window.innerHeight - 70, e.clientY + 14),
-				});
-			}}
-			onPointerLeave={() => setHover(null)}
-		>
-			<svg
-				aria-hidden
-				className="size-full"
-				viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
-				preserveAspectRatio="none"
-			>
-				{children}
-			</svg>
-			{hover && (
-				<>
-					<div
-						className="tile-cross"
-						style={{ left: `${((hover.i + 0.5) / count) * 100}%` }}
-					/>
-					{/* A portal: the page container contains fixed boxes. */}
-					{createPortal(
-						<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
-							{tip(hover.i)}
-						</div>,
-						document.body,
-					)}
-				</>
-			)}
-		</div>
-	);
-}
-
-const Tip = ({ title, line }: { title: string; line: string }) => (
-	<>
-		<b>{title}</b>
-		<br />
-		{line}
-	</>
-);
 
 /** The budget tile: cumulative hours, the ceiling and the forecast. */
 export function BurnUpGraph({
@@ -171,19 +106,16 @@ export function RateGraph({
 					/>
 				);
 			}}
-		>
-			{drawing.bars.map((b) => (
-				<rect
-					key={b.x}
-					x={b.x}
-					y={b.y}
-					width={b.w}
-					height={b.h}
-					className={
-						b.future ? "tb-future" : b.hot ? "tb-bar tb-hot" : "tb-bar"
-					}
+			under={drawing.bars.map((b, i) => (
+				<SlotBar
+					key={series.periods[i]?.start}
+					i={i}
+					count={drawing.bars.length}
+					h={(b.h / GRAPH_H) * 100}
+					tone={b.future ? "future" : b.hot ? "hot" : undefined}
 				/>
 			))}
+		>
 			<polyline points={drawing.evenLine} className="tb-even" />
 			<line
 				x1={drawing.todayX}
