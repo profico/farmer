@@ -226,9 +226,11 @@ function OrgLayout() {
 			>
 				<CommandBarProvider
 					orgSlug={organization.slug}
+					userId={session.user.id}
 					isAdmin={isAdmin}
 					isPlatformAdmin={isPlatformAdmin}
 					assistantAvailable={assistantAvailable}
+					singleOrg={singleOrg}
 				>
 					{/* Outside the frame on purpose: SidebarProvider's element IS
 			    `.app-frame`, so anything inside it is a flex child of the two

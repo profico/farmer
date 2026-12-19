@@ -11,7 +11,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 
-import { useExtraEntries } from "#/components/command-extra-entries.tsx";
+import {
+	type EntryList,
+	useExtraEntries,
+} from "#/components/command-extra-entries.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import { TABS } from "#/components/reports/search.ts";
@@ -26,6 +29,7 @@ import {
 	SETTINGS_ITEM,
 	WORK_ITEMS,
 } from "#/lib/nav-items.ts";
+import { projectPageAccess } from "#/lib/project-access.ts";
 import { useTheme } from "#/lib/theme.ts";
 import { useSignOut } from "#/lib/use-sign-out.ts";
 import { myAccessQuery } from "#/queries/access.ts";
@@ -37,9 +41,11 @@ import { selectableTasksQuery } from "#/queries/tasks.ts";
 
 export type Audience = {
 	orgSlug: string;
+	userId: string;
 	isAdmin: boolean;
 	isPlatformAdmin: boolean;
 	assistantAvailable: boolean;
+	singleOrg: boolean;
 };
 
 export type Entry = CommandEntry & {
@@ -52,7 +58,9 @@ export type Entry = CommandEntry & {
 
 const ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
 
-// Words that find a page by what lives on it, not by its name.
+// Every row must pass the same guard as the page it opens (see
+// docs/domains/command-bar.md). Words that find a page by what lives on it,
+// not by its name:
 const PAGE_KEYWORDS = new Map<OrgRoutePath, string[]>([
 	[
 		"/$orgSlug/settings/preferences",
@@ -69,35 +77,50 @@ const PAGE_KEYWORDS = new Map<OrgRoutePath, string[]>([
 	["/$orgSlug/settings/integrations", ["github", "google calendar", "slack"]],
 ]);
 
-// An action that opens the page where the thing is done. Shown only when the
-// reader can reach that page.
-const PAGE_ACTIONS: { label: string; to: OrgRoutePath; keywords: string[] }[] =
-	[
-		{ label: "Log time", to: "/$orgSlug/time", keywords: ["add", "entry"] },
-		{ label: "New project", to: "/$orgSlug/projects", keywords: ["create"] },
-		{
-			label: "New client",
-			to: "/$orgSlug/settings/clients",
-			keywords: ["create"],
-		},
-		{
-			label: "Invite a member",
-			to: "/$orgSlug/settings/members",
-			keywords: ["people", "add"],
-		},
-		{
-			label: "New API token",
-			to: "/$orgSlug/settings/preferences",
-			keywords: ["create", "key"],
-		},
-		{
-			label: "New webhook",
-			to: "/$orgSlug/settings/webhooks",
-			keywords: ["create", "endpoint"],
-		},
-	];
+// A shortcut that only opens the page where the thing is done, so the label
+// says so. `create` rows need the right to create projects.
+const PAGE_ACTIONS: {
+	label: string;
+	to: OrgRoutePath;
+	keywords: string[];
+	create?: boolean;
+}[] = [
+	{
+		label: "Go to Time to log time",
+		to: "/$orgSlug/time",
+		keywords: ["log time", "add", "entry"],
+	},
+	{
+		label: "Go to Projects to create a project",
+		to: "/$orgSlug/projects",
+		keywords: ["new project", "create"],
+		create: true,
+	},
+	{
+		label: "Go to Clients to add a client",
+		to: "/$orgSlug/settings/clients",
+		keywords: ["new client", "create"],
+		create: true,
+	},
+	{
+		label: "Go to People to invite a member",
+		to: "/$orgSlug/settings/members",
+		keywords: ["invite", "people", "add"],
+	},
+	{
+		label: "Go to Preferences to create an API token",
+		to: "/$orgSlug/settings/preferences",
+		keywords: ["new api token", "create", "key"],
+	},
+	{
+		label: "Go to Webhooks to add an endpoint",
+		to: "/$orgSlug/settings/webhooks",
+		keywords: ["new webhook", "create"],
+	},
+];
 
 type Run = (action: () => Promise<void>) => () => void;
+type Navigate = ReturnType<typeof useNavigate>;
 
 function pageList(
 	{ isAdmin, isPlatformAdmin, assistantAvailable }: Audience,
@@ -115,8 +138,9 @@ function pageList(
 
 function pageEntries(
 	pages: NavItem[],
+	canCreate: boolean,
 	orgSlug: string,
-	navigate: ReturnType<typeof useNavigate>,
+	navigate: Navigate,
 	run: Run,
 ): Entry[] {
 	const toPage = (to: OrgRoutePath) =>
@@ -135,10 +159,10 @@ function pageEntries(
 			}),
 		),
 	}));
-	const actions = PAGE_ACTIONS.filter((a) =>
-		pages.some((p) => p.to === a.to),
+	const actions = PAGE_ACTIONS.filter(
+		(a) => pages.some((p) => p.to === a.to) && (!a.create || canCreate),
 	).map((a): Entry => ({
-		id: `action:${a.label}`,
+		id: `action:${a.to}`,
 		group: "Actions",
 		fields: [a.label],
 		keywords: a.keywords,
@@ -158,43 +182,49 @@ function pageEntries(
 	return [...items, ...reportTabs, ...actions];
 }
 
-function projectEntries(
-	rows: NonNullable<ReturnType<typeof useProjectRows>>,
-	{ orgSlug, isAdmin }: Audience,
-	navigate: ReturnType<typeof useNavigate>,
-	run: Run,
-): Entry[] {
-	const pagesOf = [
+type ProjectRow = NonNullable<
+	ReturnType<typeof useProjectRows>["data"]
+>[number];
+
+/** The pages of a project this reader may open, as the page itself decides. */
+function pagesOf(
+	project: ProjectRow,
+	isAdmin: boolean,
+	orgSlug: string,
+	navigate: Navigate,
+) {
+	const access = projectPageAccess(isAdmin, project.myRole);
+	const params = { orgSlug, projectId: project.id };
+	return [
 		{
 			label: "Overview",
-			go: (projectId: string) =>
-				navigate({
-					to: "/$orgSlug/projects/$projectId",
-					params: { orgSlug, projectId },
-				}),
+			show: access.canView,
+			go: () => navigate({ to: "/$orgSlug/projects/$projectId", params }),
 		},
 		{
 			label: "Team",
-			go: (projectId: string) =>
-				navigate({
-					to: "/$orgSlug/projects/$projectId/team",
-					params: { orgSlug, projectId },
-				}),
+			show: access.canManageTeam,
+			go: () => navigate({ to: "/$orgSlug/projects/$projectId/team", params }),
 		},
-		...(isAdmin
-			? [
-					{
-						label: "Settings",
-						go: (projectId: string) =>
-							navigate({
-								to: "/$orgSlug/projects/$projectId/settings",
-								params: { orgSlug, projectId },
-							}),
-					},
-				]
-			: []),
-	];
+		{
+			label: "Settings",
+			show: access.canManageSettings,
+			go: () =>
+				navigate({ to: "/$orgSlug/projects/$projectId/settings", params }),
+		},
+	].filter((page) => page.show);
+}
+
+function projectEntries(
+	rows: ProjectRow[],
+	{ orgSlug, isAdmin }: Audience,
+	navigate: Navigate,
+	run: Run,
+): Entry[] {
 	return rows.flatMap((p) => {
+		const pages = pagesOf(p, isAdmin, orgSlug, navigate);
+		const overview = pages.find((page) => page.label === "Overview");
+		if (!overview) return [];
 		const archived = p.status === "archived";
 		const icon = <ProjectIcon icon={p.icon} name={p.name} size="sm" />;
 		const project: Entry = {
@@ -209,14 +239,9 @@ function projectEntries(
 			hint: p.code,
 			drill: { id: p.id, name: p.name },
 			icon,
-			run: run(() =>
-				navigate({
-					to: "/$orgSlug/projects/$projectId",
-					params: { orgSlug, projectId: p.id },
-				}),
-			),
+			run: run(overview.go),
 		};
-		const subs = pagesOf.map((page): Entry => ({
+		const subs = pages.map((page): Entry => ({
 			id: `project-page:${p.id}:${page.label}`,
 			group: "Project pages",
 			fields: [`${p.name} ${page.label}`, `${p.code ?? ""} ${page.label}`],
@@ -225,42 +250,86 @@ function projectEntries(
 			parentId: p.id,
 			label: `${p.name} ${page.label.toLowerCase()}`,
 			icon,
-			run: run(() => page.go(p.id)),
+			run: run(page.go),
 		}));
 		return [project, ...subs];
 	});
 }
 
 function useProjectRows(orgSlug: string) {
-	return useQuery(projectsQuery(orgSlug)).data;
+	return useQuery(projectsQuery(orgSlug));
 }
 
-export function useEntries(
-	{ orgSlug, isAdmin, isPlatformAdmin, assistantAvailable }: Audience,
-	close: () => void,
+/** The people whose entries this reader may view: themselves, the people they
+ *  lead, or everyone for an admin. Reports applies the same rule. */
+const canViewPerson = (
+	isAdmin: boolean,
+	userId: string,
+	led: string[] | undefined,
+	personId: string,
+) => isAdmin || personId === userId || (led ?? []).includes(personId);
+
+type Pieces = {
+	projects: ProjectRow[];
+	clients: { id: string; name: string }[];
+	people: { userId: string; name: string }[];
+	tasks: { id: string; name: string; group: string }[];
+	chats: { id: string; title: string }[];
+};
+
+function peopleEntries(
+	people: Pieces["people"],
+	visible: (personId: string) => boolean,
+	reportFor: (search: { person: string }) => () => void,
 ): Entry[] {
+	return people
+		.filter((p) => visible(p.userId))
+		.map((person): Entry => ({
+			id: `person:${person.userId}`,
+			group: "People",
+			fields: [person.name],
+			label: person.name,
+			icon: (
+				<PersonAvatar
+					name={person.name}
+					userId={person.userId}
+					size="sm"
+					className="size-7"
+				/>
+			),
+			run: reportFor({ person: person.userId }),
+		}));
+}
+
+export function useEntries(audience: Audience, close: () => void): EntryList {
+	const { orgSlug, userId, isAdmin, assistantAvailable } = audience;
+	const { singleOrg } = audience;
 	const navigate = useNavigate();
 	const { theme, toggle } = useTheme();
 	const signOut = useSignOut();
-	const { data: access } = useQuery(myAccessQuery(orgSlug));
+	const access = useQuery(myAccessQuery(orgSlug));
 	const projects = useProjectRows(orgSlug);
-	const { data: clients } = useQuery(clientsQuery(orgSlug));
-	const { data: people } = useQuery(directoryQuery(orgSlug));
-	const { data: tasks } = useQuery(selectableTasksQuery(orgSlug));
-	const { data: chats } = useQuery({
+	const clients = useQuery(clientsQuery(orgSlug));
+	const people = useQuery(directoryQuery(orgSlug));
+	const tasks = useQuery(selectableTasksQuery(orgSlug));
+	const chats = useQuery({
 		...conversationsQuery(orgSlug),
 		enabled: assistantAvailable,
 	});
-	const canManageClients = isAdmin || !!access?.isLeadSomewhere;
-	const extra = useExtraEntries(orgSlug, close);
+	const extra = useExtraEntries(orgSlug, singleOrg, close);
+	const canManageClients = isAdmin || !!access.data?.isLeadSomewhere;
+	const canCreate = !!access.data?.canCreateProjects;
+	const led = access.data?.peopleLed;
+	const pending = [access, projects, clients, people, tasks, chats].some(
+		(query) => query.isLoading,
+	);
 
-	return useMemo(() => {
-		const audience = { orgSlug, isAdmin, isPlatformAdmin, assistantAvailable };
+	const entries = useMemo(() => {
 		const run: Run = (action) => () => {
 			close();
 			void action();
 		};
-		const report = (search: { client?: string; person?: string }) =>
+		const reportFor = (search: { client?: string; person?: string }) =>
 			run(() =>
 				navigate({
 					to: "/$orgSlug/reports",
@@ -271,16 +340,37 @@ export function useEntries(
 		const taskPage: OrgRoutePath = isAdmin
 			? "/$orgSlug/settings/tasks"
 			: "/$orgSlug/settings/preferences";
+		const rows: Pieces = {
+			projects: projects.data ?? [],
+			clients: clients.data ?? [],
+			people: people.data ?? [],
+			tasks: tasks.data ?? [],
+			chats: chats.data ?? [],
+		};
+		const projectEntryList = projectEntries(
+			rows.projects,
+			{ ...audience, orgSlug, isAdmin },
+			navigate,
+			run,
+		);
+		// A client is worth a row when the reader can view one of its projects.
+		const viewableClients = new Set(
+			rows.projects
+				.filter((p) => projectPageAccess(isAdmin, p.myRole).canView)
+				.map((p) => p.client?.id),
+		);
 		const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon;
-		return [
+		const themeLabel = `Switch to ${theme === "dark" ? "light" : "dark"} mode`;
+		const list: Entry[] = [
 			...pageEntries(
 				pageList(audience, canManageClients),
+				canCreate,
 				orgSlug,
 				navigate,
 				run,
 			),
-			...projectEntries(projects ?? [], audience, navigate, run),
-			...(tasks ?? []).map((task): Entry => ({
+			...projectEntryList,
+			...rows.tasks.map((task): Entry => ({
 				id: `task:${task.id}`,
 				group: "Tasks",
 				fields: [task.name, task.group],
@@ -289,30 +379,22 @@ export function useEntries(
 				icon: <TagIcon className={ICON_CLASS} />,
 				run: run(() => navigate({ to: taskPage, params: { orgSlug } })),
 			})),
-			...(clients ?? []).map((c): Entry => ({
-				id: `client:${c.id}`,
-				group: "Clients",
-				fields: [c.name],
-				label: c.name,
-				icon: <BuildingsIcon className={ICON_CLASS} />,
-				run: report({ client: c.id }),
-			})),
-			...(people ?? []).map((person): Entry => ({
-				id: `person:${person.userId}`,
-				group: "People",
-				fields: [person.name],
-				label: person.name,
-				icon: (
-					<PersonAvatar
-						name={person.name}
-						userId={person.userId}
-						size="sm"
-						className="size-7"
-					/>
-				),
-				run: report({ person: person.userId }),
-			})),
-			...(chats ?? []).map((chat): Entry => ({
+			...rows.clients
+				.filter((c) => isAdmin || viewableClients.has(c.id))
+				.map((c): Entry => ({
+					id: `client:${c.id}`,
+					group: "Clients",
+					fields: [c.name],
+					label: c.name,
+					icon: <BuildingsIcon className={ICON_CLASS} />,
+					run: reportFor({ client: c.id }),
+				})),
+			...peopleEntries(
+				rows.people,
+				(personId) => canViewPerson(isAdmin, userId, led, personId),
+				reportFor,
+			),
+			...rows.chats.map((chat): Entry => ({
 				id: `chat:${chat.id}`,
 				group: "Conversations",
 				fields: [chat.title],
@@ -329,9 +411,9 @@ export function useEntries(
 			{
 				id: "action:theme",
 				group: "Actions",
-				fields: [`Switch to ${theme === "dark" ? "light" : "dark"} mode`],
+				fields: [themeLabel],
 				keywords: ["theme", "dark", "light", "appearance"],
-				label: `Switch to ${theme === "dark" ? "light" : "dark"} mode`,
+				label: themeLabel,
 				icon: <ThemeIcon className={ICON_CLASS} />,
 				run: run(async () => toggle()),
 			},
@@ -344,24 +426,28 @@ export function useEntries(
 				icon: <SignOutIcon className={ICON_CLASS} />,
 				run: run(signOut),
 			},
-			...extra,
+			...extra.entries,
 		];
+		return list;
 	}, [
-		extra,
-		projects,
-		clients,
-		people,
-		tasks,
-		chats,
+		projects.data,
+		clients.data,
+		people.data,
+		tasks.data,
+		chats.data,
+		extra.entries,
+		audience,
 		orgSlug,
+		userId,
 		isAdmin,
-		isPlatformAdmin,
-		assistantAvailable,
 		canManageClients,
+		canCreate,
+		led,
 		theme,
 		toggle,
 		signOut,
 		navigate,
 		close,
 	]);
+	return { entries, pending: pending || extra.pending };
 }
