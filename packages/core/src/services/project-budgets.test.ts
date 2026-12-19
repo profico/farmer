@@ -176,6 +176,33 @@ beforeAll(async () => {
 		["2026-08-03", 1],
 		["2026-08-12", 2],
 	]);
+	await addProject(
+		"yearlyEdge",
+		{
+			budgetSeconds: 100 * HOUR,
+			budgetCadence: "yearly",
+			startDate: "2025-03-15",
+		},
+		[
+			["2026-02-20", 4],
+			["2026-03-15", 1],
+			["2027-03-10", 2],
+		],
+	);
+	await addProject(
+		"futureStart",
+		{ budgetSeconds: 10 * HOUR, startDate: "2026-12-01" },
+		[["2026-08-01", 2]],
+	);
+	await addProject(
+		"farDelivery",
+		{
+			budgetSeconds: 10 * HOUR,
+			startDate: "2026-01-01",
+			deliveryDate: "2099-01-01",
+		},
+		[["2026-08-01", 1]],
+	);
 	await addProject("noBudget", {}, [["2026-08-01", 1]]);
 	await addProject(
 		"over",
@@ -269,10 +296,26 @@ describe("pace", () => {
 		});
 	});
 
-	test("is null without both dates, or for another cadence", async () => {
-		expect((await usageOf("monthly")).pace).toBeNull();
-		expect((await usageOf("paceMonthly")).pace).toBeNull();
+	test("is null for a total budget without both dates", async () => {
 		expect((await usageOf("paceStartOnly")).pace).toBeNull();
+		expect((await usageOf("totalNoStart")).pace).toBeNull();
+	});
+
+	test("follows the window of a monthly or yearly budget", async () => {
+		// 15 of 31 days: 48%. 3 of 10 hours: 30%. The dates of the row do not count.
+		expect((await usageOf("monthly")).pace).toEqual({
+			usedPct: 30,
+			timePct: 48,
+		});
+		expect((await usageOf("paceMonthly")).pace).toEqual({
+			usedPct: 0,
+			timePct: 48,
+		});
+		// 15 March to 15 August is 154 of 365 days: 42%. 4 of 100 hours.
+		expect((await usageOf("yearlyStart")).pace).toEqual({
+			usedPct: 4,
+			timePct: 42,
+		});
 	});
 });
 
@@ -377,6 +420,27 @@ describe("series", () => {
 		// 1 to 31 August: 5 weeks.
 		expect(s.periods).toHaveLength(5);
 		expect(hours(s)).toEqual([10, 0, 0, 0, 0]);
+	});
+
+	test("the last yearly period runs to the end of the window", async () => {
+		const s = await seriesOf("yearlyEdge");
+		expect(s.end).toBe("2027-03-14");
+		expect(s.periods).toHaveLength(12);
+		// 20 Feb 2026 is the old window. 10 March 2027 joins the last period.
+		expect(hours(s)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+	});
+
+	test("a start date in the future still gives one period", async () => {
+		const s = await seriesOf("futureStart");
+		expect(s.periods).toHaveLength(1);
+		expect(at(s.periods, 0).start).toBe("2026-12-01");
+		expect(s.periods.reduce((a, p) => a + p.seconds, 0)).toBe(2 * HOUR);
+	});
+
+	test("a far delivery date is capped at 520 weeks", async () => {
+		const s = await seriesOf("farDelivery");
+		expect(s.periods).toHaveLength(520);
+		expect(s.periods.reduce((a, p) => a + p.seconds, 0)).toBe(HOUR);
 	});
 
 	test("a project with no budget has no series", async () => {

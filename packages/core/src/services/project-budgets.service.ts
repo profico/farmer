@@ -41,7 +41,9 @@ export type BudgetUsage = {
 	/** The current budget window, inclusive day keys (yyyy-MM-dd). A `total`
 	 *  window starts on 0001-01-01 and ends today. */
 	window: BudgetWindow;
-	/** Only for a `total` budget with both a start and a delivery date. */
+	/** How far through its window the budget is. A monthly or yearly budget
+	 *  always has one. A `total` budget has one only with both a start and a
+	 *  delivery date. */
 	pace: BudgetPace | null;
 	/** `budgetAmount` times the used share, two decimals. Null unless the caller
 	 *  may see money and the project has a budget amount. */
@@ -57,12 +59,15 @@ const daysInclusive = (from: string, to: string): number =>
 
 const paceOf = (
 	row: BudgetProjectRow,
+	window: BudgetWindow,
 	today: string,
 	usedSeconds: number,
 	budgetSeconds: number,
 ): BudgetPace | null => {
-	if (row.budgetCadence !== "total") return null;
-	const { startDate, deliveryDate } = row;
+	// A total budget has a schedule only when both dates are set.
+	const total = row.budgetCadence === "total";
+	const startDate = total ? row.startDate : window.from;
+	const deliveryDate = total ? row.deliveryDate : window.to;
 	if (!startDate || !deliveryDate) return null;
 	const span = daysInclusive(startDate, deliveryDate);
 	const elapsed = today < startDate ? 0 : daysInclusive(startDate, today);
@@ -129,7 +134,7 @@ export const computeBudgetUsage = async (
 			usedSeconds,
 			remainingSeconds: budgetSeconds - usedSeconds,
 			window,
-			pace: paceOf(row, today, usedSeconds, budgetSeconds),
+			pace: paceOf(row, window, today, usedSeconds, budgetSeconds),
 			moneyUsed: opts.showMoney(row.id)
 				? moneyUsedOf(row, usedSeconds, budgetSeconds)
 				: null,
@@ -144,6 +149,8 @@ export type BudgetSeriesUnit = "day" | "week" | "month";
 export type BudgetSeries = {
 	unit: BudgetSeriesUnit;
 	today: string;
+	/** The last day of the window. The last period runs to it. */
+	end: string;
 	/** `start` is a day key. Future periods hold 0 seconds. */
 	periods: { start: string; seconds: number }[];
 };
@@ -183,6 +190,8 @@ const bucketOf = (
 	return monthIndex(key) - monthIndex(from);
 };
 
+const MAX_WEEKS = 520;
+
 type SeriesSpan = { unit: BudgetSeriesUnit; from: string; to: string };
 
 /** The unit and the span of the series. A total budget starts on the start
@@ -197,12 +206,15 @@ const seriesSpan = (
 	if (row.budgetCadence === "monthly") return { unit: "day", ...window };
 	if (row.budgetCadence === "yearly") return { unit: "month", ...window };
 	const first = [...byDay.keys()].sort()[0];
-	return {
-		unit: "week",
-		from: row.startDate ?? first ?? today,
-		// Time tracked after the delivery date still counts in the usage.
-		to: [row.deliveryDate ?? today, today].sort().at(-1) ?? today,
-	};
+	const from = row.startDate ?? first ?? today;
+	// Time tracked after the delivery date still counts in the usage, and a
+	// start date in the future still gets one period.
+	const to = [row.deliveryDate ?? today, today, from].reduce((a, b) =>
+		a > b ? a : b,
+	);
+	// At most 520 weeks (10 years), so a far delivery date cannot flood the client.
+	const cap = addDaysToKey(from, MAX_WEEKS * 7 - 1);
+	return { unit: "week", from, to: to < cap ? to : cap };
 };
 
 export const projectBudgetsService = {
@@ -271,7 +283,7 @@ export const projectBudgetsService = {
 			const period = periods[at];
 			if (period) period.seconds += seconds;
 		}
-		return { unit, today, periods };
+		return { unit, today, end: to, periods };
 	},
 
 	/** The budget meters of many projects, one ledger query for each distinct
