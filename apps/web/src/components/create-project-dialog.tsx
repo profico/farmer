@@ -1,3 +1,4 @@
+import { PROJECT_TYPE_PRESETS } from "@farmer/core/lib/project-presets";
 import { createProjectInput, type ProjectTypeValue } from "@farmer/core/schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "@phosphor-icons/react";
@@ -8,13 +9,14 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { type UseFormReturn, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import {
 	BudgetFields,
 	budgetFieldsSchema,
+	MoneyFields,
 } from "#/components/projects/budget-fields.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
@@ -54,9 +56,8 @@ import { clientsQuery } from "#/queries/clients.ts";
 import { invalidateBudgets, projectsQuery } from "#/queries/projects.ts";
 import { createProject } from "#/server/projects.ts";
 
-// The five project types, in the order the PRD lists them. Type is not
-// cosmetic: it decides which config fields exist, whether Expected hours
-// apply, and whether the project counts as billable.
+// The five project types, in the order the PRD lists them. A type is only a
+// preset: it fills the starting values of the settings below.
 const PROJECT_TYPES: {
 	value: ProjectTypeValue;
 	label: string;
@@ -65,7 +66,7 @@ const PROJECT_TYPES: {
 	{
 		value: "product_team",
 		label: "Product team",
-		hint: "A standing team on a retainer. The only type Expected hours apply to.",
+		hint: "A standing team on a retainer.",
 	},
 	{
 		value: "fixed_scope",
@@ -76,7 +77,7 @@ const PROJECT_TYPES: {
 	{
 		value: "maintenance",
 		label: "Maintenance",
-		hint: "Ongoing upkeep. No budget or price configuration in v1.",
+		hint: "Ongoing upkeep.",
 	},
 	{
 		value: "internal",
@@ -86,11 +87,9 @@ const PROJECT_TYPES: {
 ];
 
 // The server's money fields are `regex(...).optional()`, which an EMPTY STRING
-// fails — and the empty string is exactly what an untouched input holds. Since
-// these inputs are only rendered for two of the five project types, that made
-// every other type unsubmittable: zodResolver rejected a field the user could
-// not see, so handleSubmit silently never fired. Accept "" explicitly here and
-// let the mutation map it to undefined on the way out.
+// fails — and the empty string is exactly what an untouched input holds.
+// Accept "" explicitly here and let the mutation map it to undefined on the
+// way out.
 const optionalMoney = z.union([
 	z.literal(""),
 	z
@@ -131,13 +130,26 @@ const EMPTY: z.infer<typeof formSchema> = {
 	clientId: "",
 	type: "product_team",
 	budgetHours: "",
-	budgetCadence: "total",
-	budgetByPerson: true,
+	...PROJECT_TYPE_PRESETS.product_team,
 	startDate: null,
 	deliveryDate: null,
 	budgetAmount: "",
 	hourlyPrice: "",
 };
+
+type FormValues = z.infer<typeof formSchema>;
+
+// Fills the preset into the settings that the person has not touched. The
+// preset becomes the new default of such a field, so a later change by the
+// person counts as touched even when it returns to the old default.
+function applyPreset(form: UseFormReturn<FormValues>, type: ProjectTypeValue) {
+	const preset = PROJECT_TYPE_PRESETS[type];
+	for (const name of ["budgetCadence", "budgetByPerson"] as const) {
+		if (!form.formState.dirtyFields[name]) {
+			form.resetField(name, { defaultValue: preset[name] });
+		}
+	}
+}
 
 export function CreateProjectDialog() {
 	const orgSlug = useOrgSlug();
@@ -154,7 +166,9 @@ export function CreateProjectDialog() {
 		defaultValues: EMPTY,
 	});
 
-	const type = form.watch("type");
+	// Read in render: react-hook-form tracks dirty fields only once something
+	// has subscribed to them, and `applyPreset` needs them.
+	void form.formState.dirtyFields;
 	const noClients = clients.length === 0;
 
 	const mutation = useMutation({
@@ -171,14 +185,8 @@ export function CreateProjectDialog() {
 					budgetByPerson: data.budgetByPerson,
 					startDate: data.startDate,
 					deliveryDate: data.deliveryDate,
-					// The money fields belong to a type: clear the ones a type that
-					// the user switched off left behind.
-					budgetAmount:
-						data.type === "fixed_scope"
-							? data.budgetAmount || undefined
-							: undefined,
-					hourlyPrice:
-						data.type === "hourly" ? data.hourlyPrice || undefined : undefined,
+					budgetAmount: data.budgetAmount || undefined,
+					hourlyPrice: data.hourlyPrice || undefined,
 				},
 			}),
 		onSuccess: async (created) => {
@@ -318,8 +326,7 @@ export function CreateProjectDialog() {
 										value={field.value}
 										onValueChange={(next) => {
 											field.onChange(next);
-											// The type is a preset for the switch below.
-											form.setValue("budgetByPerson", next === "product_team");
+											if (next) applyPreset(form, next);
 										}}
 										items={PROJECT_TYPES.map((t) => ({
 											value: t.value,
@@ -377,59 +384,7 @@ export function CreateProjectDialog() {
 							)}
 						/>
 						<BudgetFields />
-						{type === "fixed_scope" && (
-							<div className="grid gap-4 border-t pt-3.5">
-								<FormField
-									control={form.control}
-									name="budgetAmount"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Budget, amount</FormLabel>
-											<InputGroup>
-												<FormControl>
-													<InputGroupInput
-														inputMode="decimal"
-														placeholder="e.g. 32000"
-														{...field}
-														value={field.value ?? ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</InputGroup>
-											<p className="text-sm text-muted-foreground">
-												The project page shows how much of it is used, in
-												proportion to the hours.
-											</p>
-										</FormItem>
-									)}
-								/>
-							</div>
-						)}
-						{type === "hourly" && (
-							<FormField
-								control={form.control}
-								name="hourlyPrice"
-								render={({ field }) => (
-									<FormItem className="border-t pt-3.5">
-										<FormLabel>Hourly price</FormLabel>
-										<InputGroup>
-											<FormControl>
-												<InputGroupInput
-													inputMode="decimal"
-													placeholder="e.g. 85"
-													{...field}
-													value={field.value ?? ""}
-												/>
-											</FormControl>
-											<FormMessage />
-										</InputGroup>
-										<p className="text-sm text-muted-foreground">
-											Visible to this project's PMs and admins only.
-										</p>
-									</FormItem>
-								)}
-							/>
-						)}
+						<MoneyFields />
 						<DialogFooter>
 							<Button type="submit" disabled={mutation.isPending}>
 								Create

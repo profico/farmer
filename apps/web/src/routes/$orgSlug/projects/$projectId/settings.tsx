@@ -18,6 +18,7 @@ import { z } from "zod";
 import {
 	BudgetFields,
 	budgetFieldsSchema,
+	MoneyFields,
 } from "#/components/projects/budget-fields.tsx";
 import { ProjectGithubRepos } from "#/components/projects/project-github-repos.tsx";
 import { ProjectIconPicker } from "#/components/projects/project-icon-picker.tsx";
@@ -169,7 +170,6 @@ function SettingsPage() {
 		},
 	});
 	const nameNow = form.watch("name");
-	const typeNow = form.watch("type");
 
 	const refresh = () =>
 		Promise.all([
@@ -187,22 +187,13 @@ function SettingsPage() {
 
 	const save = useMutation({
 		mutationFn: (values: FormValues) => {
-			// A patch of what changed, and only that: sending `type` resets the
-			// type-specific budget fields, which a rename has no business doing.
+			// A patch of what changed, and only that.
 			const dirty = form.formState.dirtyFields;
 			const patch: UpdateProjectInput = { projectId };
 			if (dirty.name) patch.name = values.name;
 			if (dirty.code) patch.code = values.code;
 			if (dirty.clientId) patch.clientId = values.clientId;
 			if (dirty.icon) patch.icon = values.icon;
-			// Type-specific config moves together with type, matching the create
-			// dialog: the server rejects a budget or price sent without its type
-			// (`updateProjectInput`'s refinement), and sending `type` alone nulls
-			// out the money fields it doesn't hear about (`update` in
-			// projects.service.ts). So a caller who only edits the budget still
-			// carries the current type along, and a caller who only changes the
-			// type carries the money they just typed for it.
-			// The hours budget, its cadence and the dates are not tied to the type.
 			if (dirty.budgetHours) {
 				patch.budgetHours = values.budgetHours
 					? Number(values.budgetHours)
@@ -212,17 +203,9 @@ function SettingsPage() {
 			if (dirty.budgetByPerson) patch.budgetByPerson = values.budgetByPerson;
 			if (dirty.startDate) patch.startDate = values.startDate;
 			if (dirty.deliveryDate) patch.deliveryDate = values.deliveryDate;
-			if (dirty.type || dirty.budgetAmount || dirty.hourlyPrice) {
-				patch.type = values.type;
-				patch.budgetAmount =
-					values.type === "fixed_scope"
-						? values.budgetAmount || undefined
-						: undefined;
-				patch.hourlyPrice =
-					values.type === "hourly"
-						? values.hourlyPrice || undefined
-						: undefined;
-			}
+			if (dirty.type) patch.type = values.type;
+			if (dirty.budgetAmount) patch.budgetAmount = values.budgetAmount || null;
+			if (dirty.hourlyPrice) patch.hourlyPrice = values.hourlyPrice || null;
 			return updateProject({ data: patch });
 		},
 		onSuccess: async (_saved, values) => {
@@ -418,59 +401,7 @@ function SettingsPage() {
 							/>
 						</div>
 						<BudgetFields />
-						{typeNow === "fixed_scope" && (
-							<div className="grid gap-4 border-t pt-3.5">
-								<FormField
-									control={form.control}
-									name="budgetAmount"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Budget, amount</FormLabel>
-											<InputGroup>
-												<FormControl>
-													<InputGroupInput
-														inputMode="decimal"
-														placeholder="e.g. 32000"
-														{...field}
-														value={field.value ?? ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</InputGroup>
-											<p className="text-sm text-muted-foreground">
-												The project page shows how much of it is used, in
-												proportion to the hours.
-											</p>
-										</FormItem>
-									)}
-								/>
-							</div>
-						)}
-						{typeNow === "hourly" && (
-							<FormField
-								control={form.control}
-								name="hourlyPrice"
-								render={({ field }) => (
-									<FormItem className="border-t pt-3.5">
-										<FormLabel>Hourly price</FormLabel>
-										<InputGroup>
-											<FormControl>
-												<InputGroupInput
-													inputMode="decimal"
-													placeholder="e.g. 85"
-													{...field}
-													value={field.value ?? ""}
-												/>
-											</FormControl>
-											<FormMessage />
-										</InputGroup>
-										<p className="text-sm text-muted-foreground">
-											Visible to this project's PMs and admins only.
-										</p>
-									</FormItem>
-								)}
-							/>
-						)}
+						<MoneyFields />
 					</div>
 				</PageSection>
 
