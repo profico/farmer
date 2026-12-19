@@ -147,6 +147,8 @@ export const project = pgTable(
 		// (project-budgets.service.ts). There are no rates, cost data or margins.
 		budgetAmount: numeric("budget_amount", { precision: 12, scale: 2 }),
 		hourlyPrice: numeric("hourly_price", { precision: 12, scale: 2 }),
+		// Budget lines for each person (project_share). A setting, not a type rule.
+		budgetByPerson: boolean("budget_by_person").notNull().default(false),
 		...stamps,
 	},
 	(t) => [
@@ -256,6 +258,40 @@ export const projectMember = pgTable(
 	(t) => [
 		unique("project_member_unq").on(t.projectId, t.userId),
 		index("project_member_user_idx").on(t.organizationId, t.userId),
+	],
+);
+
+// A person's share of a project, from `month` on. One row for each change.
+export const projectShare = pgTable(
+	"project_share",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: org(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => project.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		// yyyy-MM-01, the first month the row applies to.
+		month: text("month").notNull(),
+		// 0-100. Null only on a flexible row that a PM has not typed yet.
+		sharePct: integer("share_pct"),
+		// A flexible share is typed for each month and never carries forward.
+		flexible: boolean("flexible").notNull().default(false),
+		...stamps,
+	},
+	(t) => [
+		unique("project_share_unq").on(t.projectId, t.userId, t.month),
+		index("project_share_org_idx").on(t.organizationId, t.projectId),
+		check(
+			"project_share_pct_range",
+			sql`${t.sharePct} is null or (${t.sharePct} >= 0 and ${t.sharePct} <= 100)`,
+		),
+		check(
+			"project_share_fixed_has_pct",
+			sql`${t.flexible} = true or ${t.sharePct} is not null`,
+		),
 	],
 );
 

@@ -500,6 +500,8 @@ export const projectDetailSchema = z.object({
 	budgetSeconds: z.number().nullable(),
 	/** `total`, `monthly` or `yearly`. Absent on an older server. */
 	budgetCadence: z.string().optional(),
+	/** Budget lines for each person. Absent on an older server. */
+	budgetByPerson: z.boolean().optional(),
 	/** A day, yyyy-MM-dd. Absent on an older server. */
 	startDate: z.string().nullable().optional(),
 	deliveryDate: z.string().nullable().optional(),

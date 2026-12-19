@@ -18,6 +18,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select.tsx";
+import { Switch } from "#/components/ui/switch.tsx";
 
 /** The form fields of the hours budget, shared by the create dialog and the
  *  settings page. Valid on every project type. */
@@ -34,6 +35,7 @@ export const budgetFieldsSchema = {
 			}, "Must be 1 to 100,000"),
 	]),
 	budgetCadence: budgetCadenceEnum,
+	budgetByPerson: z.boolean(),
 	startDate: z.string().nullable(),
 	deliveryDate: z.string().nullable(),
 };
@@ -101,6 +103,28 @@ export function BudgetFields() {
 					)}
 				/>
 			</div>
+			<FormField
+				control={control}
+				name="budgetByPerson"
+				render={({ field }) => (
+					<FormItem className="flex items-start justify-between gap-4">
+						<div className="grid gap-0.5">
+							<FormLabel>Budget for each person</FormLabel>
+							<p className="text-sm text-muted-foreground">
+								Give each person a share of their month. The project page then
+								shows the agreed hours for each person.
+							</p>
+						</div>
+						<FormControl>
+							<Switch
+								aria-label="Budget for each person"
+								checked={field.value}
+								onCheckedChange={field.onChange}
+							/>
+						</FormControl>
+					</FormItem>
+				)}
+			/>
 			<div className="grid grid-cols-2 items-start gap-4">
 				<FormField
 					control={control}

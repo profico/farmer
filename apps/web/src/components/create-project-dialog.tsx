@@ -132,6 +132,7 @@ const EMPTY: z.infer<typeof formSchema> = {
 	type: "product_team",
 	budgetHours: "",
 	budgetCadence: "total",
+	budgetByPerson: true,
 	startDate: null,
 	deliveryDate: null,
 	budgetAmount: "",
@@ -167,6 +168,7 @@ export function CreateProjectDialog() {
 					type: data.type,
 					budgetHours: data.budgetHours || undefined,
 					budgetCadence: data.budgetCadence,
+					budgetByPerson: data.budgetByPerson,
 					startDate: data.startDate,
 					deliveryDate: data.deliveryDate,
 					// The money fields belong to a type: clear the ones a type that
@@ -314,7 +316,11 @@ export function CreateProjectDialog() {
 									<FormLabel required>Type</FormLabel>
 									<Select
 										value={field.value}
-										onValueChange={field.onChange}
+										onValueChange={(next) => {
+											field.onChange(next);
+											// The type is a preset for the switch below.
+											form.setValue("budgetByPerson", next === "product_team");
+										}}
 										items={PROJECT_TYPES.map((t) => ({
 											value: t.value,
 											label: t.label,

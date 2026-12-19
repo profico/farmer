@@ -5,6 +5,8 @@ import {
 	getProjectBudget,
 	getProjectBudgetSeries,
 	getProjectOverview,
+	getProjectShareLines,
+	listProjectShareRows,
 	listAssignableMembers,
 	listProjectBudgets,
 	listMyProjects,
@@ -86,6 +88,39 @@ export const projectBudgetSeriesQuery = (org: string, projectId: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "budget", "series", projectId],
 		queryFn: () => getProjectBudgetSeries({ data: projectId }),
+	});
+
+// Under the "budget" key too: a time entry moves the tracked hours of a line.
+export const projectShareLinesQuery = (
+	org: string,
+	projectId: string,
+	month?: string,
+) =>
+	queryOptions({
+		queryKey: [
+			...queryKeys(org).timeEntries,
+			"budget",
+			"people",
+			projectId,
+			month ?? "now",
+		],
+		queryFn: () => getProjectShareLines({ data: { projectId, month } }),
+	});
+
+export const projectShareRowsQuery = (
+	org: string,
+	projectId: string,
+	month: string,
+) =>
+	queryOptions({
+		queryKey: [
+			...queryKeys(org).timeEntries,
+			"budget",
+			"share-rows",
+			projectId,
+			month,
+		],
+		queryFn: () => listProjectShareRows({ data: { projectId, month } }),
 	});
 
 export const projectBudgetsQuery = (org: string) =>

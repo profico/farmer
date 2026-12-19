@@ -197,6 +197,7 @@ import { Route as ApiV1OrgsOrgSlugAssistantThreadsIdApprovalsRouteImport } from 
 import { Route as ApiV1OrgsOrgSlugAssistantThreadsIdMessagesRouteImport } from './routes/api/v1/orgs/$orgSlug/assistant/threads/$id/messages'
 import { Route as ApiV1OrgsOrgSlugAssistantThreadsIdRewindRouteImport } from './routes/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind'
 import { Route as ApiV1OrgsOrgSlugAssistantThreadsIdShareRouteImport } from './routes/api/v1/orgs/$orgSlug/assistant/threads/$id/share'
+import { Route as ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/budget/people'
 import { Route as ApiV1OrgsOrgSlugProjectsIdMembersIndexRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/members/index'
 import { Route as ApiV1OrgsOrgSlugProjectsIdMembersUserIdRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/members/$userId'
 import { Route as ApiV1OrgsOrgSlugProjectsIdRepositoriesIndexRouteImport } from './routes/api/v1/orgs/$orgSlug/projects/$id/repositories/index'
@@ -1282,6 +1283,12 @@ const ApiV1OrgsOrgSlugAssistantThreadsIdShareRoute =
     path: '/api/v1/orgs/$orgSlug/assistant/threads/$id/share',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute =
+  ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRouteImport.update({
+    id: '/people',
+    path: '/people',
+    getParentRoute: () => ApiV1OrgsOrgSlugProjectsIdBudgetRoute,
+  } as any)
 const ApiV1OrgsOrgSlugProjectsIdMembersIndexRoute =
   ApiV1OrgsOrgSlugProjectsIdMembersIndexRouteImport.update({
     id: '/api/v1/orgs/$orgSlug/projects/$id/members/',
@@ -1523,7 +1530,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
-  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -1553,6 +1560,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages': typeof ApiV1OrgsOrgSlugAssistantThreadsIdMessagesRouteWithChildren
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind': typeof ApiV1OrgsOrgSlugAssistantThreadsIdRewindRoute
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/share': typeof ApiV1OrgsOrgSlugAssistantThreadsIdShareRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget/people': typeof ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute
   '/api/v1/orgs/$orgSlug/projects/$id/members/$userId': typeof ApiV1OrgsOrgSlugProjectsIdMembersUserIdRoute
   '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId': typeof ApiV1OrgsOrgSlugProjectsIdRepositoriesRepositoryIdRoute
   '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId': typeof ApiV1OrgsOrgSlugTimeEntriesIdCommitsCommitIdRoute
@@ -1723,7 +1731,7 @@ export interface FileRoutesByTo {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
-  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -1753,6 +1761,7 @@ export interface FileRoutesByTo {
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages': typeof ApiV1OrgsOrgSlugAssistantThreadsIdMessagesRouteWithChildren
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind': typeof ApiV1OrgsOrgSlugAssistantThreadsIdRewindRoute
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/share': typeof ApiV1OrgsOrgSlugAssistantThreadsIdShareRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget/people': typeof ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute
   '/api/v1/orgs/$orgSlug/projects/$id/members/$userId': typeof ApiV1OrgsOrgSlugProjectsIdMembersUserIdRoute
   '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId': typeof ApiV1OrgsOrgSlugProjectsIdRepositoriesRepositoryIdRoute
   '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId': typeof ApiV1OrgsOrgSlugTimeEntriesIdCommitsCommitIdRoute
@@ -1927,7 +1936,7 @@ export interface FileRoutesById {
   '/api/v1/orgs/$orgSlug/people/$userId/type': typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   '/api/v1/orgs/$orgSlug/projects/$id/archive': typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   '/api/v1/orgs/$orgSlug/projects/$id/assignable': typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
-  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget': typeof ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren
   '/api/v1/orgs/$orgSlug/projects/$id/overview': typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   '/api/v1/orgs/$orgSlug/projects/$id/restore': typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   '/api/v1/orgs/$orgSlug/projects/$id/tasks': typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -1957,6 +1966,7 @@ export interface FileRoutesById {
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages': typeof ApiV1OrgsOrgSlugAssistantThreadsIdMessagesRouteWithChildren
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind': typeof ApiV1OrgsOrgSlugAssistantThreadsIdRewindRoute
   '/api/v1/orgs/$orgSlug/assistant/threads/$id/share': typeof ApiV1OrgsOrgSlugAssistantThreadsIdShareRoute
+  '/api/v1/orgs/$orgSlug/projects/$id/budget/people': typeof ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute
   '/api/v1/orgs/$orgSlug/projects/$id/members/$userId': typeof ApiV1OrgsOrgSlugProjectsIdMembersUserIdRoute
   '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId': typeof ApiV1OrgsOrgSlugProjectsIdRepositoriesRepositoryIdRoute
   '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId': typeof ApiV1OrgsOrgSlugTimeEntriesIdCommitsCommitIdRoute
@@ -2162,6 +2172,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/share'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget/people'
     | '/api/v1/orgs/$orgSlug/projects/$id/members/$userId'
     | '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId'
     | '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId'
@@ -2362,6 +2373,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/share'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget/people'
     | '/api/v1/orgs/$orgSlug/projects/$id/members/$userId'
     | '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId'
     | '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId'
@@ -2565,6 +2577,7 @@ export interface FileRouteTypes {
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/messages'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/rewind'
     | '/api/v1/orgs/$orgSlug/assistant/threads/$id/share'
+    | '/api/v1/orgs/$orgSlug/projects/$id/budget/people'
     | '/api/v1/orgs/$orgSlug/projects/$id/members/$userId'
     | '/api/v1/orgs/$orgSlug/projects/$id/repositories/$repositoryId'
     | '/api/v1/orgs/$orgSlug/time-entries/$id/commits/$commitId'
@@ -2689,7 +2702,7 @@ export interface RootRouteChildren {
   ApiV1OrgsOrgSlugPeopleUserIdTypeRoute: typeof ApiV1OrgsOrgSlugPeopleUserIdTypeRoute
   ApiV1OrgsOrgSlugProjectsIdArchiveRoute: typeof ApiV1OrgsOrgSlugProjectsIdArchiveRoute
   ApiV1OrgsOrgSlugProjectsIdAssignableRoute: typeof ApiV1OrgsOrgSlugProjectsIdAssignableRoute
-  ApiV1OrgsOrgSlugProjectsIdBudgetRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
+  ApiV1OrgsOrgSlugProjectsIdBudgetRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren
   ApiV1OrgsOrgSlugProjectsIdOverviewRoute: typeof ApiV1OrgsOrgSlugProjectsIdOverviewRoute
   ApiV1OrgsOrgSlugProjectsIdRestoreRoute: typeof ApiV1OrgsOrgSlugProjectsIdRestoreRoute
   ApiV1OrgsOrgSlugProjectsIdTasksRoute: typeof ApiV1OrgsOrgSlugProjectsIdTasksRoute
@@ -4046,6 +4059,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OrgsOrgSlugAssistantThreadsIdShareRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/orgs/$orgSlug/projects/$id/budget/people': {
+      id: '/api/v1/orgs/$orgSlug/projects/$id/budget/people'
+      path: '/people'
+      fullPath: '/api/v1/orgs/$orgSlug/projects/$id/budget/people'
+      preLoaderRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRouteImport
+      parentRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetRoute
+    }
     '/api/v1/orgs/$orgSlug/projects/$id/members/': {
       id: '/api/v1/orgs/$orgSlug/projects/$id/members/'
       path: '/api/v1/orgs/$orgSlug/projects/$id/members'
@@ -4330,6 +4350,21 @@ const ApiV1OrgsOrgSlugTimeEntriesIdRouteWithChildren =
     ApiV1OrgsOrgSlugTimeEntriesIdRouteChildren,
   )
 
+interface ApiV1OrgsOrgSlugProjectsIdBudgetRouteChildren {
+  ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute: typeof ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute
+}
+
+const ApiV1OrgsOrgSlugProjectsIdBudgetRouteChildren: ApiV1OrgsOrgSlugProjectsIdBudgetRouteChildren =
+  {
+    ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute:
+      ApiV1OrgsOrgSlugProjectsIdBudgetPeopleRoute,
+  }
+
+const ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren =
+  ApiV1OrgsOrgSlugProjectsIdBudgetRoute._addFileChildren(
+    ApiV1OrgsOrgSlugProjectsIdBudgetRouteChildren,
+  )
+
 interface ApiV1OrgsOrgSlugAssistantThreadsIdMessagesRouteChildren {
   ApiV1OrgsOrgSlugAssistantThreadsIdMessagesMessageIdUndoRoute: typeof ApiV1OrgsOrgSlugAssistantThreadsIdMessagesMessageIdUndoRoute
 }
@@ -4482,7 +4517,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1OrgsOrgSlugProjectsIdArchiveRoute,
   ApiV1OrgsOrgSlugProjectsIdAssignableRoute:
     ApiV1OrgsOrgSlugProjectsIdAssignableRoute,
-  ApiV1OrgsOrgSlugProjectsIdBudgetRoute: ApiV1OrgsOrgSlugProjectsIdBudgetRoute,
+  ApiV1OrgsOrgSlugProjectsIdBudgetRoute:
+    ApiV1OrgsOrgSlugProjectsIdBudgetRouteWithChildren,
   ApiV1OrgsOrgSlugProjectsIdOverviewRoute:
     ApiV1OrgsOrgSlugProjectsIdOverviewRoute,
   ApiV1OrgsOrgSlugProjectsIdRestoreRoute:

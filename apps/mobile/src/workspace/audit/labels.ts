@@ -50,6 +50,8 @@ const KIND_LABELS = {
 	"project.restored": "Project restored",
 	"project.member_assigned": "Person assigned to a project",
 	"project.member_removed": "Person removed from a project",
+	"project.share_set": "Budget share set",
+	"project.share_cleared": "Budget share cleared",
 	"task.created": "Task created",
 	"task.updated": "Task changed",
 	"task.archived": "Task archived",

@@ -29,6 +29,7 @@ import { mobileDevicesService } from "./mobile-devices.service";
 import { orgSettingsService } from "./org-settings.service";
 import { organizationService } from "./organization.service";
 import { projectBudgetsService } from "./project-budgets.service";
+import { projectSharesService } from "./project-shares.service";
 import { projectsService } from "./projects.service";
 import { reminderSettingsService } from "./reminder-settings.service";
 import { sessionsService } from "./sessions.service";
@@ -96,6 +97,14 @@ const SERVICES = {
 			recorded: {},
 			exempt: {},
 			reads: ["usage", "usageMany", "series"],
+		},
+	},
+	projectSharesService: {
+		service: projectSharesService,
+		coverage: {
+			recorded: { set: true, clear: true },
+			exempt: {},
+			reads: ["lines", "rows"],
 		},
 	},
 	tasksService: {

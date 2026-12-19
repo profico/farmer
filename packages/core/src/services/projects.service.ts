@@ -49,6 +49,7 @@ const AUDITED_PROJECT_FIELDS = [
 	"openToOrg",
 	"budgetSeconds",
 	"budgetCadence",
+	"budgetByPerson",
 	"startDate",
 	"deliveryDate",
 	"budgetAmount",
@@ -700,6 +701,8 @@ export const projectsService = {
 						? Math.round(input.budgetHours * 3600)
 						: null,
 					budgetCadence: input.budgetCadence ?? "total",
+					// The type is a preset: a product team starts with lines for each person.
+					budgetByPerson: input.budgetByPerson ?? input.type === "product_team",
 					startDate: input.startDate ?? null,
 					deliveryDate: input.deliveryDate ?? null,
 					budgetAmount: input.budgetAmount ?? null,
@@ -781,6 +784,9 @@ export const projectsService = {
 			}
 			if (input.budgetCadence !== undefined) {
 				patch.budgetCadence = input.budgetCadence;
+			}
+			if (input.budgetByPerson !== undefined) {
+				patch.budgetByPerson = input.budgetByPerson;
 			}
 			if (input.startDate !== undefined) patch.startDate = input.startDate;
 			if (input.deliveryDate !== undefined) {

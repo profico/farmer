@@ -161,6 +161,7 @@ function SettingsPage() {
 					? String(project.budgetSeconds / 3600)
 					: "",
 			budgetCadence: project.budgetCadence,
+			budgetByPerson: project.budgetByPerson,
 			startDate: project.startDate,
 			deliveryDate: project.deliveryDate,
 			budgetAmount: project.budgetAmount ?? "",
@@ -208,6 +209,7 @@ function SettingsPage() {
 					: null;
 			}
 			if (dirty.budgetCadence) patch.budgetCadence = values.budgetCadence;
+			if (dirty.budgetByPerson) patch.budgetByPerson = values.budgetByPerson;
 			if (dirty.startDate) patch.startDate = values.startDate;
 			if (dirty.deliveryDate) patch.deliveryDate = values.deliveryDate;
 			if (dirty.type || dirty.budgetAmount || dirty.hourlyPrice) {

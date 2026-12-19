@@ -1817,6 +1817,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgSlug}/projects/{id}/budget/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the budget lines of a project for each person
+         * @description One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when the project has no lines for each person. There is no money.
+         *
+         *     **Who:** An admin or a PM sees every line. Any other person who may log time on the project sees their own line.
+         */
+        get: operations["getProjectBudgetPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgSlug}/projects/{id}/overview": {
         parameters: {
             query?: never;
@@ -4035,6 +4057,8 @@ export interface components {
              * @enum {string}
              */
             budgetCadence?: "total" | "monthly" | "yearly";
+            /** @description The project has budget lines for each person. */
+            budgetByPerson?: boolean;
             startDate?: string | null;
             deliveryDate?: string | null;
             /** @description A decimal. Null for a caller who may not see money. */
@@ -4075,6 +4099,22 @@ export interface components {
             paceTimePct: number | null;
             /** @description A decimal. Null for a caller who may not see money. */
             moneyUsed: string | null;
+        };
+        BudgetPeople: {
+            /** @description The first day of the month, yyyy-MM-01. */
+            month: string;
+            people: {
+                userId: string;
+                name: string;
+                /** @description Null when the person is flexible and has no share this month. */
+                sharePct: number | null;
+                flexible: boolean;
+                /** @description Expected for the month. Null with no hour fund. */
+                expectedSeconds: number | null;
+                /** @description Null when the share or the hour fund is unknown. */
+                agreedSeconds: number | null;
+                trackedSeconds: number;
+            }[];
         };
         ProjectOverview: {
             allTimeSeconds: number;
@@ -4621,7 +4661,7 @@ export interface components {
             /** @enum {string} */
             category?: "change" | "security";
             /** @enum {string} */
-            kind?: "organization.created" | "organization.updated" | "org_settings.updated" | "reminder_settings.updated" | "assistant_settings.updated" | "assistant_chat.shared" | "assistant_chat.unshared" | "audit_log.retention_changed" | "audit_log.exported" | "member.invited" | "member.invitation_cancelled" | "member.invitation_declined" | "member.joined" | "member.removed" | "member.claim_declined" | "member.claim_merged" | "member.role_changed" | "member.archived" | "member.restored" | "member.anonymised" | "member.type_changed" | "member.start_date_changed" | "member.email_confirmed" | "team_lead.people_changed" | "client.created" | "client.updated" | "client.archived" | "client.restored" | "project.created" | "project.updated" | "project.archived" | "project.restored" | "project.member_assigned" | "project.member_removed" | "task.created" | "task.updated" | "task.archived" | "task.restored" | "hour_fund.set" | "hour_fund.cleared" | "hour_fund.prefilled" | "holiday.disabled" | "holiday.enabled" | "absence.logged_for_person" | "absence.changed_for_person" | "absence.removed_for_person" | "webhook.created" | "webhook.updated" | "webhook.deleted" | "webhook.secret_rolled" | "github.connected" | "github.disconnected" | "github.repo_linked" | "github.repo_unlinked" | "slack.connected" | "slack.disconnected" | "slack.pinged" | "absence_io.connected" | "absence_io.disconnected" | "absence_io.settings_updated" | "absence_io.reasons_updated" | "absence_io.synced" | "absence_io.sync_failed" | "import.finished" | "import.undone" | "auth.signed_in" | "auth.sign_in_failed" | "auth.signed_out" | "session.revoked" | "account.linked" | "account.unlinked" | "api_token.created" | "api_token.revoked" | "impersonation.started" | "impersonation.stopped";
+            kind?: "organization.created" | "organization.updated" | "org_settings.updated" | "reminder_settings.updated" | "assistant_settings.updated" | "assistant_chat.shared" | "assistant_chat.unshared" | "audit_log.retention_changed" | "audit_log.exported" | "member.invited" | "member.invitation_cancelled" | "member.invitation_declined" | "member.joined" | "member.removed" | "member.claim_declined" | "member.claim_merged" | "member.role_changed" | "member.archived" | "member.restored" | "member.anonymised" | "member.type_changed" | "member.start_date_changed" | "member.email_confirmed" | "team_lead.people_changed" | "client.created" | "client.updated" | "client.archived" | "client.restored" | "project.created" | "project.updated" | "project.archived" | "project.restored" | "project.member_assigned" | "project.member_removed" | "project.share_set" | "project.share_cleared" | "task.created" | "task.updated" | "task.archived" | "task.restored" | "hour_fund.set" | "hour_fund.cleared" | "hour_fund.prefilled" | "holiday.disabled" | "holiday.enabled" | "absence.logged_for_person" | "absence.changed_for_person" | "absence.removed_for_person" | "webhook.created" | "webhook.updated" | "webhook.deleted" | "webhook.secret_rolled" | "github.connected" | "github.disconnected" | "github.repo_linked" | "github.repo_unlinked" | "slack.connected" | "slack.disconnected" | "slack.pinged" | "absence_io.connected" | "absence_io.disconnected" | "absence_io.settings_updated" | "absence_io.reasons_updated" | "absence_io.synced" | "absence_io.sync_failed" | "import.finished" | "import.undone" | "auth.signed_in" | "auth.sign_in_failed" | "auth.signed_out" | "session.revoked" | "account.linked" | "account.unlinked" | "api_token.created" | "api_token.revoked" | "impersonation.started" | "impersonation.stopped";
             userId?: string;
             from: string;
             to: string;
@@ -4671,6 +4711,7 @@ export interface components {
             budgetHours?: number | null;
             /** @enum {string} */
             budgetCadence?: "total" | "monthly" | "yearly";
+            budgetByPerson?: boolean;
             startDate?: string | null;
             deliveryDate?: string | null;
             budgetAmount?: string | null;
@@ -4688,6 +4729,7 @@ export interface components {
             budgetHours?: number | null;
             /** @enum {string} */
             budgetCadence?: "total" | "monthly" | "yearly";
+            budgetByPerson?: boolean;
             startDate?: string | null;
             deliveryDate?: string | null;
             budgetAmount?: string | null;
@@ -4852,6 +4894,7 @@ export interface components {
             appVersion?: string;
         };
         BudgetUsageOrNull: components["schemas"]["BudgetUsage"] | null;
+        BudgetPeopleOrNull: components["schemas"]["BudgetPeople"] | null;
     };
     responses: never;
     parameters: never;
@@ -9583,7 +9626,7 @@ export interface operations {
         parameters: {
             query?: {
                 category?: "change" | "security";
-                kind?: "organization.created" | "organization.updated" | "org_settings.updated" | "reminder_settings.updated" | "assistant_settings.updated" | "assistant_chat.shared" | "assistant_chat.unshared" | "audit_log.retention_changed" | "audit_log.exported" | "member.invited" | "member.invitation_cancelled" | "member.invitation_declined" | "member.joined" | "member.removed" | "member.claim_declined" | "member.claim_merged" | "member.role_changed" | "member.archived" | "member.restored" | "member.anonymised" | "member.type_changed" | "member.start_date_changed" | "member.email_confirmed" | "team_lead.people_changed" | "client.created" | "client.updated" | "client.archived" | "client.restored" | "project.created" | "project.updated" | "project.archived" | "project.restored" | "project.member_assigned" | "project.member_removed" | "task.created" | "task.updated" | "task.archived" | "task.restored" | "hour_fund.set" | "hour_fund.cleared" | "hour_fund.prefilled" | "holiday.disabled" | "holiday.enabled" | "absence.logged_for_person" | "absence.changed_for_person" | "absence.removed_for_person" | "webhook.created" | "webhook.updated" | "webhook.deleted" | "webhook.secret_rolled" | "github.connected" | "github.disconnected" | "github.repo_linked" | "github.repo_unlinked" | "slack.connected" | "slack.disconnected" | "slack.pinged" | "absence_io.connected" | "absence_io.disconnected" | "absence_io.settings_updated" | "absence_io.reasons_updated" | "absence_io.synced" | "absence_io.sync_failed" | "import.finished" | "import.undone" | "auth.signed_in" | "auth.sign_in_failed" | "auth.signed_out" | "session.revoked" | "account.linked" | "account.unlinked" | "api_token.created" | "api_token.revoked" | "impersonation.started" | "impersonation.stopped";
+                kind?: "organization.created" | "organization.updated" | "org_settings.updated" | "reminder_settings.updated" | "assistant_settings.updated" | "assistant_chat.shared" | "assistant_chat.unshared" | "audit_log.retention_changed" | "audit_log.exported" | "member.invited" | "member.invitation_cancelled" | "member.invitation_declined" | "member.joined" | "member.removed" | "member.claim_declined" | "member.claim_merged" | "member.role_changed" | "member.archived" | "member.restored" | "member.anonymised" | "member.type_changed" | "member.start_date_changed" | "member.email_confirmed" | "team_lead.people_changed" | "client.created" | "client.updated" | "client.archived" | "client.restored" | "project.created" | "project.updated" | "project.archived" | "project.restored" | "project.member_assigned" | "project.member_removed" | "project.share_set" | "project.share_cleared" | "task.created" | "task.updated" | "task.archived" | "task.restored" | "hour_fund.set" | "hour_fund.cleared" | "hour_fund.prefilled" | "holiday.disabled" | "holiday.enabled" | "absence.logged_for_person" | "absence.changed_for_person" | "absence.removed_for_person" | "webhook.created" | "webhook.updated" | "webhook.deleted" | "webhook.secret_rolled" | "github.connected" | "github.disconnected" | "github.repo_linked" | "github.repo_unlinked" | "slack.connected" | "slack.disconnected" | "slack.pinged" | "absence_io.connected" | "absence_io.disconnected" | "absence_io.settings_updated" | "absence_io.reasons_updated" | "absence_io.synced" | "absence_io.sync_failed" | "import.finished" | "import.undone" | "auth.signed_in" | "auth.sign_in_failed" | "auth.signed_out" | "session.revoked" | "account.linked" | "account.unlinked" | "api_token.created" | "api_token.revoked" | "impersonation.started" | "impersonation.stopped";
                 userId?: string;
                 from?: string;
                 to?: string;
@@ -11033,6 +11076,69 @@ export interface operations {
             };
             /** @description The caller's role does not allow this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProjectBudgetPeople: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The organization's slug, from `GET /me`. */
+                orgSlug: string;
+                /** @description The row's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPeopleOrNull"];
+                };
+            };
+            /** @description No token, or a bad or expired one. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The caller's role does not allow this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The input is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

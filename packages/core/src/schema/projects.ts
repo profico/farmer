@@ -50,6 +50,8 @@ const baseProject = {
 	// alerts are computed on.
 	budgetHours: z.coerce.number().positive().max(100_000).optional().nullable(),
 	budgetCadence: budgetCadenceEnum.optional(),
+	// Lines for each person. Omitted on create: the type is the preset.
+	budgetByPerson: z.boolean().optional(),
 	// yyyy-MM-dd. Null clears it.
 	startDate: dayKeySchema.optional().nullable(),
 	deliveryDate: dayKeySchema.optional().nullable(),
@@ -138,6 +140,7 @@ export const updateProjectInput = z
 		openToOrg: z.boolean().optional(),
 		budgetHours: baseProject.budgetHours,
 		budgetCadence: baseProject.budgetCadence,
+		budgetByPerson: baseProject.budgetByPerson,
 		startDate: baseProject.startDate,
 		deliveryDate: baseProject.deliveryDate,
 		budgetAmount: baseProject.budgetAmount,

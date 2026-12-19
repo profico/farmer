@@ -12,6 +12,7 @@ import type { ControllerRenderProps, UseFormReturn } from "react-hook-form";
 import { BudgetLine } from "#/components/budget-meter.tsx";
 import { ProjectPicker } from "#/components/pickers/project-picker.tsx";
 import { TaskPicker } from "#/components/pickers/task-picker.tsx";
+import { ShareLine } from "#/components/projects/people-budget.tsx";
 import { DateJump, stepperClass } from "#/components/time/time-toolbar.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -210,6 +211,11 @@ export function ProjectTaskFields({
 					)}
 				/>
 			</div>
+			<ShareLine
+				projectId={
+					chosen === TIME_OFF || chosen === NO_PROJECT_YET ? null : chosen
+				}
+			/>
 			<BudgetLine
 				projectId={
 					chosen === TIME_OFF || chosen === NO_PROJECT_YET ? null : chosen

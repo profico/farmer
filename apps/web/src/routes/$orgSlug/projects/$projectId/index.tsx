@@ -7,6 +7,7 @@ import { Suspense, useDeferredValue } from "react";
 import { z } from "zod";
 
 import { BudgetCard } from "#/components/budget-meter.tsx";
+import { PeopleThisMonth } from "#/components/projects/people-budget.tsx";
 import {
 	EntriesDrilldown,
 	EntriesExport,
@@ -106,6 +107,15 @@ function ProjectPage() {
 	return (
 		<>
 			<ProjectBudget orgSlug={orgSlug} projectId={projectId} />
+			{project.budgetByPerson && (
+				<div className="mt-6">
+					<PeopleThisMonth
+						orgSlug={orgSlug}
+						projectId={projectId}
+						canSetShares={access.canManageSettings}
+					/>
+				</div>
+			)}
 
 			{!access.canView ? (
 				<p className="max-w-[62ch] text-base text-muted-foreground">
