@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import {
 	arrangeEntries,
 	type CommandEntry,
+	moveIndex,
 	scopedEntries,
 } from "./command-bar.ts";
 
@@ -71,6 +72,15 @@ test("a project page needs the project and one more word", () => {
 	expect(found("aw team")).toEqual(["sub"]);
 	expect(scopedEntries(rows, "p1", "").map((e) => e.id)).toEqual(["sub"]);
 	expect(scopedEntries(rows, "p2", "")).toEqual([]);
+});
+
+test("arrows wrap and Home and End jump", () => {
+	expect(moveIndex("ArrowDown", 2, 3)).toBe(0);
+	expect(moveIndex("ArrowUp", 0, 3)).toBe(2);
+	expect(moveIndex("Home", 2, 3)).toBe(0);
+	expect(moveIndex("End", 0, 3)).toBe(2);
+	expect(moveIndex("a", 0, 3)).toBeNull();
+	expect(moveIndex("End", 0, 0)).toBeNull();
 });
 
 test("a group caps at eight and expands on request", () => {

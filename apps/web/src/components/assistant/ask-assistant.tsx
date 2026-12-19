@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
 	createContext,
-	useCallback,
+	useMemo,
 	useContext,
 	useRef,
 	useState,
@@ -69,10 +69,13 @@ type ProviderProps = {
 	children: React.ReactNode;
 };
 
-const AskContext = createContext<((text?: string) => void) | null>(null);
+type AskControls = { open: (text?: string) => void; close: () => void };
 
-/** Opens the Ask dialog with the text filled in. Null when the assistant is off. */
-export const useOpenAsk = () => useContext(AskContext);
+const AskContext = createContext<AskControls | null>(null);
+
+/** Opens the Ask dialog with the text filled in, or closes it. Null when the
+ *  assistant is off. */
+export const useAsk = () => useContext(AskContext);
 
 export function AskAssistantProvider({
 	available,
@@ -81,14 +84,20 @@ export function AskAssistantProvider({
 }: ProviderProps) {
 	const [isOpen, setOpen] = useState(false);
 	const [initialText, setInitialText] = useState("");
-	const openAsk = useCallback((text = "") => {
-		setInitialText(text);
-		setOpen(true);
-	}, []);
+	const controls = useMemo(
+		() => ({
+			open: (text = "") => {
+				setInitialText(text);
+				setOpen(true);
+			},
+			close: () => setOpen(false),
+		}),
+		[],
+	);
 
 	if (!available) return children;
 	return (
-		<AskContext.Provider value={openAsk}>
+		<AskContext.Provider value={controls}>
 			{children}
 			<AskDialog
 				open={isOpen}
@@ -111,7 +120,7 @@ function AskDialog({ open, onOpenChange, ...page }: DialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			{/* Without it, focus lands on the chip's remove button. */}
-			<DialogContent initialFocus={inputRef}>
+			<DialogContent initialFocus={inputRef} data-ask-dialog="">
 				{/* Mounted only while open, so the field and the chip start fresh. */}
 				<AskForm
 					{...page}

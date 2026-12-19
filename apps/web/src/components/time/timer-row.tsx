@@ -5,7 +5,7 @@ import {
 	StopIcon,
 	TrashIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -128,8 +128,13 @@ function TimerCardBody({
 		if (!timer.paused) pause.mutate();
 		setStopOpen(true);
 	};
-	// The command bar's "Stop the timer".
-	useEffect(() => onStopTimer(openStop));
+	// The command bar's "Stop the timer". Registered once; the ref keeps the
+	// latest `openStop`.
+	const openStopRef = useRef(openStop);
+	useEffect(() => {
+		openStopRef.current = openStop;
+	});
+	useEffect(() => onStopTimer(() => openStopRef.current()), []);
 
 	return (
 		<>

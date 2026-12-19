@@ -86,6 +86,23 @@ export type Arranged<T> = {
 	hidden: Partial<Record<CommandGroup, number>>;
 };
 
+/** Where an arrow, Home or End key moves the active row, or null for any
+ *  other key. Arrows wrap. */
+export function moveIndex(
+	key: string,
+	current: number,
+	length: number,
+): number | null {
+	if (length === 0) return null;
+	const target = {
+		ArrowDown: current + 1,
+		ArrowUp: current - 1,
+		Home: 0,
+		End: length - 1,
+	}[key];
+	return target === undefined ? null : (target + length) % length;
+}
+
 /** What Tab, Shift+Tab and Backspace do: step into a project's pages, or
  *  back out of them. */
 export function scopeStep(
