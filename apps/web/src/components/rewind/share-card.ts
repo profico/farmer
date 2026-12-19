@@ -31,10 +31,10 @@ const fitText = (
 	min: number,
 ) => {
 	let size = max;
-	ctx.font = `400 ${size}px ${SANS}`;
+	ctx.font = `500 ${size}px ${SANS}`;
 	while (size > min && ctx.measureText(text).width > width) {
 		size -= 4;
-		ctx.font = `400 ${size}px ${SANS}`;
+		ctx.font = `500 ${size}px ${SANS}`;
 	}
 	let shown = text;
 	while (shown.length > 1 && ctx.measureText(shown).width > width) {
@@ -69,7 +69,7 @@ export async function drawShareCard(
 	// A canvas draws with whatever font is loaded at that moment, and falls
 	// back silently, so the faces are asked for first.
 	await Promise.all([
-		document.fonts.load(`400 88px ${SANS}`),
+		document.fonts.load(`500 88px ${SANS}`),
 		document.fonts.load(`500 30px ${SANS}`),
 		document.fonts.load(`400 30px ${MONO}`),
 	]);
@@ -97,12 +97,12 @@ export async function drawShareCard(
 
 	ctx.globalAlpha = 1;
 	ctx.fillStyle = theme.accent;
-	ctx.font = `400 380px ${SANS}`;
+	ctx.font = `500 380px ${SANS}`;
 	ctx.fillText(String(rewind.year), PAD - 12, 670);
 
 	ctx.fillStyle = theme.fg;
 	ctx.globalAlpha = 0.85;
-	ctx.font = `400 46px ${SANS}`;
+	ctx.font = `500 46px ${SANS}`;
 	ctx.fillText(
 		`${firstName}, this was your year in hours.`,
 		PAD,
