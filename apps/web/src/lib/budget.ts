@@ -62,11 +62,6 @@ export type ShareLineLike = {
 	trackedSeconds: number;
 };
 
-/** Agreed hours minus tracked hours. Negative when over. Null with no agreed
- *  hours. */
-export const shareLeftSeconds = (line: ShareLineLike): number | null =>
-	line.agreedSeconds == null ? null : line.agreedSeconds - line.trackedSeconds;
-
 /** "61 of 84 h this month". Null when the agreed hours are unknown. */
 export const shareLine = (line: ShareLineLike | undefined): string | null =>
 	line?.agreedSeconds == null

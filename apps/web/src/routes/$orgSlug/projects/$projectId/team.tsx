@@ -55,17 +55,20 @@ import {
 	TableRow,
 } from "#/components/ui/table.tsx";
 import { useToday } from "#/hooks/use-today.ts";
+import { budgetHours, type ShareLineLike } from "#/lib/budget.ts";
 import { formatDateKeyLong } from "#/lib/format-date.ts";
 import {
 	canActOnProjectRole,
 	projectPageAccess,
 } from "#/lib/project-access.ts";
+import { cn } from "#/lib/utils.ts";
 import {
 	assignableMembersQuery,
 	myProjectsQuery,
 	projectMembersQuery,
 	projectQuery,
 	projectsQuery,
+	projectShareLinesQuery,
 	projectShareRowsQuery,
 } from "#/queries/projects.ts";
 import {
@@ -234,11 +237,16 @@ function useShareRows(
 ) {
 	const [shareMonth, setShareMonth] = useState(thisMonth ?? "");
 	const monthStart = `${shareMonth}-01`;
+	const enabled = thisMonth !== null && shareMonth !== "";
 	const { data: shareRows } = useQuery({
 		...projectShareRowsQuery(orgSlug, projectId, monthStart),
-		enabled: thisMonth !== null && shareMonth !== "",
+		enabled,
 	});
-	return { shareMonth, setShareMonth, monthStart, shareRows };
+	const { data: shareLines } = useQuery({
+		...projectShareLinesQuery(orgSlug, projectId, monthStart),
+		enabled,
+	});
+	return { shareMonth, setShareMonth, monthStart, shareRows, shareLines };
 }
 
 function Roster({
@@ -257,11 +265,8 @@ function Roster({
 	shares: { thisMonth: string } | null;
 }) {
 	const queryClient = useQueryClient();
-	const { shareMonth, setShareMonth, monthStart, shareRows } = useShareRows(
-		orgSlug,
-		projectId,
-		shares?.thisMonth ?? null,
-	);
+	const { shareMonth, setShareMonth, monthStart, shareRows, shareLines } =
+		useShareRows(orgSlug, projectId, shares?.thisMonth ?? null);
 	const { data: members } = useSuspenseQuery(
 		projectMembersQuery(orgSlug, projectId),
 	);
@@ -477,6 +482,9 @@ function Roster({
 											person={m}
 											month={monthStart}
 											rows={shareRows}
+											line={shareLines?.lines.find(
+												(l) => l.userId === m.userId,
+											)}
 										/>
 									)}
 									<TableCell className="mono text-right text-muted-foreground">
@@ -530,6 +538,7 @@ function ShareCell({
 	person,
 	month,
 	rows,
+	line,
 }: {
 	orgSlug: string;
 	projectId: string;
@@ -538,6 +547,8 @@ function ShareCell({
 	month: string;
 	/** Undefined while the rows load. */
 	rows: (ShareRow & { userId: string })[] | undefined;
+	/** The agreed and tracked hours of the month, when the person has a share. */
+	line: ShareLineLike | undefined;
 }) {
 	if (!rows) {
 		return (
@@ -556,6 +567,19 @@ function ShareCell({
 				month={month}
 				row={row}
 			/>
+			{line?.agreedSeconds != null && (
+				<p
+					className={cn(
+						"mt-1 text-xs",
+						line.trackedSeconds > line.agreedSeconds
+							? "text-bad"
+							: "text-muted-foreground",
+					)}
+				>
+					{budgetHours(line.trackedSeconds)} of{" "}
+					{budgetHours(line.agreedSeconds)} h tracked
+				</p>
+			)}
 		</TableCell>
 	);
 }
