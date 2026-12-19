@@ -213,9 +213,9 @@ export function DashboardLoadingSkeleton() {
 			<header className="mb-6">
 				<div className="section-head min-h-3.5">
 					<Skeleton className="h-2.5 w-52" />
-					<Skeleton className="h-8 w-28 rounded-lg" />
+					<Skeleton className="h-7 w-28 rounded-[8px]" />
 				</div>
-				{/* The h1 is 32px serif; this is its cap height, not its line box. */}
+				{/* The h1 is 32px sans; this is its cap height, not its line box. */}
 				<Skeleton className="mt-4 h-6 w-64" />
 			</header>
 
