@@ -2895,6 +2895,16 @@ dialog[data-rewind] {
 .tb-bar.tb-hot {
   fill: color-mix(in srgb, var(--warn) 42%, transparent);
 }
+.tb-bar.tb-short {
+  fill: color-mix(in srgb, var(--bad) 42%, transparent);
+}
+.tb-due {
+  fill: none;
+  stroke: var(--mut);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
+}
 .tb-future {
   fill: color-mix(in srgb, var(--fg) 8%, transparent);
 }

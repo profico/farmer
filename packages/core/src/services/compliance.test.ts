@@ -1042,6 +1042,41 @@ describe("the goal through today", () => {
 	});
 });
 
+describe("my days", () => {
+	const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
+
+	test("logs work plus time off, and the due curve ends on the month's fund", async () => {
+		await setFund(176 * H);
+		await logEntry(DILIGENT, "2026-04-01", devTaskId, 8 * H);
+		await logEntry(DILIGENT, "2026-04-03", vacationTaskId, 8 * H, false);
+		const { days } = await complianceService.myDays(ctxOf(DILIGENT), AT);
+		const first = present(
+			days.find((d) => d.date === "2026-04-01"),
+			"1 April",
+		);
+		expect(first.loggedSeconds).toBe(8 * H);
+		expect(first.monthDueSeconds).toBe(8 * H);
+		const off = present(
+			days.find((d) => d.date === "2026-04-03"),
+			"3 April",
+		);
+		expect(off.loggedSeconds).toBe(8 * H);
+		// 4 April is a Saturday: the curve is flat over it.
+		const sat = present(
+			days.find((d) => d.date === "2026-04-04"),
+			"4 April",
+		);
+		expect(sat.workingDay).toBe(false);
+		expect(sat.monthDueSeconds).toBe(off.monthDueSeconds);
+		expect(days.at(-1)?.monthDueSeconds).toBe(176 * H);
+	});
+
+	test("no fund, no due curve", async () => {
+		const { days } = await complianceService.myDays(ctxOf(CONTRACTOR), AT);
+		expect(days.every((d) => d.monthDueSeconds === null)).toBe(true);
+	});
+});
+
 describe("my month pace", () => {
 	const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
 
