@@ -1906,10 +1906,10 @@ html {
   }
 
   /* The Search row as a field. The 1px border comes out of the padding
-     (`px-[9px]`) and the label offset, so it stays level with the rows. */
+     (`px-[9px]`) and the label offset, so it stays level with the rows. It
+     takes `navRowBase`: `navRowClass`'s transition utility would drop the fade. */
   .nav-search {
     --nav-label-left: calc(2.375rem - 1px);
-    --nav-label-width: calc(11rem - 2px);
     border: 1px solid var(--input);
     transition:
       color var(--dur-base) var(--ease-out),
