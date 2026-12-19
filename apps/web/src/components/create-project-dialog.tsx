@@ -376,7 +376,7 @@ export function CreateProjectDialog() {
 											}
 										/>
 										<span className="text-xs text-muted-foreground">
-											Optional — the first letter stands in.
+											Optional
 										</span>
 									</div>
 									<FormMessage />

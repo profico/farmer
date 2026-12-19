@@ -112,8 +112,7 @@ export function BudgetFields() {
 						<div className="grid gap-0.5">
 							<FormLabel>Budget for each person</FormLabel>
 							<p className="text-sm text-muted-foreground">
-								Give each person a share of their month. The project page then
-								shows the agreed hours for each person.
+								Set the shares on the Team tab.
 							</p>
 						</div>
 						<FormControl>
@@ -190,10 +189,6 @@ export function MoneyFields() {
 							</FormControl>
 							<FormMessage />
 						</InputGroup>
-						<p className="text-sm text-muted-foreground">
-							The project page shows how much of it is used, in proportion to
-							the hours.
-						</p>
 					</FormItem>
 				)}
 			/>
@@ -214,9 +209,7 @@ export function MoneyFields() {
 							</FormControl>
 							<FormMessage />
 						</InputGroup>
-						<p className="text-sm text-muted-foreground">
-							Visible to this project's PMs and admins only.
-						</p>
+						<p className="text-sm text-muted-foreground">PMs and admins only</p>
 					</FormItem>
 				)}
 			/>

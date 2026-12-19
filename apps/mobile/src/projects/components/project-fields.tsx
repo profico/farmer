@@ -26,8 +26,6 @@ import { ProjectMark } from "./project-mark";
 const CODE_HINT = "The name and code appear as [CODE] Name everywhere.";
 const HOURS_HINT =
 	"Total counts all time. The other two start again each period.";
-const BUDGET_HINT =
-	"The project page shows how much of it is used, in proportion to the hours.";
 
 /** iOS lists the controls as rows of one group, and shows the note of a
  *  row in the footer of the group. Android stacks the note under it. */
@@ -276,8 +274,8 @@ export function ProjectFields({
 							iconIsUpload
 								? "An uploaded image. Type an emoji to use it in place of the image."
 								: upload
-									? "Optional. An emoji or an image. The first letter of the name stands in."
-									: "Optional. The first letter of the name stands in."
+									? "Optional. An emoji or an image."
+									: "Optional"
 						}
 					/>
 				</View>
@@ -313,7 +311,7 @@ export function ProjectFields({
 				<FormCluster>
 					<FormPart
 						footerError={Boolean(errors.budgetAmount)}
-						groupFooter={errors.budgetAmount ?? BUDGET_HINT}
+						groupFooter={errors.budgetAmount}
 					>
 						<Field
 							label="Budget, amount"
@@ -322,7 +320,6 @@ export function ProjectFields({
 							placeholder="e.g. 32000"
 							keyboardType="decimal-pad"
 							error={errors.budgetAmount}
-							hint={BUDGET_HINT}
 						/>
 					</FormPart>
 				</FormCluster>
@@ -335,7 +332,7 @@ export function ProjectFields({
 					placeholder="e.g. 85"
 					keyboardType="decimal-pad"
 					error={errors.hourlyPrice}
-					hint="Visible to this project's PMs and admins only."
+					hint="PMs and admins only"
 				/>
 			) : null}
 		</View>
