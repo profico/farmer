@@ -520,10 +520,19 @@ describe("the budget fields of a project", () => {
 	test("an update refuses a delivery date before the stored start date", async () => {
 		await expect(
 			projectsService.update(ctx(ADMIN), {
-				projectId: ids.yearlyStart ?? "",
+				projectId: ids.total ?? "",
 				deliveryDate: "2025-01-01",
 			}),
 		).rejects.toThrow("before the start date");
+	});
+
+	test("an update leaves the delivery date unchecked on a yearly budget", async () => {
+		const projectId = ids.yearlyStart ?? "";
+		await projectsService.update(ctx(ADMIN), {
+			projectId,
+			deliveryDate: "2025-01-01",
+		});
+		await projectsService.update(ctx(ADMIN), { projectId, deliveryDate: null });
 	});
 
 	test("an update sets the hours budget with no type", async () => {

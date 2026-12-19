@@ -55,21 +55,27 @@ const baseProject = {
 	// yyyy-MM-dd. Null clears it.
 	startDate: dayKeySchema.optional().nullable(),
 	deliveryDate: dayKeySchema.optional().nullable(),
-	// Fixed Scope only, display-only context beside the hour figures.
+	// Display-only context beside the hour figures.
 	budgetAmount: money,
-	// Hourly only, display-only, visible to that project's PMs and Admins.
+	// Display-only, visible to that project's PMs and Admins.
 	hourlyPrice: money,
 };
 
 // The type is only a preset (lib/project-presets.ts): every field is valid on
-// every type, so only the dates are cross-checked.
+// every type, so only the dates are cross-checked. Only a total budget uses
+// the delivery date, so another cadence skips the check.
 const typeConfigRefinement = <
-	T extends { startDate?: string | null; deliveryDate?: string | null },
+	T extends {
+		startDate?: string | null;
+		deliveryDate?: string | null;
+		budgetCadence?: string;
+	},
 >(
 	data: T,
 	ctx: z.RefinementCtx,
 ) => {
 	if (
+		(data.budgetCadence ?? "total") === "total" &&
 		data.startDate != null &&
 		data.deliveryDate != null &&
 		data.deliveryDate < data.startDate

@@ -797,12 +797,15 @@ export const projectsService = {
 			if (input.deliveryDate !== undefined) {
 				patch.deliveryDate = input.deliveryDate;
 			}
-			assertDeliveryAfterStart(
-				patch.startDate === undefined ? before?.startDate : patch.startDate,
-				patch.deliveryDate === undefined
-					? before?.deliveryDate
-					: patch.deliveryDate,
-			);
+			// Only a total budget uses the delivery date.
+			if ((patch.budgetCadence ?? before?.budgetCadence) === "total") {
+				assertDeliveryAfterStart(
+					patch.startDate === undefined ? before?.startDate : patch.startDate,
+					patch.deliveryDate === undefined
+						? before?.deliveryDate
+						: patch.deliveryDate,
+				);
+			}
 			// The type is only a preset, so changing it touches no other setting.
 			if (input.type !== undefined) patch.type = input.type;
 			if (input.budgetAmount !== undefined) {
