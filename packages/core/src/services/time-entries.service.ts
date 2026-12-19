@@ -172,6 +172,21 @@ export class DayCapacityError extends UserFacingError {
 // Each is still best-effort and idempotent: a failure logs and the next tick
 // retries.
 
+// Not the full project row: its money fields are for a PM only.
+const entryProjectWith = {
+	columns: {
+		id: true,
+		clientId: true,
+		name: true,
+		code: true,
+		type: true,
+		status: true,
+		icon: true,
+		openToOrg: true,
+	},
+	with: { client: { columns: { id: true, name: true } } },
+} as const;
+
 // How a person recognises "the same meeting" when the calendar event id behind
 // it has changed: it's on the same day and either reads the same and runs the
 // same length, or points at the same join link. Both keys are deliberately
@@ -2453,7 +2468,7 @@ export const timeEntriesService = {
 				gte(timeEntry.date, range.from),
 				lte(timeEntry.date, range.to),
 			),
-			with: { project: { with: { client: true } }, task: true },
+			with: { project: entryProjectWith, task: true },
 			// The id breaks a createdAt tie, which `copy day` and the automation
 			// engines make routinely by inserting a day's rows in one statement.
 			// Without it Postgres is free to answer two identical queries in two
@@ -2741,7 +2756,7 @@ export const timeEntriesService = {
 				eq(timeEntry.organizationId, ctx.organizationId),
 				eq(timeEntry.userId, ctx.userId),
 			),
-			with: { project: { with: { client: true } }, task: true },
+			with: { project: entryProjectWith, task: true },
 		});
 		if (!row) return undefined;
 		const [commits] = await db
