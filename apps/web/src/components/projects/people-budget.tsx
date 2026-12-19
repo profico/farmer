@@ -5,8 +5,7 @@ import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { shareLine } from "#/lib/budget.ts";
 import { projectShareLinesQuery } from "#/queries/projects.ts";
 
-/** The caller's own line under the project picker: "61 of 84 h this month".
- *  It reads one cached query and shows nothing without a share. */
+/** The caller's own line under the project picker. Empty without a share. */
 export function ShareLine({ projectId }: { projectId: string | null }) {
 	const orgSlug = useOrgSlug();
 	const userId = useRouteContext({

@@ -21,10 +21,7 @@ const parsePct = (text: string): number | null => {
 	return value <= 100 ? value : null;
 };
 
-/** The share of one person for one month: a number from 0 to 100, or
- *  Flexible. It saves on blur and on the switch. A fixed share carries into
- *  later months. A flexible share is typed for each month. Remount it with a
- *  new `key` when the month or the saved row changes. */
+/** One person's share for one month. Saves on blur and on the switch. Remount with a new `key` when the month or row changes. */
 export function ShareControl({
 	orgSlug,
 	projectId,

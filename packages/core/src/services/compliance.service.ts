@@ -192,8 +192,7 @@ const complianceCohort = async (
 		);
 };
 
-/** A person's whole-month figure: their override, else the fund. An hourly
- *  person has one only through an override. */
+/** A person's month figure: their override, else the fund. */
 const personFund = (
 	memberType: Pick<ResolvedMemberType, "type" | "expectedSecondsOverride">,
 	fundSeconds: number | null,
@@ -202,10 +201,7 @@ const personFund = (
 		? memberType.expectedSecondsOverride
 		: (memberType.expectedSecondsOverride ?? fundSeconds);
 
-/** Expected for each person for one whole month: the month figure
- *  (`personFund`) minus the absence logged in the month, never below 0. Null
- *  for a person with no figure. No access check: the caller decides who may
- *  see it. */
+/** Month figure minus logged absence, never below 0. Null without a figure. No access check. */
 export const expectedSecondsByUser = async (
 	ctx: Ctx,
 	{ year, month }: MonthReportInput,

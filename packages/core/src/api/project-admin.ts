@@ -158,9 +158,7 @@ export const toApiPersonRef = (row: ApiPersonRef): ApiPersonRef => ({
 	email: row.email,
 });
 
-/** `GET /api/v1/orgs/$slug/projects/$id/budget/people` - the lines for each
- *  person of one project, for one month. An admin and a PM get every line, any
- *  other person gets their own. No money. */
+/** `GET /api/v1/orgs/$slug/projects/$id/budget/people`: the share lines of one month. No money. */
 export type ApiBudgetPeople = {
 	/** yyyy-MM-01 */
 	month: string;

@@ -228,8 +228,7 @@ function OpenToOrg({
 	);
 }
 
-/** The chosen month of the shares (yyyy-MM) and the shares of that month.
- *  `thisMonth` is null when the roster shows no shares. */
+/** The shares of the chosen month. `thisMonth` is null when the roster shows no shares. */
 function useShareRows(
 	orgSlug: string,
 	projectId: string,
@@ -260,8 +259,7 @@ function Roster({
 	projectId: string;
 	isAdmin: boolean;
 	heldRole: ProjectRoleValue | null;
-	/** Set when the project has budget lines for each person and the caller may
-	 *  set them. `thisMonth` is yyyy-MM. */
+	/** Set when the caller may set shares. `thisMonth` is yyyy-MM. */
 	shares: { thisMonth: string } | null;
 }) {
 	const queryClient = useQueryClient();

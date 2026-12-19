@@ -9,13 +9,7 @@ import {
 	type OrgRowParams,
 } from "#/server/api-route.ts";
 
-/**
- * `GET /api/v1/orgs/$orgSlug/projects/$id/budget/people?month=yyyy-MM` — the
- * lines for each person of a project, for one month (default: this month).
- * An admin and a PM get every line. Any other person who may log time on the
- * project gets their own line. The answer is `null` when the project has no
- * lines for each person.
- */
+/** `GET .../budget/people?month=yyyy-MM`: the share lines of one month. Null without lines. */
 export const Route = createFileRoute(
 	"/api/v1/orgs/$orgSlug/projects/$id/budget/people",
 )({

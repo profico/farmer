@@ -19,10 +19,7 @@ import type { Ctx } from "./types";
 
 type ShareValue = { month: string; sharePct: number | null; flexible: boolean };
 
-/** What a person's rows say about one month: the row with the greatest month
- *  up to it. A fixed share carries forward. A flexible row answers only its own
- *  month, so a later month has no share until a row is typed for it. Null: no
- *  row applies. */
+/** The row with the greatest month up to `month`. A flexible row applies to its own month only. */
 export const resolveShare = (
 	rows: readonly ShareValue[],
 	month: string,
@@ -116,8 +113,7 @@ const auditValues = (
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
 
 export const projectSharesService = {
-	/** Set the share of one person from `month` on. PM of the project and Admin.
-	 *  The person must be assigned to it. */
+	/** PM or Admin. The person must be assigned to the project. */
 	set: async (ctx: Ctx, input: SetProjectShareInput): Promise<void> => {
 		const access = await ctxAccess(ctx);
 		access.assertCanManageProject(input.projectId);
@@ -161,8 +157,7 @@ export const projectSharesService = {
 		}
 	},
 
-	/** Delete the row of one month. The earlier row then applies again. Same
-	 *  access as `set`. */
+	/** Delete the row of one month. Same access as `set`. */
 	clear: async (ctx: Ctx, input: ClearProjectShareInput): Promise<void> => {
 		const access = await ctxAccess(ctx);
 		access.assertCanManageProject(input.projectId);
@@ -184,11 +179,7 @@ export const projectSharesService = {
 		});
 	},
 
-	/** One line for each person of the project who has a share, for one month
-	 *  (default: this month in the organization's zone). Null when the project
-	 *  has no lines for each person. Admin and PM see every line. Any other
-	 *  person who may track on the project sees their own line only. There is
-	 *  no money in a line. */
+	/** Admin and PM see every line, anyone else their own. Null without lines. No money. */
 	lines: async (
 		ctx: Ctx,
 		projectId: string,
@@ -278,8 +269,7 @@ export const projectSharesService = {
 		};
 	},
 
-	/** The rows of one project from `month` back, for the share control. Same
-	 *  access as `set`. */
+	/** The rows up to `month`, for the share control. Same access as `set`. */
 	rows: async (ctx: Ctx, projectId: string, month: string) => {
 		const access = await ctxAccess(ctx);
 		access.assertCanManageProject(projectId);
@@ -309,7 +299,7 @@ export const projectSharesService = {
 				userId,
 				sharePct: share?.sharePct ?? null,
 				flexible: share?.flexible ?? false,
-				// Whether the row of this very month exists, so the control can offer Clear.
+				// Lets the control offer Clear.
 				own: own.some((r) => r.month === month),
 			};
 		});
