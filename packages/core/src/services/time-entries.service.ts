@@ -172,7 +172,7 @@ export class DayCapacityError extends UserFacingError {
 // Each is still best-effort and idempotent: a failure logs and the next tick
 // retries.
 
-// Not the full project row: it holds budget and price, for a PM only.
+// Not the full project row: its money fields are for a PM only.
 const entryProjectWith = {
 	columns: {
 		id: true,

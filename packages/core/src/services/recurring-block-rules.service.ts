@@ -538,7 +538,7 @@ export const recurringBlockRulesService = {
 				eq(recurringBlockRule.organizationId, ctx.organizationId),
 				eq(recurringBlockRule.userId, ctx.userId),
 			),
-			// Not the full project row: it holds budget and price, for a PM only.
+			// Not the full project row: its money fields are for a PM only.
 			with: {
 				task: true,
 				project: { columns: { id: true, name: true, code: true } },
