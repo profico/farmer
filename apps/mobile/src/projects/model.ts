@@ -30,7 +30,7 @@ export const PROJECT_TYPES: {
 	{
 		value: "product_team",
 		label: "Product team",
-		hint: "A standing team on a retainer. The only type Expected hours apply to.",
+		hint: "A standing team on a retainer.",
 	},
 	{
 		value: "fixed_scope",
@@ -236,6 +236,7 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 		}
 	}
 	if (
+		form.budgetCadence === "total" &&
 		form.startDate &&
 		form.deliveryDate &&
 		form.deliveryDate < form.startDate

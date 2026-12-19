@@ -182,13 +182,15 @@ describe("the project form", () => {
 				startDate: "2026-03-03",
 			}),
 		).toEqual({ budgetCadence: "monthly", startDate: "2026-03-03" });
+		const dates = { startDate: "2026-03-03", deliveryDate: "2026-03-01" };
 		expect(
-			validateForm({
-				...before,
-				startDate: "2026-03-03",
-				deliveryDate: "2026-03-01",
-			}).deliveryDate,
+			validateForm({ ...before, budgetCadence: "total", ...dates })
+				.deliveryDate,
 		).toBe("The delivery date cannot be before the start date");
+		expect(
+			validateForm({ ...before, budgetCadence: "monthly", ...dates })
+				.deliveryDate,
+		).toBeUndefined();
 	});
 
 	test("a change of the amount sends only the amount", () => {
