@@ -687,13 +687,14 @@ const navRowBase =
 	"relative flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:text-foreground focus-visible:ring-2 active:scale-[0.97]";
 
 /**
- * The shape plus the hover/press transition every row but one carries.
+ * The shape plus the hover/press transition every row but two carries.
  *
  * Split from the base because a Tailwind `transition-*` class lands in
  * `@layer utilities`, which beats anything `@layer components` says about
  * `transition-property` no matter how the selector is written. A row that needs
  * CSS to fade it — `.nav-toggle`, which crosses on the panel's own clock and
- * not on this one — must therefore NOT carry this, or the stylesheet's
+ * not on this one, and `.nav-search`, whose border fades with the labels —
+ * must therefore NOT carry this, or the stylesheet's
  * transition is silently dropped and the element snaps.
  */
 const navRowClass = `${navRowBase} transition-[color,transform] duration-(--dur-base)`;
@@ -710,7 +711,7 @@ function SearchRow({ collapsed }: { collapsed: boolean }) {
 						onClick={() => openCommandBar(true)}
 						aria-label="Search"
 						aria-keyshortcuts="Control+K Meta+K"
-						className={cn(navRowClass, "text-left")}
+						className={cn(navRowBase, "nav-search px-[9px] text-left")}
 					>
 						<MagnifyingGlassIcon className="relative size-4.5 shrink-0" />
 						<span className="nav-label">
