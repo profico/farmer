@@ -951,17 +951,23 @@ function RowName({
 }: {
 	row: TimeReportRow;
 	group: Group;
-	link: ReactElement;
+	link: ReactElement<{ className?: string }>;
 }) {
 	if (group === "teammates") {
 		return (
-			<PersonHoverCard userId={row.id} name={row.name} render={link}>
+			<PersonHoverCard
+				userId={row.id}
+				name={row.name}
+				// The line goes under the name, not under the avatar too.
+				render={cloneElement(link, { className: "underlined border-b-0 pb-0" })}
+			>
 				{/* inline-flex: the link, its focus ring and the card's anchor hug
 				    the name instead of the whole column. */}
 				<PersonCell
 					userId={row.id}
 					name={row.name}
 					className="inline-flex max-w-full align-middle"
+					nameClassName="border-b border-line pb-0.5"
 				/>
 			</PersonHoverCard>
 		);
