@@ -152,8 +152,18 @@ const PRESET_CADENCE = {
 	internal: "total",
 } satisfies Record<ProjectType, BudgetCadence>;
 
-/** The form after a change of the type: the preset fills the cadence, unless
- *  the person already chose one. */
+/** The starting "budget for each person" of a type. Mirrors the core too. */
+const PRESET_BY_PERSON = {
+	product_team: true,
+	fixed_scope: false,
+	hourly: false,
+	maintenance: false,
+	internal: false,
+} satisfies Record<ProjectType, boolean>;
+
+/** The form after a change of the type: the preset fills the cadence and the
+ *  budget for each person, unless the person already chose one. A project
+ *  that exists has `cadenceTouched`, so its type changes neither. */
 export const withType = (
 	form: ProjectForm,
 	type: ProjectType,
@@ -163,6 +173,9 @@ export const withType = (
 	budgetCadence: form.cadenceTouched
 		? form.budgetCadence
 		: PRESET_CADENCE[type],
+	budgetByPerson: form.cadenceTouched
+		? form.budgetByPerson
+		: PRESET_BY_PERSON[type],
 });
 
 /** The fields of the project form, as text. */
@@ -194,6 +207,7 @@ export const EMPTY_FORM: ProjectForm = {
 	icon: "",
 	budgetHours: "",
 	budgetCadence: PRESET_CADENCE.product_team,
+	budgetByPerson: PRESET_BY_PERSON.product_team,
 	startDate: "",
 	deliveryDate: "",
 	budgetAmount: "",
@@ -254,21 +268,27 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 	return errors;
 };
 
-export const newProjectOf = (form: ProjectForm): NewProject => ({
-	name: form.name.trim(),
-	code: form.code.trim() || undefined,
-	clientId: form.clientId,
-	type: form.type,
-	icon: form.icon.trim() || null,
-	budgetHours: form.budgetHours.trim()
-		? Number(form.budgetHours.trim())
-		: undefined,
-	budgetCadence: form.budgetCadence,
-	startDate: form.startDate || undefined,
-	deliveryDate: form.deliveryDate || undefined,
-	budgetAmount: form.budgetAmount.trim() || undefined,
-	hourlyPrice: form.hourlyPrice.trim() || undefined,
-});
+export const newProjectOf = (form: ProjectForm): NewProject => {
+	// The shares set the hours, the cadence and the delivery date.
+	const own = form.budgetByPerson !== true;
+	return {
+		name: form.name.trim(),
+		code: form.code.trim() || undefined,
+		clientId: form.clientId,
+		type: form.type,
+		icon: form.icon.trim() || null,
+		budgetHours:
+			own && form.budgetHours.trim()
+				? Number(form.budgetHours.trim())
+				: undefined,
+		budgetCadence: own ? form.budgetCadence : undefined,
+		budgetByPerson: !own,
+		startDate: form.startDate || undefined,
+		deliveryDate: own ? form.deliveryDate || undefined : undefined,
+		budgetAmount: form.budgetAmount.trim() || undefined,
+		hourlyPrice: form.hourlyPrice.trim() || undefined,
+	};
+};
 
 /** Only what changed. */
 export const patchOf = (
