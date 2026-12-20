@@ -60,7 +60,7 @@ export function AbsenceIoRedirectPanel({ onSkip }: { onSkip: () => void }) {
 	);
 }
 
-/** The warning above the form after "I only want to add it to Farmer". */
+/** The warning above the form after "Add in Farmer only". */
 export function NotInAbsenceIoBanner({ onBack }: { onBack: () => void }) {
 	return (
 		<output className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 p-3 text-sm">
