@@ -341,7 +341,8 @@ function WebhookEndpointPage() {
 					</DialogHeader>
 					<div className="grid gap-3">
 						<p className="text-sm text-muted-foreground">
-							The old secret stays valid for 24 hours.
+							The old secret stays valid for 24 hours. Both signatures are sent
+							in <code className="font-mono">Farmer-Signature</code> until then.
 						</p>
 						<code className="block rounded-md bg-muted p-3 font-mono text-xs break-all select-all">
 							{rolledSecret}

@@ -151,7 +151,7 @@ export function TeamLeadPeopleDialog({
 				<DialogFooter>
 					<span className="mr-auto self-center text-sm text-muted-foreground">
 						{picked.size === 0
-							? "None"
+							? "Not a Team Lead"
 							: `${picked.size} ${picked.size === 1 ? "person" : "people"}`}
 					</span>
 					<Button

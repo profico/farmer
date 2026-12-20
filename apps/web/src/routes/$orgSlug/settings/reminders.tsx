@@ -212,7 +212,7 @@ function RemindersPage() {
 							suffix="% of the expected hours"
 							value={draft.logBelowPct}
 							onChange={(logBelowPct) => set({ logBelowPct })}
-							hint="1-100"
+							hint="1-100. At 100, any short day gets it."
 						/>
 					</>
 				)}

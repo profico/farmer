@@ -115,7 +115,9 @@ export default function TeamLeadPeopleScreen() {
 				)
 			) : (
 				<SettingsSection
-					title={picked.size === 0 ? "None" : peopleCount(picked.size)}
+					title={
+						picked.size === 0 ? "Not a Team Lead" : peopleCount(picked.size)
+					}
 					footer={`${name} sees the time, Tracking status and time off of the people picked here. A Team Lead also runs their projects as PM.`}
 				>
 					{candidates.map((person) => (

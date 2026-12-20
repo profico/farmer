@@ -122,7 +122,7 @@ export default function DevicesScreen() {
 			{current ? (
 				<SettingsSection
 					title="This device"
-					footer="Your sign-in on this phone."
+					footer="Your sign-in on this phone. Signing out here also signs out this app."
 				>
 					{row(current)}
 					<SettingsLink

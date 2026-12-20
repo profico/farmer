@@ -329,7 +329,7 @@ export default function MoreScreen() {
 								icon="invitation"
 								tint="orange"
 								title="Invitations"
-								subtitle="Pending invitations"
+								subtitle="Invitations and imports"
 								value={String(pendingCount)}
 								onPress={() => router.push("/onboarding")}
 							/>

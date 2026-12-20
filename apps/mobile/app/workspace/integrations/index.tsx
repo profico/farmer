@@ -150,7 +150,7 @@ function InstallationSection({
 	const ask = () =>
 		showDialog(
 			`Disconnect ${accountLogin}?`,
-			"Linked projects stop suggesting commits. The app stays installed on GitHub unless you remove it.",
+			"Linked projects stop suggesting commits. The app stays installed on GitHub unless you remove it. Removing it affects every workspace.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{

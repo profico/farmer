@@ -44,7 +44,7 @@ export default function InvitationsScreen() {
 				<EmptyState
 					icon="invitation"
 					title="No invitations"
-					message="No pending invitations."
+					message="No pending invitations or imports."
 				/>
 			);
 		}

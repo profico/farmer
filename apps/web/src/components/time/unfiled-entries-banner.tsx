@@ -303,9 +303,6 @@ function FileEntriesDialog({
 					`Filed ${filed}, ${failed} could not be filed: ${firstError ?? "unknown reason"}`,
 				);
 			} else {
-				// The rule count is named rather than assumed: an entry with no
-				// description carries nothing to key a rule on and is skipped, so
-				// "remembered 3" after ticking four groups is information, not a bug.
 				toast.success(
 					remembered > 0
 						? `Filed ${filed} ${filed === 1 ? "entry" : "entries"}. Future meetings go here too.`
@@ -667,7 +664,7 @@ function RemoveButton({
 			size={size}
 			disabled={disabled}
 			aria-label={`Remove ${what}`}
-			title="Remove from the timesheet"
+			title="Remove from the timesheet. The calendar does not add it again. You can undo."
 			className="shrink-0 text-muted-foreground hover:text-destructive"
 			onClick={onClick}
 		>

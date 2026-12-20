@@ -176,8 +176,8 @@ function ConsentDecision({
 	return (
 		<>
 			<AuthHead title={`Connect ${name}?`}>
-				An app wants to act as you in every workspace. Approve only if you
-				started this connection.
+				An app wants to act as you in every workspace: read, add, change and
+				delete your time. Approve only if you started this connection.
 			</AuthHead>
 			<div className="fm-auth-table">
 				<div>

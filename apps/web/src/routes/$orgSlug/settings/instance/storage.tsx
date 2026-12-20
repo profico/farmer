@@ -33,7 +33,7 @@ const confirmStoreMove = (storedObjects: number): SaveConfirmation => {
 	const files = storedObjects === 1 ? "1 file" : `${storedObjects} files`;
 	return {
 		title: "Move to another store?",
-		description: `Existing ${files} stay in the old store. Copy them to the new one to keep icons, logos and photos.`,
+		description: `The ${files} already uploaded stay in the old store. Copy them to the new one to keep icons, logos and photos.`,
 		action: "Save and move",
 	};
 };

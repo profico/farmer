@@ -109,7 +109,8 @@ function EndpointBody({
 	const rollSecret = () =>
 		confirmAction({
 			title: "Roll the secret?",
-			message: "The old secret stays valid for 24 hours.",
+			message:
+				"The old secret stays valid for 24 hours. Both signatures are sent in Farmer-Signature until then.",
 			action: "Roll secret",
 			onConfirm: () =>
 				roll.mutate(endpoint.id, {

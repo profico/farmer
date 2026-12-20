@@ -283,7 +283,8 @@ function OAuthProvidersSection() {
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Removes the sign-in button and the linked accounts.
+							Removes the sign-in button and unlinks the accounts connected
+							through it.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

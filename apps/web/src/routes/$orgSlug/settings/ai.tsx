@@ -349,7 +349,7 @@ function OpenRouterSection() {
 						unreadable && <Badge variant="destructive">Connect again</Badge>
 					)
 				}
-				description="Powers the assistant for the workspace."
+				description="Powers the assistant for the workspace. Each answer uses only what the asker can see."
 				action={
 					configured || unreadable ? (
 						<AlertDialog>
