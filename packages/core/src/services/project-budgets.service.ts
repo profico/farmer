@@ -177,7 +177,7 @@ export const computeBudgetUsage = async (
 		}),
 	);
 
-	return placed.map(({ row, window }) => {
+	return placed.map(({ row, window, own }) => {
 		const budgetSeconds = row.budgetSeconds ?? 0;
 		const usedSeconds = used.get(row.id) ?? 0;
 		return {
@@ -188,9 +188,11 @@ export const computeBudgetUsage = async (
 			remainingSeconds: budgetSeconds - usedSeconds,
 			window,
 			pace: paceOf(row, window, today, usedSeconds, budgetSeconds),
-			moneyUsed: opts.showMoney(row.id)
-				? moneyUsedOf(row, usedSeconds, budgetSeconds)
-				: null,
+			// An own line is a share of the person's month, not of the amount.
+			moneyUsed:
+				!own && opts.showMoney(row.id)
+					? moneyUsedOf(row, usedSeconds, budgetSeconds)
+					: null,
 		};
 	});
 };

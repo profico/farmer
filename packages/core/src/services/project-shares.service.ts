@@ -225,13 +225,12 @@ export const projectSharesService = {
 				],
 				set: { ...values, updatedAt: new Date() },
 			});
-		await resetAlertsFor(ctx, input.projectId, input.month);
-
 		const changes = diffFields(auditValues(before), values, [
 			"sharePct",
 			"flexible",
 		]);
 		if (changes) {
+			await resetAlertsFor(ctx, input.projectId, input.month);
 			await recordAudit(ctx, {
 				kind: "project.share_set",
 				target: shareTarget(row),
