@@ -199,57 +199,6 @@ const auditValues = (
 	row: { sharePct: number | null; flexible: boolean } | undefined | null,
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
 
-const figuresFor = async (
-	ctx: Ctx,
-	projectId: string,
-	month: string,
-	people: {
-		userId: string;
-		name: string;
-		sharePct: number | null;
-		flexible: boolean;
-	}[],
-	now?: Date,
-): Promise<ProjectShareLine[]> => {
-	const userIds = people.map((p) => p.userId);
-	const [year, monthNumber] = month.split("-").map(Number);
-	const monthInput = { year: year ?? 1970, month: monthNumber ?? 1 };
-	const [expected, tracked, soFar] = await Promise.all([
-		expectedSecondsByUser(ctx, monthInput, userIds),
-		ledgerByUser(ctx, { from: month, to: endOfMonthKey(month) }, "project", {
-			projectId,
-			userIds,
-		}),
-		expectedSoFarSecondsByUser(ctx, monthInput, userIds, now),
-	]);
-	// Through today only: a recurring block for next week must not close the gap.
-	const trackedSoFar = soFar.asOf
-		? await ledgerByUser(ctx, { from: month, to: soFar.asOf }, "project", {
-				projectId,
-				userIds,
-			})
-		: new Map<string, number>();
-
-	return people
-		.map((p) => {
-			const expectedSeconds = expected.get(p.userId) ?? null;
-			return {
-				userId: p.userId,
-				name: p.name,
-				sharePct: p.sharePct,
-				flexible: p.flexible,
-				expectedSeconds,
-				agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
-				trackedSeconds: tracked.get(p.userId) ?? 0,
-				agreedSoFarSeconds: soFar.asOf
-					? agreedSecondsOf(soFar.byUser.get(p.userId) ?? null, p.sharePct)
-					: 0,
-				trackedSoFarSeconds: trackedSoFar.get(p.userId) ?? 0,
-			};
-		})
-		.sort((a, b) => a.name.localeCompare(b.name));
-};
-
 export const projectSharesService = {
 	/** PM or Admin. The person must be assigned to the project. */
 	set: async (ctx: Ctx, input: SetProjectShareInput): Promise<void> => {
@@ -380,9 +329,45 @@ export const projectSharesService = {
 		});
 		if (resolved.length === 0) return { month, lines: [] };
 
+		const userIds = resolved.map((p) => p.userId);
+		const [year, monthNumber] = month.split("-").map(Number);
+		const monthInput = { year: year ?? 1970, month: monthNumber ?? 1 };
+		const [expected, tracked, soFar] = await Promise.all([
+			expectedSecondsByUser(ctx, monthInput, userIds),
+			ledgerByUser(ctx, { from: month, to: endOfMonthKey(month) }, "project", {
+				projectId,
+				userIds,
+			}),
+			expectedSoFarSecondsByUser(ctx, monthInput, userIds, opts.now),
+		]);
+		// Through today only: a recurring block for next week must not close the gap.
+		const trackedSoFar = soFar.asOf
+			? await ledgerByUser(ctx, { from: month, to: soFar.asOf }, "project", {
+					projectId,
+					userIds,
+				})
+			: new Map<string, number>();
+
 		return {
 			month,
-			lines: await figuresFor(ctx, projectId, month, resolved, opts.now),
+			lines: resolved
+				.map((p) => {
+					const expectedSeconds = expected.get(p.userId) ?? null;
+					return {
+						userId: p.userId,
+						name: p.name,
+						sharePct: p.sharePct,
+						flexible: p.flexible,
+						expectedSeconds,
+						agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
+						trackedSeconds: tracked.get(p.userId) ?? 0,
+						agreedSoFarSeconds: soFar.asOf
+							? agreedSecondsOf(soFar.byUser.get(p.userId) ?? null, p.sharePct)
+							: 0,
+						trackedSoFarSeconds: trackedSoFar.get(p.userId) ?? 0,
+					};
+				})
+				.sort((a, b) => a.name.localeCompare(b.name)),
 		};
 	},
 
