@@ -120,6 +120,8 @@ export const projectGapsQuery = (org: string, today: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "budget", "project-gaps", today],
 		queryFn: () => listProjectGaps(),
+		// A round of queries for each project with shares: not on each focus.
+		staleTime: 5 * 60_000,
 	});
 
 export const projectShareRowsQuery = (
