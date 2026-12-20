@@ -44,6 +44,7 @@ export * from "./org-settings.service";
 export * from "./organization.service";
 // Instance-level rather than workspace-level, and therefore the one service
 // whose functions take no `Ctx` — the header says why.
+export * from "./person-card";
 export * from "./platform-admins.service";
 export * from "./project-budgets.service";
 export * from "./project-shares.service";

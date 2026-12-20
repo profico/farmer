@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import {
 	getMemberTypeHistory,
+	getPersonCard,
 	listDirectory,
 	listInvitations,
 	listMembers,
@@ -51,6 +52,15 @@ export const peopleQuery = (org: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).members, "people"],
 		queryFn: () => listPeople(),
+	});
+
+// Fetched when a hover card opens, so a table of fifty people costs nothing
+// until somebody hovers one.
+export const personCardQuery = (org: string, userId: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).members, "card", userId],
+		queryFn: () => getPersonCard({ data: userId }),
+		staleTime: 60_000,
 	});
 
 export const memberTypeHistoryQuery = (org: string, userId: string) =>

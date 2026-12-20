@@ -33,8 +33,8 @@ import { projectQuery } from "#/queries/projects.ts";
 import { createConversation } from "#/server/assistant.ts";
 
 // Ask the assistant from any page. The command bar opens one small dialog. Send
-// starts a new chat in the run store of the layout, so the answer keeps
-// streaming after the dialog closes.
+// starts a new chat in the run store of the layout and opens it, so the answer
+// streams into the thread.
 
 // The server takes 10,000 characters; the rest is room for the page sentence.
 const ASK_MAX_CHARS = 9000;
@@ -185,16 +185,10 @@ function AskForm({
 				);
 			});
 			close();
-			toast("Asking the assistant", {
-				action: {
-					label: "Open chat",
-					onClick: () =>
-						void navigate({
-							to: "/$orgSlug/assistant",
-							params: { orgSlug },
-							search: { c: conversation.id },
-						}),
-				},
+			void navigate({
+				to: "/$orgSlug/assistant",
+				params: { orgSlug },
+				search: { c: conversation.id },
 			});
 		} catch (error) {
 			toast.error(

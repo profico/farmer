@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { GRAPH_H, GRAPH_W } from "#/lib/graph-strip.ts";
+import { popupLayer } from "#/lib/popup-layer.ts";
 import { cn } from "#/lib/utils.ts";
 
 type Hover = { i: number; x: number; y: number };
@@ -71,12 +72,17 @@ export function GraphFrame({
 						className="tile-cross"
 						style={{ left: `${at(hover.i) * 100}%` }}
 					/>
-					{/* A portal: the page container contains fixed boxes. */}
+					{/* The popup layer, not <body>: the clientX/Y are viewport pixels,
+					    and <body> sits inside the display Scale zoom. The zoom goes on
+					    the tip, not on the box that carries left/top. */}
 					{createPortal(
-						<div className="tile-tip" style={{ left: hover.x, top: hover.y }}>
-							{tip(hover.i)}
+						<div
+							className="pointer-events-none fixed"
+							style={{ left: hover.x, top: hover.y }}
+						>
+							<div className="tile-tip popup-scaled">{tip(hover.i)}</div>
 						</div>,
-						document.body,
+						popupLayer() ?? document.body,
 					)}
 				</>
 			)}

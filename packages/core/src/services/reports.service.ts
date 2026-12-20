@@ -94,6 +94,8 @@ export type TimeReportRow = {
 	/** Projects tab only; null on the other tabs. */
 	clientName: string | null;
 	code: string | null;
+	/** Projects tab only: the project's emoji or uploaded image. */
+	icon: string | null;
 	archived: boolean;
 };
 
@@ -273,6 +275,7 @@ export const reportsService = {
 									id: project.id,
 									code: project.code,
 									status: project.status,
+									icon: project.icon,
 									clientName: client.name,
 								})
 								.from(project)
@@ -287,7 +290,12 @@ export const reportsService = {
 					)
 				: new Map<
 						string,
-						{ code: string | null; status: string; clientName: string }
+						{
+							code: string | null;
+							status: string;
+							icon: string | null;
+							clientName: string;
+						}
 					>();
 		const timeOff =
 			input.tab === "teammates" && rows.length > 0
@@ -309,6 +317,7 @@ export const reportsService = {
 				count: Number(r.count),
 				clientName: meta?.clientName ?? null,
 				code: meta?.code ?? null,
+				icon: meta?.icon ?? null,
 				archived: meta?.status === "archived",
 			};
 		});
