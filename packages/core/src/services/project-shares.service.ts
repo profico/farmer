@@ -199,6 +199,30 @@ const auditValues = (
 	row: { sharePct: number | null; flexible: boolean } | undefined | null,
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
 
+/** Expected hours and tracked project time for the month and so far. */
+const loadFigures = async (
+	ctx: Ctx,
+	input: { projectId: string; userIds: string[]; month: string; today: string },
+) => {
+	const { projectId, userIds, month, today } = input;
+	const [year, monthNumber] = month.split("-").map(Number);
+	const monthEnd = endOfMonthKey(month);
+	const trackedIn = (to: string) =>
+		ledgerByUser(ctx, { from: month, to }, "project", { projectId, userIds });
+	// Through today only: a recurring block for next week must not close the gap.
+	const [expected, tracked, trackedToday] = await Promise.all([
+		expectedFiguresByUser(
+			ctx,
+			{ year: year ?? 1970, month: monthNumber ?? 1 },
+			userIds,
+			today,
+		),
+		trackedIn(monthEnd),
+		today < monthEnd ? trackedIn(today) : null,
+	]);
+	return { expected, tracked, trackedSoFar: trackedToday ?? tracked };
+};
+
 export const projectSharesService = {
 	/** PM or Admin. The person must be assigned to the project. */
 	set: async (ctx: Ctx, input: SetProjectShareInput): Promise<void> => {
@@ -330,24 +354,12 @@ export const projectSharesService = {
 		});
 		if (resolved.length === 0) return { month, lines: [] };
 
-		const userIds = resolved.map((p) => p.userId);
-		const [year, monthNumber] = month.split("-").map(Number);
-		const monthEnd = endOfMonthKey(month);
-		const today = dayKeyInTz(opts.now ?? new Date(), tz);
-		const trackedIn = (to: string) =>
-			ledgerByUser(ctx, { from: month, to }, "project", { projectId, userIds });
-		// Through today only: a recurring block for next week must not close the gap.
-		const [expected, tracked, trackedToday] = await Promise.all([
-			expectedFiguresByUser(
-				ctx,
-				{ year: year ?? 1970, month: monthNumber ?? 1 },
-				userIds,
-				today,
-			),
-			trackedIn(monthEnd),
-			today < monthEnd ? trackedIn(today) : null,
-		]);
-		const trackedSoFar = trackedToday ?? tracked;
+		const { expected, tracked, trackedSoFar } = await loadFigures(ctx, {
+			projectId,
+			userIds: resolved.map((p) => p.userId),
+			month,
+			today: dayKeyInTz(opts.now ?? new Date(), tz),
+		});
 
 		return {
 			month,
@@ -385,6 +397,8 @@ export const projectSharesService = {
 			name: string;
 			code: string | null;
 			icon: string | null;
+			sharePct: number | null;
+			agreedSoFarSeconds: number;
 			gapSeconds: number;
 		}[]
 	> => {
@@ -416,7 +430,7 @@ export const projectSharesService = {
 				});
 				const own = result?.lines[0];
 				const gapSeconds = own ? shareGapSeconds(own) : null;
-				return gapSeconds == null
+				return own?.agreedSoFarSeconds == null || gapSeconds == null
 					? []
 					: [
 							{
@@ -424,6 +438,8 @@ export const projectSharesService = {
 								name: p.name,
 								code: p.code,
 								icon: p.icon,
+								sharePct: own.sharePct,
+								agreedSoFarSeconds: own.agreedSoFarSeconds,
 								gapSeconds,
 							},
 						];

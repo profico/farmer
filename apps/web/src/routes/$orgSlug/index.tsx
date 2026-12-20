@@ -8,14 +8,13 @@ import {
 import { ArrowRightIcon, PlusIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Suspense, useDeferredValue, useState } from "react";
+import { useDeferredValue, useState } from "react";
 
 import { AutoTrackNag } from "#/components/auto-track-nag.tsx";
 import { GithubReconnectBanner } from "#/components/github-reconnect-banner.tsx";
 import { AutoTrackedList } from "#/components/org-home/auto-tracked.tsx";
 import { SelectedDayEntries } from "#/components/org-home/day-entries.tsx";
 import { MonthProjects } from "#/components/org-home/month-projects.tsx";
-import { ShareGaps } from "#/components/org-home/share-gaps.tsx";
 import { OrgHomeStatBand } from "#/components/org-home/stat-band.tsx";
 import { WeekTrack } from "#/components/org-home/stat-visuals.tsx";
 import { DashboardLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
@@ -55,13 +54,11 @@ export const Route = createFileRoute("/$orgSlug/")({
 			context.queryClient.ensureQueryData(myProjectsQuery(orgSlug)),
 			context.queryClient.ensureQueryData(myTargetsQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(myMonthPaceQuery(orgSlug, today)),
+			context.queryClient.ensureQueryData(myShareGapsQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(
 				holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 			),
 		]);
-
-		// Not awaited: Home must not wait for the gap of each share project.
-		void context.queryClient.prefetchQuery(myShareGapsQuery(orgSlug, today));
 
 		// The next week and its holidays, warmed but NOT awaited. A prefetch has no
 		// observer, so the long gcTime keeps it for a tab that stays open until
@@ -103,6 +100,9 @@ function OrgHome() {
 	// the month, each with where they should be by today.
 	const { data: targets } = useSuspenseQuery(myTargetsQuery(orgSlug, today));
 	const { data: pace } = useSuspenseQuery(myMonthPaceQuery(orgSlug, today));
+	const { data: shareGaps } = useSuspenseQuery(
+		myShareGapsQuery(orgSlug, today),
+	);
 	const { data: holidayEntries } = useSuspenseQuery(
 		holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 	);
@@ -233,12 +233,10 @@ function OrgHome() {
 				</div>
 
 				<div className="min-w-0">
-					<Suspense fallback={null}>
-						<ShareGaps orgSlug={orgSlug} today={today} />
-					</Suspense>
 					<MonthProjects
 						monthName={monthName}
 						projects={pace.projects}
+						gaps={shareGaps}
 						todayGroups={todayGroups}
 					/>
 

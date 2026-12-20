@@ -418,6 +418,8 @@ describe("the gap so far", () => {
 				name: "Project A",
 				code: null,
 				icon: null,
+				sharePct: 25,
+				agreedSoFarSeconds: 20 * HOUR,
 				gapSeconds: 13 * HOUR,
 			},
 		]);
