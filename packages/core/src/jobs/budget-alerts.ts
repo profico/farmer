@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 
 import { db } from "../db";
 import { organization } from "../db/schema/auth";
@@ -120,8 +120,7 @@ export const runBudgetAlertsOnce = async (
 		.where(
 			and(
 				eq(project.status, "active"),
-				isNotNull(project.budgetSeconds),
-				gt(project.budgetSeconds, 0),
+				or(eq(project.budgetByPerson, true), gt(project.budgetSeconds, 0)),
 			),
 		);
 

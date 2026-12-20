@@ -20,9 +20,8 @@ import { importRun } from "./import";
 
 export const projectStatus = pgEnum("project_status", ["active", "archived"]);
 
-// Maps 1:1 to how the company invoices (PRD 3.3). Only `product_team` activates
-// Expected-hours logic; every other type has none. `internal` is the "never billed" type — it is also the ONLY thing
-// that makes an hour non-billable, since no per-entry billable flag exists.
+// Only a preset: the type fills the starting values of a project's settings
+// (lib/project-presets.ts). Nothing else may branch on it.
 export const projectType = pgEnum("project_type", [
 	"product_team",
 	"fixed_scope",
@@ -147,6 +146,8 @@ export const project = pgTable(
 		// (project-budgets.service.ts). There are no rates, cost data or margins.
 		budgetAmount: numeric("budget_amount", { precision: 12, scale: 2 }),
 		hourlyPrice: numeric("hourly_price", { precision: 12, scale: 2 }),
+		// Budget lines for each person (project_share). A setting, not a type rule.
+		budgetByPerson: boolean("budget_by_person").notNull().default(false),
 		...stamps,
 	},
 	(t) => [
@@ -259,6 +260,40 @@ export const projectMember = pgTable(
 	],
 );
 
+// A person's share of a project, from `month` on. One row for each change.
+export const projectShare = pgTable(
+	"project_share",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: org(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => project.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		// yyyy-MM-01, the first month the row applies to.
+		month: text("month").notNull(),
+		// 0-100. Null only on a flexible row that a PM has not typed yet.
+		sharePct: integer("share_pct"),
+		// A flexible share is typed for each month and never carries forward.
+		flexible: boolean("flexible").notNull().default(false),
+		...stamps,
+	},
+	(t) => [
+		unique("project_share_unq").on(t.projectId, t.userId, t.month),
+		index("project_share_org_idx").on(t.organizationId, t.projectId),
+		check(
+			"project_share_pct_range",
+			sql`${t.sharePct} is null or (${t.sharePct} >= 0 and ${t.sharePct} <= 100)`,
+		),
+		check(
+			"project_share_fixed_has_pct",
+			sql`${t.flexible} = true or ${t.sharePct} is not null`,
+		),
+	],
+);
+
 // A per-user recurring default block (e.g. a daily stand-up) materialized into
 // real time_entry rows on read (see time-entries.service). Duration-only: the
 // entry model carries no time of day, so a rule is "N seconds of task T on these
@@ -327,8 +362,7 @@ export const recurringBlockRuleSkip = pgTable(
 );
 
 // Duration-only by design (PRD 3.6): a date and an amount of time, and no
-// per-entry billable flag — billability is derived from
-// `project.type != 'internal'`. An entry holds no clock and no start/stop: the
+// per-entry billable flag. An entry holds no clock and no start/stop: the
 // stopwatch in `db/schema/timer.ts` is an input method that ends in one of
 // these rows, snapped to the 15-minute step, and nothing else writes here.
 export const timeEntry = pgTable(

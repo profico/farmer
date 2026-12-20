@@ -156,6 +156,14 @@ export const AUDIT_KINDS = {
 		category: "change",
 		sentence: "removed a person from {target}",
 	},
+	"project.share_set": {
+		category: "change",
+		sentence: "set the budget share of a person on {target}",
+	},
+	"project.share_cleared": {
+		category: "change",
+		sentence: "cleared the budget share of a person on {target}",
+	},
 	"task.created": { category: "change", sentence: "created {target}" },
 	"task.updated": { category: "change", sentence: "changed {target}" },
 	"task.archived": { category: "change", sentence: "archived {target}" },

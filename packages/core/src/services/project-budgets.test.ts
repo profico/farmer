@@ -488,44 +488,93 @@ describe("the budget fields of a project", () => {
 		}
 	});
 
-	test("the money gate is unchanged", () => {
-		const amount = createProjectInput.safeParse({
-			...base,
-			type: "hourly",
-			budgetAmount: "100.00",
-		});
-		const price = createProjectInput.safeParse({
-			...base,
-			type: "fixed_scope",
-			hourlyPrice: "50.00",
-		});
-		expect(amount.success).toBe(false);
-		expect(price.success).toBe(false);
+	test("any type may carry a budget amount and an hourly price", () => {
+		for (const type of ["hourly", "fixed_scope", "internal"] as const) {
+			expect(
+				createProjectInput.safeParse({
+					...base,
+					type,
+					budgetAmount: "100.00",
+					hourlyPrice: "50.00",
+				}).success,
+			).toBe(true);
+		}
 		expect(
 			updateProjectInput.safeParse({
 				projectId: "00000000-0000-4000-8000-000000000000",
 				budgetAmount: "100.00",
 			}).success,
-		).toBe(false);
+		).toBe(true);
 	});
 
-	test("a delivery date before the start date is refused", () => {
-		const parsed = createProjectInput.safeParse({
-			...base,
+	test("a delivery date before the start date is refused on a total budget", () => {
+		const dates = { startDate: "2026-05-10", deliveryDate: "2026-05-09" };
+		expect(
+			createProjectInput.safeParse({
+				...base,
+				budgetCadence: "total",
+				...dates,
+			}).success,
+		).toBe(false);
+		expect(
+			createProjectInput.safeParse({
+				...base,
+				type: "product_team",
+				...dates,
+			}).success,
+		).toBe(true);
+	});
+
+	test("create refuses the dates on a total budget, not on a monthly preset", async () => {
+		const dates = { startDate: "2026-05-10", deliveryDate: "2026-05-09" };
+		await expect(
+			projectsService.create(ctx(ADMIN), {
+				name: "Total",
+				clientId,
+				type: "maintenance",
+				budgetCadence: "total",
+				...dates,
+			}),
+		).rejects.toThrow("before the start date");
+		const created = await projectsService.create(ctx(ADMIN), {
+			name: "Retainer",
+			clientId,
 			type: "product_team",
-			startDate: "2026-05-10",
-			deliveryDate: "2026-05-09",
+			...dates,
 		});
-		expect(parsed.success).toBe(false);
+		expect(created.budgetCadence).toBe("monthly");
+	});
+
+	test("an update with both dates passes on a yearly project", async () => {
+		const patch = {
+			projectId: ids.yearlyStart ?? "",
+			startDate: "2025-03-15",
+			deliveryDate: "2025-01-01",
+		};
+		expect(updateProjectInput.safeParse(patch).success).toBe(true);
+		await projectsService.update(ctx(ADMIN), patch);
+		await projectsService.update(ctx(ADMIN), {
+			projectId: patch.projectId,
+			deliveryDate: null,
+		});
 	});
 
 	test("an update refuses a delivery date before the stored start date", async () => {
 		await expect(
 			projectsService.update(ctx(ADMIN), {
-				projectId: ids.yearlyStart ?? "",
+				projectId: ids.total ?? "",
 				deliveryDate: "2025-01-01",
 			}),
 		).rejects.toThrow("before the start date");
+	});
+
+	test("an update leaves the delivery date unchecked on a yearly budget", async () => {
+		const projectId = ids.yearlyStart ?? "";
+		await projectsService.update(ctx(ADMIN), {
+			projectId,
+			deliveryDate: "2025-01-01",
+		});
+		await projectsService.update(ctx(ADMIN), { projectId, deliveryDate: null });
 	});
 
 	test("an update sets the hours budget with no type", async () => {

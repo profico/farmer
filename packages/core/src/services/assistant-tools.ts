@@ -1774,7 +1774,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "create_project",
 		kind: "write",
 		description:
-			"Create a project for a client. Needs a clientId (call list_clients) and a type: product_team, fixed_scope, hourly, maintenance or internal. Any type may carry budgetHours, budgetCadence (total, monthly or yearly), startDate and deliveryDate (yyyy-MM-dd). Only Fixed Scope carries budgetAmount; only Hourly carries hourlyPrice.",
+			"Create a project for a client. Needs a clientId (call list_clients) and a type: product_team, fixed_scope, hourly, maintenance or internal. The type only sets starting values (budget cadence, allocation by share); every field is allowed on every type. Any type may carry budgetCadence (total, monthly or yearly), startDate, budgetAmount and hourlyPrice. budgetHours needs budgetByPerson false; product_team starts with it on, so send budgetByPerson: false with budgetHours. deliveryDate (yyyy-MM-dd) is used only with a total budget.",
 		schema: createProjectInput,
 		available: canCreateProjects,
 		confirm: true,
@@ -1795,7 +1795,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "update_project",
 		kind: "write",
 		description:
-			"Change a project's name, code, color, type, hours budget, budget cadence or dates. Send the project type alongside budgetAmount or hourlyPrice.",
+			"Change a project's name, code, color, type, hours budget, budget cadence, dates, budgetAmount or hourlyPrice. Changing the type changes no other setting.",
 		schema: updateProjectInput,
 		available: canCreateProjects,
 		confirm: true,

@@ -4074,7 +4074,7 @@
 			"post": {
 				"operationId": "createProject",
 				"summary": "Create a project",
-				"description": "The caller becomes its PM. The type decides which of the budget and the hourly price it may carry.\n\n**Who:** An admin, or a PM or team lead on any project.",
+				"description": "The caller becomes its PM. The type fills in the settings that the request leaves out.\n\n**Who:** An admin, or a PM or team lead on any project.",
 				"tags": [
 					"Projects"
 				],
@@ -6589,6 +6589,8 @@
 								"project.restored",
 								"project.member_assigned",
 								"project.member_removed",
+								"project.share_set",
+								"project.share_cleared",
 								"task.created",
 								"task.updated",
 								"task.archived",
@@ -8332,7 +8334,7 @@
 			"patch": {
 				"operationId": "updateProject",
 				"summary": "Change a project",
-				"description": "A patch: a field that is not sent stays. Send `type` with its budget or price.\n\n**Who:** An admin, or a PM on the project.",
+				"description": "A patch: a field that is not sent stays. The type is only a preset.\n\n**Who:** An admin, or a PM on the project.",
 				"tags": [
 					"Projects"
 				],
@@ -8615,6 +8617,97 @@
 					},
 					"403": {
 						"description": "The caller's role does not allow this.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/orgs/{orgSlug}/projects/{id}/budget/people": {
+			"get": {
+				"operationId": "getProjectBudgetPeople",
+				"summary": "Get the share lines of a project",
+				"description": "One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when allocation by share is off. There is no money.\n\n**Who:** An admin or a PM sees every line. Any other person who may log time on the project sees their own line.",
+				"tags": [
+					"Projects"
+				],
+				"parameters": [
+					{
+						"name": "orgSlug",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"description": "The organization's slug, from `GET /me`."
+					},
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						},
+						"description": "The row's id."
+					},
+					{
+						"name": "month",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BudgetPeopleOrNull"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "No token, or a bad or expired one.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The caller's role does not allow this.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The input is not valid.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -18073,6 +18166,10 @@
 							"yearly"
 						]
 					},
+					"budgetByPerson": {
+						"description": "Allocation by share: the monthly budget is the sum of the people's shares.",
+						"type": "boolean"
+					},
 					"startDate": {
 						"anyOf": [
 							{
@@ -18263,6 +18360,89 @@
 					"paceUsedPct",
 					"paceTimePct",
 					"moneyUsed"
+				]
+			},
+			"BudgetPeople": {
+				"type": "object",
+				"properties": {
+					"month": {
+						"type": "string",
+						"description": "The first day of the month, yyyy-MM-01."
+					},
+					"people": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"userId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"sharePct": {
+									"anyOf": [
+										{
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "Null when the person is flexible and has no share this month."
+								},
+								"flexible": {
+									"type": "boolean"
+								},
+								"expectedSeconds": {
+									"anyOf": [
+										{
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "Expected for the month. Null with no hour fund."
+								},
+								"agreedSeconds": {
+									"anyOf": [
+										{
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "Null when the share or the hour fund is unknown."
+								},
+								"trackedSeconds": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							"required": [
+								"userId",
+								"name",
+								"sharePct",
+								"flexible",
+								"expectedSeconds",
+								"agreedSeconds",
+								"trackedSeconds"
+							]
+						}
+					}
+				},
+				"required": [
+					"month",
+					"people"
 				]
 			},
 			"ProjectOverview": {
@@ -20584,6 +20764,8 @@
 							"project.restored",
 							"project.member_assigned",
 							"project.member_removed",
+							"project.share_set",
+							"project.share_cleared",
 							"task.created",
 							"task.updated",
 							"task.archived",
@@ -20863,6 +21045,9 @@
 							"yearly"
 						]
 					},
+					"budgetByPerson": {
+						"type": "boolean"
+					},
 					"startDate": {
 						"anyOf": [
 							{
@@ -20982,6 +21167,9 @@
 							"monthly",
 							"yearly"
 						]
+					},
+					"budgetByPerson": {
+						"type": "boolean"
 					},
 					"startDate": {
 						"anyOf": [
@@ -21729,6 +21917,16 @@
 				"anyOf": [
 					{
 						"$ref": "#/components/schemas/BudgetUsage"
+					},
+					{
+						"type": "null"
+					}
+				]
+			},
+			"BudgetPeopleOrNull": {
+				"anyOf": [
+					{
+						"$ref": "#/components/schemas/BudgetPeople"
 					},
 					{
 						"type": "null"

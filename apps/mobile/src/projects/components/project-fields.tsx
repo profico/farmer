@@ -19,14 +19,13 @@ import {
 	PROJECT_TYPES,
 	type ProjectForm,
 	type ProjectType,
+	withType,
 } from "../model";
 import { ProjectMark } from "./project-mark";
 
 const CODE_HINT = "The name and code appear as [CODE] Name everywhere.";
 const HOURS_HINT =
 	"Total counts all time. The other two start again each period.";
-const BUDGET_HINT =
-	"The project page shows how much of it is used, in proportion to the hours.";
 
 /** iOS lists the controls as rows of one group, and shows the note of a
  *  row in the footer of the group. Android stacks the note under it. */
@@ -96,40 +95,57 @@ function BudgetFields({
 		<FormCluster>
 			<FormPart
 				footerError={Boolean(errors.budgetHours ?? errors.deliveryDate)}
-				groupFooter={errors.budgetHours ?? errors.deliveryDate ?? HOURS_HINT}
+				groupFooter={
+					errors.budgetHours ??
+					errors.deliveryDate ??
+					(form.budgetByPerson ? undefined : HOURS_HINT)
+				}
 			>
-				<Field
-					label="Budget, hours"
-					value={form.budgetHours}
-					onChangeText={(budgetHours) => set({ budgetHours })}
-					placeholder="e.g. 400"
-					keyboardType="decimal-pad"
-					error={errors.budgetHours}
-				/>
-				{noted(
-					<MenuPicker<BudgetCadence>
-						label="Budget covers"
-						row
-						fill
-						options={BUDGET_CADENCES}
-						value={form.budgetCadence}
-						onChange={(budgetCadence) => set({ budgetCadence })}
-					/>,
-					<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-						{HOURS_HINT}
-					</Text>,
+				{form.budgetByPerson ? (
+					<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
+						Monthly, the sum of the shares
+					</Text>
+				) : (
+					<>
+						<Field
+							label="Budget, hours"
+							value={form.budgetHours}
+							onChangeText={(budgetHours) => set({ budgetHours })}
+							placeholder="e.g. 400"
+							keyboardType="decimal-pad"
+							error={errors.budgetHours}
+						/>
+						{noted(
+							<MenuPicker<BudgetCadence>
+								label="Budget covers"
+								row
+								fill
+								options={BUDGET_CADENCES}
+								value={form.budgetCadence}
+								onChange={(budgetCadence) =>
+									set({ budgetCadence, cadenceTouched: true })
+								}
+							/>,
+							<Text variant="bodySmall" color={palette.onSurfaceVariant}>
+								{HOURS_HINT}
+							</Text>,
+						)}
+					</>
 				)}
 				<OptionalDate
 					title="Start date"
 					value={form.startDate}
 					onChange={(startDate) => set({ startDate })}
 				/>
-				<OptionalDate
-					title="Delivery date"
-					value={form.deliveryDate}
-					minimum={form.startDate || undefined}
-					onChange={(deliveryDate) => set({ deliveryDate })}
-				/>
+				{/* Only a total budget uses it. A stored value stays. */}
+				{form.budgetCadence === "total" && !form.budgetByPerson ? (
+					<OptionalDate
+						title="Delivery date"
+						value={form.deliveryDate}
+						minimum={form.startDate || undefined}
+						onChange={(deliveryDate) => set({ deliveryDate })}
+					/>
+				) : null}
 				{errors.deliveryDate && Platform.OS !== "ios" ? (
 					<Text variant="bodySmall" color={palette.error}>
 						{errors.deliveryDate}
@@ -142,8 +158,8 @@ function BudgetFields({
 
 /**
  * The fields of a project: the create form and the settings. The money
- * fields show only for the type that has them, and only when `showMoney`
- * is true: the server sends no money to a person who may not see it.
+ * fields show on every type, and only when `showMoney` is true: the server
+ * sends no money to a person who may not see it.
  */
 export function ProjectFields({
 	form,
@@ -228,7 +244,7 @@ export function ProjectFields({
 							fill
 							options={PROJECT_TYPES}
 							value={form.type}
-							onChange={(next) => set({ type: next })}
+							onChange={(next) => onChange(withType(form, next))}
 						/>,
 						<Text variant="bodySmall" color={palette.onSurfaceVariant}>
 							{type?.hint ?? ""}
@@ -270,8 +286,8 @@ export function ProjectFields({
 							iconIsUpload
 								? "An uploaded image. Type an emoji to use it in place of the image."
 								: upload
-									? "Optional. An emoji or an image. The first letter of the name stands in."
-									: "Optional. The first letter of the name stands in."
+									? "Optional. An emoji or an image."
+									: "Optional"
 						}
 					/>
 				</View>
@@ -303,11 +319,11 @@ export function ProjectFields({
 				</View>
 			) : null}
 			<BudgetFields form={form} set={set} errors={errors} />
-			{showMoney && form.type === "fixed_scope" ? (
+			{showMoney ? (
 				<FormCluster>
 					<FormPart
 						footerError={Boolean(errors.budgetAmount)}
-						groupFooter={errors.budgetAmount ?? BUDGET_HINT}
+						groupFooter={errors.budgetAmount}
 					>
 						<Field
 							label="Budget, amount"
@@ -316,20 +332,19 @@ export function ProjectFields({
 							placeholder="e.g. 32000"
 							keyboardType="decimal-pad"
 							error={errors.budgetAmount}
-							hint={BUDGET_HINT}
 						/>
 					</FormPart>
 				</FormCluster>
 			) : null}
-			{showMoney && form.type === "hourly" ? (
+			{showMoney ? (
 				<Field
-					label="Hourly price"
+					label="Default hourly price"
 					value={form.hourlyPrice}
 					onChangeText={(hourlyPrice) => set({ hourlyPrice })}
 					placeholder="e.g. 85"
 					keyboardType="decimal-pad"
 					error={errors.hourlyPrice}
-					hint="Visible to this project's PMs and admins only."
+					hint="PMs and admins only"
 				/>
 			) : null}
 		</View>

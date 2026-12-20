@@ -80,6 +80,7 @@ import {
 	type ApiPersonProfile,
 	type ApiPersonRef,
 	type ApiProject,
+	type ApiBudgetPeople,
 	type ApiBudgetUsage,
 	type ApiProjectDetail,
 	type ApiProjectMember,
@@ -137,6 +138,7 @@ import {
 	createWebhookEndpointInput,
 	exportAuditEventsInput,
 	fileTimeEntriesInput,
+	budgetPeopleQueryInput,
 	holidaysYearQueryInput,
 	listHolidaysForRangeInput,
 	listMyAbsenceInput,
@@ -1726,6 +1728,12 @@ const apiProjectDetail = named(
 				.enum(["total", "monthly", "yearly"])
 				.optional()
 				.describe("The window the hours budget counts in."),
+			budgetByPerson: z
+				.boolean()
+				.optional()
+				.describe(
+					"Allocation by share: the monthly budget is the sum of the people's shares.",
+				),
 			startDate: dayKey.nullable().optional(),
 			deliveryDate: dayKey.nullable().optional(),
 			budgetAmount: z
@@ -1773,6 +1781,40 @@ const apiBudgetUsage = named(
 				.string()
 				.nullable()
 				.describe("A decimal. Null for a caller who may not see money."),
+		}),
+	),
+);
+
+const apiBudgetPeople = named(
+	"BudgetPeople",
+	mirror<ApiBudgetPeople>()(
+		z.object({
+			month: dayKey.describe("The first day of the month, yyyy-MM-01."),
+			people: z.array(
+				z.object({
+					userId: z.string(),
+					name: z.string(),
+					sharePct: z
+						.number()
+						.int()
+						.nullable()
+						.describe(
+							"Null when the person is flexible and has no share this month.",
+						),
+					flexible: z.boolean(),
+					expectedSeconds: z
+						.number()
+						.int()
+						.nullable()
+						.describe("Expected for the month. Null with no hour fund."),
+					agreedSeconds: z
+						.number()
+						.int()
+						.nullable()
+						.describe("Null when the share or the hour fund is unknown."),
+					trackedSeconds: z.number().int(),
+				}),
+			),
 		}),
 	),
 );
@@ -3686,7 +3728,7 @@ export const OPERATIONS: Operation[] = [
 		operationId: "createProject",
 		summary: "Create a project",
 		description:
-			"The caller becomes its PM. The type decides which of the budget and the hourly price it may carry.",
+			"The caller becomes its PM. The type fills in the settings that the request leaves out.",
 		tag: "Projects",
 		body: createProjectInput,
 		response: apiProjectDetail,
@@ -3708,7 +3750,7 @@ export const OPERATIONS: Operation[] = [
 		operationId: "updateProject",
 		summary: "Change a project",
 		description:
-			"A patch: a field that is not sent stays. Send `type` with its budget or price.",
+			"A patch: a field that is not sent stays. The type is only a preset.",
 		tag: "Projects",
 		body: updateProjectInput,
 		response: apiProjectDetail,
@@ -3743,6 +3785,18 @@ export const OPERATIONS: Operation[] = [
 		tag: "Projects",
 		response: named("BudgetUsageOrNull", apiBudgetUsage.nullable()),
 		who: "Anyone who may log time on the project.",
+	},
+	{
+		method: "get",
+		path: "/orgs/{orgSlug}/projects/{id}/budget/people",
+		operationId: "getProjectBudgetPeople",
+		summary: "Get the share lines of a project",
+		description:
+			"One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when allocation by share is off. There is no money.",
+		tag: "Projects",
+		query: { schema: budgetPeopleQueryInput, optional: true },
+		response: named("BudgetPeopleOrNull", apiBudgetPeople.nullable()),
+		who: "An admin or a PM sees every line. Any other person who may log time on the project sees their own line.",
 	},
 	{
 		method: "get",

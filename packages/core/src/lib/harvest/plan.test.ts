@@ -753,7 +753,7 @@ describe("projects", () => {
 		expectServerAccepts(plan);
 	});
 
-	test("a type override replaces the suggestion; the budget stays with fixed_scope", async () => {
+	test("a type override replaces the suggestion; the hours budget stays", async () => {
 		const files = [
 			timeReport([{}]),
 			projectList([
@@ -776,7 +776,7 @@ describe("projects", () => {
 		);
 		expect(plan.start.projects[0]).toMatchObject({
 			type: "hourly",
-			budgetSeconds: null,
+			budgetSeconds: 10 * 3600,
 		});
 		expect(plan.review.projects[0]?.suggestedType).toBe("fixed_scope");
 	});

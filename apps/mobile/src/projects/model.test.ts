@@ -13,6 +13,7 @@ import {
 	newProjectOf,
 	patchOf,
 	validateForm,
+	withType,
 } from "./model";
 
 const project = (
@@ -115,10 +116,9 @@ describe("the project form", () => {
 		});
 		expect(
 			validateForm({
-				...EMPTY_FORM,
+				...withType(EMPTY_FORM, "fixed_scope"),
 				name: "Site",
 				clientId: "c1",
-				type: "fixed_scope",
 				budgetHours: "0",
 				budgetAmount: "12.345",
 			}),
@@ -128,13 +128,12 @@ describe("the project form", () => {
 		});
 	});
 
-	test("a new project sends only the money of its type", () => {
+	test("a new project sends the money of any type", () => {
 		expect(
 			newProjectOf({
-				...EMPTY_FORM,
+				...withType(EMPTY_FORM, "hourly"),
 				name: " Site ",
 				clientId: "c1",
-				type: "hourly",
 				budgetHours: "40",
 				hourlyPrice: "85",
 			}),
@@ -146,11 +145,34 @@ describe("the project form", () => {
 			icon: null,
 			budgetHours: 40,
 			budgetCadence: "total",
+			budgetByPerson: false,
 			startDate: undefined,
 			deliveryDate: undefined,
 			budgetAmount: undefined,
 			hourlyPrice: "85",
 		});
+	});
+
+	test("a new product team has a budget for each person and sends no hours", () => {
+		expect(EMPTY_FORM.budgetByPerson).toBe(true);
+		const sent = newProjectOf({
+			...EMPTY_FORM,
+			name: "Team",
+			clientId: "c1",
+			budgetHours: "40",
+			budgetCadence: "total",
+			deliveryDate: "2026-12-01",
+		});
+		expect(sent.budgetByPerson).toBe(true);
+		expect(sent.budgetHours).toBeUndefined();
+		expect(sent.budgetCadence).toBeUndefined();
+		expect(sent.deliveryDate).toBeUndefined();
+	});
+
+	test("the type presets the setting of a new project only", () => {
+		expect(withType(EMPTY_FORM, "fixed_scope").budgetByPerson).toBe(false);
+		const existing = formOf({ ...project("Site", "Acme", 0), type: "hourly" });
+		expect(withType(existing, "product_team").budgetByPerson).toBe(false);
 	});
 
 	test("a rename sends only the name", () => {
@@ -172,6 +194,25 @@ describe("the project form", () => {
 		});
 	});
 
+	test("a budget for each person sends no hours and no cadence", () => {
+		const before = formOf({
+			...project("Site", "Acme", 0),
+			budgetByPerson: true,
+		});
+		expect(before.budgetByPerson).toBe(true);
+		expect(
+			patchOf(before, {
+				...before,
+				budgetHours: "500",
+				budgetCadence: "yearly",
+				name: "Web",
+			}),
+		).toEqual({ name: "Web" });
+		expect(
+			validateForm({ ...before, budgetHours: "abc" }).budgetHours,
+		).toBeUndefined();
+	});
+
 	test("the cadence and the dates are a patch of their own", () => {
 		const before = formOf(project("Site", "Acme", 0));
 		expect(
@@ -181,22 +222,32 @@ describe("the project form", () => {
 				startDate: "2026-03-03",
 			}),
 		).toEqual({ budgetCadence: "monthly", startDate: "2026-03-03" });
+		const dates = { startDate: "2026-03-03", deliveryDate: "2026-03-01" };
 		expect(
-			validateForm({
-				...before,
-				startDate: "2026-03-03",
-				deliveryDate: "2026-03-01",
-			}).deliveryDate,
+			validateForm({ ...before, budgetCadence: "total", ...dates })
+				.deliveryDate,
 		).toBe("The delivery date cannot be before the start date");
+		expect(
+			validateForm({ ...before, budgetCadence: "monthly", ...dates })
+				.deliveryDate,
+		).toBeUndefined();
 	});
 
-	test("a change of the amount sends the type and its money", () => {
+	test("a change of the amount sends only the amount", () => {
 		const before = formOf(project("Site", "Acme", 0));
 		expect(patchOf(before, { ...before, budgetAmount: "33000" })).toEqual({
-			type: "fixed_scope",
 			budgetAmount: "33000",
-			hourlyPrice: undefined,
 		});
+	});
+
+	test("a type fills the cadence unless the person chose one", () => {
+		expect(withType(EMPTY_FORM, "fixed_scope").budgetCadence).toBe("total");
+		const chosen = {
+			...EMPTY_FORM,
+			budgetCadence: "yearly",
+			cadenceTouched: true,
+		} as const;
+		expect(withType(chosen, "fixed_scope").budgetCadence).toBe("yearly");
 	});
 });
 

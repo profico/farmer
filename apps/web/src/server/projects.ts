@@ -1,10 +1,13 @@
 import {
 	assignProjectMemberInput,
+	clearProjectShareInput,
 	createProjectInput,
 	listProjectMembersInput,
 	memberUserIdInput,
 	projectIdInput,
+	projectSharesMonthInput,
 	removeProjectMemberInput,
+	setProjectShareInput,
 	updateProjectInput,
 } from "@farmer/core/schema";
 import { createServerFn } from "@tanstack/react-start";
@@ -171,4 +174,40 @@ export const listProjectBudgets = createServerFn({ method: "GET" })
 	.handler(async ({ context }) => {
 		const { projectBudgetsService } = await import("@farmer/core/services");
 		return projectBudgetsService.usageMany(context.ctx);
+	});
+
+// The lines for each person of one project. Null when it has none.
+export const getProjectShareLines = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(projectSharesMonthInput)
+	.handler(async ({ data, context }) => {
+		const { projectSharesService } = await import("@farmer/core/services");
+		return projectSharesService.lines(context.ctx, data.projectId, {
+			month: data.month,
+		});
+	});
+
+// The share that applies to each person in a month, for the share control.
+export const listProjectShareRows = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(projectSharesMonthInput.required({ month: true }))
+	.handler(async ({ data, context }) => {
+		const { projectSharesService } = await import("@farmer/core/services");
+		return projectSharesService.rows(context.ctx, data.projectId, data.month);
+	});
+
+export const setProjectShare = createServerFn({ method: "POST" })
+	.middleware([orgMiddleware])
+	.validator(setProjectShareInput)
+	.handler(async ({ data, context }) => {
+		const { projectSharesService } = await import("@farmer/core/services");
+		await projectSharesService.set(context.ctx, data);
+	});
+
+export const clearProjectShare = createServerFn({ method: "POST" })
+	.middleware([orgMiddleware])
+	.validator(clearProjectShareInput)
+	.handler(async ({ data, context }) => {
+		const { projectSharesService } = await import("@farmer/core/services");
+		await projectSharesService.clear(context.ctx, data);
 	});

@@ -4,6 +4,7 @@ import type { ProjectRoleValue } from "@farmer/core/schema";
 import { XIcon } from "@phosphor-icons/react";
 import {
 	useMutation,
+	useQuery,
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -12,6 +13,10 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { PersonAvatar } from "#/components/person-avatar.tsx";
+import {
+	type ShareRow,
+	ShareControl,
+} from "#/components/projects/share-control.tsx";
 import {
 	byNumber,
 	byText,
@@ -31,6 +36,7 @@ import {
 	ComboboxTrigger,
 	ComboboxValue,
 } from "#/components/ui/combobox.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import { SettingList, SettingRow } from "#/components/ui/page-header.tsx";
 import {
 	Select,
@@ -48,17 +54,22 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
+import { useToday } from "#/hooks/use-today.ts";
+import { budgetHours, type ShareLineLike } from "#/lib/budget.ts";
 import { formatDateKeyLong } from "#/lib/format-date.ts";
 import {
 	canActOnProjectRole,
 	projectPageAccess,
 } from "#/lib/project-access.ts";
+import { cn } from "#/lib/utils.ts";
 import {
 	assignableMembersQuery,
 	myProjectsQuery,
 	projectMembersQuery,
 	projectQuery,
 	projectsQuery,
+	projectShareLinesQuery,
+	projectShareRowsQuery,
 } from "#/queries/projects.ts";
 import {
 	assignProjectMember,
@@ -117,6 +128,7 @@ function TeamPage() {
 	const isAdmin = role === "owner" || role === "admin";
 	const { data: project } = useSuspenseQuery(projectQuery(orgSlug, projectId));
 	const access = projectPageAccess(isAdmin, project.myRole);
+	const today = useToday(organization.timezone);
 
 	if (!access.canManageTeam) {
 		return (
@@ -142,6 +154,11 @@ function TeamPage() {
 				projectId={projectId}
 				isAdmin={isAdmin}
 				heldRole={project.myRole}
+				shares={
+					project.budgetByPerson && access.canManageSettings
+						? { thisMonth: today.slice(0, 7) }
+						: null
+				}
 			/>
 		</>
 	);
@@ -211,18 +228,43 @@ function OpenToOrg({
 	);
 }
 
+/** The shares of the chosen month. `thisMonth` is null when the roster shows no shares. */
+function useShareRows(
+	orgSlug: string,
+	projectId: string,
+	thisMonth: string | null,
+) {
+	const [shareMonth, setShareMonth] = useState(thisMonth ?? "");
+	const monthStart = `${shareMonth}-01`;
+	const enabled = thisMonth !== null && shareMonth !== "";
+	const { data: shareRows } = useQuery({
+		...projectShareRowsQuery(orgSlug, projectId, monthStart),
+		enabled,
+	});
+	const { data: shareLines } = useQuery({
+		...projectShareLinesQuery(orgSlug, projectId, monthStart),
+		enabled,
+	});
+	return { shareMonth, setShareMonth, monthStart, shareRows, shareLines };
+}
+
 function Roster({
 	orgSlug,
 	projectId,
 	isAdmin,
 	heldRole,
+	shares,
 }: {
 	orgSlug: string;
 	projectId: string;
 	isAdmin: boolean;
 	heldRole: ProjectRoleValue | null;
+	/** Set when the caller may set shares. `thisMonth` is yyyy-MM. */
+	shares: { thisMonth: string } | null;
 }) {
 	const queryClient = useQueryClient();
+	const { shareMonth, setShareMonth, monthStart, shareRows, shareLines } =
+		useShareRows(orgSlug, projectId, shares?.thisMonth ?? null);
 	const { data: members } = useSuspenseQuery(
 		projectMembersQuery(orgSlug, projectId),
 	);
@@ -331,6 +373,20 @@ function Roster({
 
 	return (
 		<>
+			{shares && (
+				<div className="mb-3 flex items-center gap-3 text-sm">
+					<span className="text-muted-foreground">Shares for</span>
+					<Input
+						type="month"
+						aria-label="Month of the shares"
+						className="w-40"
+						value={shareMonth}
+						onChange={(event) => {
+							if (event.target.value) setShareMonth(event.target.value);
+						}}
+					/>
+				</div>
+			)}
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -341,6 +397,7 @@ function Roster({
 							onSort={onSort}
 						/>
 						<TableHead>Role</TableHead>
+						{shares && <TableHead>Share</TableHead>}
 						<SortHead
 							label="All-time hours"
 							sortKey="hours"
@@ -362,7 +419,10 @@ function Roster({
 				<TableBody>
 					{onTeam.length === 0 ? (
 						<TableRow>
-							<TableCell colSpan={5} className="py-8 text-muted-foreground">
+							<TableCell
+								colSpan={shares ? 6 : 5}
+								className="py-8 text-muted-foreground"
+							>
 								Nobody is on this project yet.
 							</TableCell>
 						</TableRow>
@@ -418,6 +478,18 @@ function Roster({
 											{ROLES.find((r) => r.value === m.role)?.hint}
 										</span>
 									</TableCell>
+									{shares && (
+										<ShareCell
+											orgSlug={orgSlug}
+											projectId={projectId}
+											person={m}
+											month={monthStart}
+											rows={shareRows}
+											line={shareLines?.lines.find(
+												(l) => l.userId === m.userId,
+											)}
+										/>
+									)}
 									<TableCell className="mono text-right text-muted-foreground">
 										{formatReportHours(m.allTimeSeconds)}
 									</TableCell>
@@ -456,6 +528,59 @@ function Roster({
 				</span>
 			</div>
 		</>
+	);
+}
+
+/** The share of one person for the chosen month. */
+function ShareCell({
+	orgSlug,
+	projectId,
+	person,
+	month,
+	rows,
+	line,
+}: {
+	orgSlug: string;
+	projectId: string;
+	person: { userId: string; name: string };
+	/** yyyy-MM-01 */
+	month: string;
+	/** Undefined while the rows load. */
+	rows: (ShareRow & { userId: string })[] | undefined;
+	/** The agreed and tracked hours of the month, when the person has a share. */
+	line: ShareLineLike | undefined;
+}) {
+	if (!rows) {
+		return (
+			<TableCell className="text-muted-foreground">Loading shares</TableCell>
+		);
+	}
+	const row = rows.find((r) => r.userId === person.userId);
+	return (
+		<TableCell>
+			<ShareControl
+				key={`${person.userId}|${month}`}
+				orgSlug={orgSlug}
+				projectId={projectId}
+				userId={person.userId}
+				name={person.name}
+				month={month}
+				row={row}
+			/>
+			{line?.agreedSeconds != null && (
+				<p
+					className={cn(
+						"mt-1 text-xs",
+						line.trackedSeconds > line.agreedSeconds
+							? "text-bad"
+							: "text-muted-foreground",
+					)}
+				>
+					{budgetHours(line.trackedSeconds)} of{" "}
+					{budgetHours(line.agreedSeconds)} h tracked
+				</p>
+			)}
+		</TableCell>
 	);
 }
 

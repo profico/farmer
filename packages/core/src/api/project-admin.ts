@@ -9,6 +9,7 @@
  */
 
 import type { BudgetUsage } from "../services/project-budgets.service";
+import type { ProjectShareLines } from "../services/project-shares.service";
 import type { ProjectOverview } from "../services/projects.service";
 import { type ApiProject, toApiProject } from "./catalogue";
 import type { ApiProjectRole } from "./me";
@@ -42,6 +43,8 @@ export type ApiProjectDetail = ApiProject & {
 	/** yyyy-MM-dd. Optional for the same reason. */
 	startDate?: string | null;
 	deliveryDate?: string | null;
+	/** Lines for each person. Optional: an old app does not know it. */
+	budgetByPerson?: boolean;
 	budgetAmount: string | null;
 	hourlyPrice: string | null;
 	stats: ApiProjectStats;
@@ -59,6 +62,7 @@ export const toApiProjectDetail = (row: {
 	budgetCadence?: "total" | "monthly" | "yearly";
 	startDate?: string | null;
 	deliveryDate?: string | null;
+	budgetByPerson?: boolean;
 	budgetAmount: string | null;
 	hourlyPrice: string | null;
 	client: { id: string; name: string };
@@ -77,6 +81,7 @@ export const toApiProjectDetail = (row: {
 	budgetCadence: row.budgetCadence,
 	startDate: row.startDate,
 	deliveryDate: row.deliveryDate,
+	budgetByPerson: row.budgetByPerson,
 	budgetAmount: row.budgetAmount,
 	hourlyPrice: row.hourlyPrice,
 	stats: {
@@ -151,6 +156,37 @@ export const toApiPersonRef = (row: ApiPersonRef): ApiPersonRef => ({
 	userId: row.userId,
 	name: row.name,
 	email: row.email,
+});
+
+/** `GET /api/v1/orgs/$slug/projects/$id/budget/people`: the share lines of one month. No money. */
+export type ApiBudgetPeople = {
+	/** yyyy-MM-01 */
+	month: string;
+	people: {
+		userId: string;
+		name: string;
+		/** Null when the person is flexible and has no share this month. */
+		sharePct: number | null;
+		flexible: boolean;
+		/** Expected for the month. Null with no hour fund. */
+		expectedSeconds: number | null;
+		/** Null when the share or the hour fund is unknown. */
+		agreedSeconds: number | null;
+		trackedSeconds: number;
+	}[];
+};
+
+export const toApiBudgetPeople = (row: ProjectShareLines): ApiBudgetPeople => ({
+	month: row.month,
+	people: row.lines.map((line) => ({
+		userId: line.userId,
+		name: line.name,
+		sharePct: line.sharePct,
+		flexible: line.flexible,
+		expectedSeconds: line.expectedSeconds,
+		agreedSeconds: line.agreedSeconds,
+		trackedSeconds: line.trackedSeconds,
+	})),
 });
 
 /** `GET /api/v1/orgs/$slug/projects/$id/budget` — the hours budget of one

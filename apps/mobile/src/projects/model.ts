@@ -30,7 +30,7 @@ export const PROJECT_TYPES: {
 	{
 		value: "product_team",
 		label: "Product team",
-		hint: "A standing team on a retainer. The only type Expected hours apply to.",
+		hint: "A standing team on a retainer.",
 	},
 	{
 		value: "fixed_scope",
@@ -141,6 +141,43 @@ export const groupByClient = (
 export const sortProjects = (projects: ProjectDetail[], sort: ProjectSort) =>
 	[...projects].sort(compareProjects(sort));
 
+/** The starting budget cadence of a type. The type is only a preset. Mirrors
+ *  `PROJECT_TYPE_PRESETS` in the core (`lib/project-presets.ts`), which the
+ *  server also applies to a field that a create leaves out. */
+const PRESET_CADENCE = {
+	product_team: "monthly",
+	fixed_scope: "total",
+	hourly: "total",
+	maintenance: "monthly",
+	internal: "total",
+} satisfies Record<ProjectType, BudgetCadence>;
+
+/** The starting "budget for each person" of a type. Mirrors the core too. */
+const PRESET_BY_PERSON = {
+	product_team: true,
+	fixed_scope: false,
+	hourly: false,
+	maintenance: false,
+	internal: false,
+} satisfies Record<ProjectType, boolean>;
+
+/** The form after a change of the type: the preset fills the cadence and the
+ *  budget for each person, unless the person already chose one. A project
+ *  that exists has `cadenceTouched`, so its type changes neither. */
+export const withType = (
+	form: ProjectForm,
+	type: ProjectType,
+): ProjectForm => ({
+	...form,
+	type,
+	budgetCadence: form.cadenceTouched
+		? form.budgetCadence
+		: PRESET_CADENCE[type],
+	budgetByPerson: form.cadenceTouched
+		? form.budgetByPerson
+		: PRESET_BY_PERSON[type],
+});
+
 /** The fields of the project form, as text. */
 export type ProjectForm = {
 	name: string;
@@ -150,6 +187,11 @@ export type ProjectForm = {
 	icon: string;
 	budgetHours: string;
 	budgetCadence: BudgetCadence;
+	/** The person chose the cadence: a change of the type keeps it. */
+	cadenceTouched?: boolean;
+	/** The project has a budget for each person: the shares set the hours and
+	 *  the cadence, so the form shows neither and sends neither. */
+	budgetByPerson?: boolean;
 	/** A day key, or "" for none. */
 	startDate: string;
 	deliveryDate: string;
@@ -164,7 +206,8 @@ export const EMPTY_FORM: ProjectForm = {
 	type: "product_team",
 	icon: "",
 	budgetHours: "",
-	budgetCadence: "total",
+	budgetCadence: PRESET_CADENCE.product_team,
+	budgetByPerson: PRESET_BY_PERSON.product_team,
 	startDate: "",
 	deliveryDate: "",
 	budgetAmount: "",
@@ -184,6 +227,8 @@ export const formOf = (project: ProjectDetail): ProjectForm => ({
 	budgetHours:
 		project.budgetSeconds !== null ? String(project.budgetSeconds / 3600) : "",
 	budgetCadence: asCadence(project.budgetCadence),
+	cadenceTouched: true,
+	budgetByPerson: project.budgetByPerson === true,
 	startDate: project.startDate ?? "",
 	deliveryDate: project.deliveryDate ?? "",
 	budgetAmount: project.budgetAmount ?? "",
@@ -195,14 +240,13 @@ const HOURS = /^\d+(\.\d+)?$/;
 
 export type FormErrors = { [field in keyof ProjectForm]?: string };
 
-/** The errors of the form, in the words of the web form. Only the fields
- *  of the chosen type count. */
+/** The errors of the form, in the words of the web form. */
 export const validateForm = (form: ProjectForm): FormErrors => {
 	const errors: FormErrors = {};
 	if (!form.name.trim()) errors.name = "Required";
 	if (!form.clientId) errors.clientId = "Required";
 	const hours = form.budgetHours.trim();
-	if (hours) {
+	if (hours && !form.budgetByPerson) {
 		const value = Number(hours);
 		if (!HOURS.test(hours)) errors.budgetHours = "Must be an amount";
 		else if (!(value > 0 && value <= 100_000)) {
@@ -210,56 +254,43 @@ export const validateForm = (form: ProjectForm): FormErrors => {
 		}
 	}
 	if (
+		form.budgetCadence === "total" &&
 		form.startDate &&
 		form.deliveryDate &&
 		form.deliveryDate < form.startDate
 	) {
 		errors.deliveryDate = "The delivery date cannot be before the start date";
 	}
-	if (form.type === "fixed_scope") {
-		const amount = form.budgetAmount.trim();
-		if (amount && !AMOUNT.test(amount)) {
-			errors.budgetAmount = "Must be an amount";
-		}
-	}
-	if (form.type === "hourly") {
-		const price = form.hourlyPrice.trim();
-		if (price && !AMOUNT.test(price)) errors.hourlyPrice = "Must be an amount";
-	}
+	const amount = form.budgetAmount.trim();
+	if (amount && !AMOUNT.test(amount)) errors.budgetAmount = "Must be an amount";
+	const price = form.hourlyPrice.trim();
+	if (price && !AMOUNT.test(price)) errors.hourlyPrice = "Must be an amount";
 	return errors;
 };
 
-/** The money of the chosen type. The server refuses an amount or a price
- *  on a type that has none, so the fields of the other types are not sent. */
-const moneyOf = (form: ProjectForm) => ({
-	budgetAmount:
-		form.type === "fixed_scope"
-			? form.budgetAmount.trim() || undefined
-			: undefined,
-	hourlyPrice:
-		form.type === "hourly" ? form.hourlyPrice.trim() || undefined : undefined,
-});
+export const newProjectOf = (form: ProjectForm): NewProject => {
+	// The shares set the hours, the cadence and the delivery date.
+	const own = form.budgetByPerson !== true;
+	return {
+		name: form.name.trim(),
+		code: form.code.trim() || undefined,
+		clientId: form.clientId,
+		type: form.type,
+		icon: form.icon.trim() || null,
+		budgetHours:
+			own && form.budgetHours.trim()
+				? Number(form.budgetHours.trim())
+				: undefined,
+		budgetCadence: own ? form.budgetCadence : undefined,
+		budgetByPerson: !own,
+		startDate: form.startDate || undefined,
+		deliveryDate: own ? form.deliveryDate || undefined : undefined,
+		budgetAmount: form.budgetAmount.trim() || undefined,
+		hourlyPrice: form.hourlyPrice.trim() || undefined,
+	};
+};
 
-export const newProjectOf = (form: ProjectForm): NewProject => ({
-	name: form.name.trim(),
-	code: form.code.trim() || undefined,
-	clientId: form.clientId,
-	type: form.type,
-	icon: form.icon.trim() || null,
-	budgetHours: form.budgetHours.trim()
-		? Number(form.budgetHours.trim())
-		: undefined,
-	budgetCadence: form.budgetCadence,
-	startDate: form.startDate || undefined,
-	deliveryDate: form.deliveryDate || undefined,
-	...moneyOf(form),
-});
-
-/**
- * Only what changed. A patch with `type` resets the money of the type on
- * the server, so a change of the type, the budget or the price sends the
- * type and its money together.
- */
+/** Only what changed. */
 export const patchOf = (
 	before: ProjectForm,
 	after: ProjectForm,
@@ -270,12 +301,13 @@ export const patchOf = (
 	if (after.clientId !== before.clientId) patch.clientId = after.clientId;
 	if (after.icon.trim() !== before.icon) patch.icon = after.icon.trim() || null;
 	// The hours budget, its cadence and the dates do not depend on the type.
-	if (after.budgetHours.trim() !== before.budgetHours) {
+	const byPerson = after.budgetByPerson === true;
+	if (!byPerson && after.budgetHours.trim() !== before.budgetHours) {
 		patch.budgetHours = after.budgetHours.trim()
 			? Number(after.budgetHours.trim())
 			: null;
 	}
-	if (after.budgetCadence !== before.budgetCadence) {
+	if (!byPerson && after.budgetCadence !== before.budgetCadence) {
 		patch.budgetCadence = after.budgetCadence;
 	}
 	if (after.startDate !== before.startDate) {
@@ -284,13 +316,12 @@ export const patchOf = (
 	if (after.deliveryDate !== before.deliveryDate) {
 		patch.deliveryDate = after.deliveryDate || null;
 	}
-	if (
-		after.type !== before.type ||
-		after.budgetAmount.trim() !== before.budgetAmount ||
-		after.hourlyPrice.trim() !== before.hourlyPrice
-	) {
-		patch.type = after.type;
-		Object.assign(patch, moneyOf(after));
+	if (after.type !== before.type) patch.type = after.type;
+	if (after.budgetAmount.trim() !== before.budgetAmount) {
+		patch.budgetAmount = after.budgetAmount.trim() || null;
+	}
+	if (after.hourlyPrice.trim() !== before.hourlyPrice) {
+		patch.hourlyPrice = after.hourlyPrice.trim() || null;
 	}
 	return patch;
 };

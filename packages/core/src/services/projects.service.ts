@@ -14,9 +14,9 @@ import {
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { client, project, projectMember, timeEntry } from "../db/schema/domain";
-import { projectBudgetAlert } from "../db/schema/notifications";
 import { memberProfile } from "../db/schema/people";
 import { orgTimezone } from "../lib/org-time";
+import { PROJECT_TYPE_PRESETS } from "../lib/project-presets";
 import { dayKeyInTz, endOfMonthKey, startOfMonthKey } from "../lib/time";
 import type {
 	AssignProjectMemberInput,
@@ -35,6 +35,7 @@ import {
 	PROJECT_NOT_FOUND_MESSAGE,
 } from "./guards";
 import { membersService } from "./members.service";
+import { resetBudgetAlerts } from "./project-budget-alerts";
 import { tasksService } from "./tasks.service";
 import type { Ctx } from "./types";
 import { assertOwnUpload } from "./uploads.service";
@@ -49,6 +50,7 @@ const AUDITED_PROJECT_FIELDS = [
 	"openToOrg",
 	"budgetSeconds",
 	"budgetCadence",
+	"budgetByPerson",
 	"startDate",
 	"deliveryDate",
 	"budgetAmount",
@@ -62,6 +64,17 @@ const assertDeliveryAfterStart = (
 ) => {
 	if (startDate && deliveryDate && deliveryDate < startDate) {
 		throw new Error("The delivery date cannot be before the start date");
+	}
+};
+
+/** The shares set the hours of a budget for each person. Typed hours would
+ *  be dropped without a word. */
+const assertNoTypedHours = (
+	byPerson: boolean,
+	budgetHours: number | null | undefined,
+) => {
+	if (byPerson && budgetHours != null) {
+		throw new Error("Turn off allocation by share to set budget hours");
 	}
 };
 
@@ -676,6 +689,17 @@ export const projectsService = {
 		const access = await ctxAccess(ctx);
 		access.assertCanCreateProjects();
 		assertOwnUpload(ctx, input.icon);
+		const preset = PROJECT_TYPE_PRESETS[input.type];
+		// The shares set the hours of a budget for each person, by the month.
+		const byPerson = input.budgetByPerson ?? preset.budgetByPerson;
+		assertNoTypedHours(byPerson, input.budgetHours);
+		const cadence = byPerson
+			? "monthly"
+			: (input.budgetCadence ?? preset.budgetCadence);
+		// Only a total budget uses the delivery date.
+		if (cadence === "total") {
+			assertDeliveryAfterStart(input.startDate, input.deliveryDate);
+		}
 
 		const created = await db.transaction(async (tx) => {
 			const ownedClient = await tx.query.client.findFirst({
@@ -696,10 +720,13 @@ export const projectsService = {
 					code: input.code || null,
 					type: input.type,
 					icon: input.icon ?? null,
-					budgetSeconds: input.budgetHours
-						? Math.round(input.budgetHours * 3600)
-						: null,
-					budgetCadence: input.budgetCadence ?? "total",
+					budgetSeconds:
+						input.budgetHours && !byPerson
+							? Math.round(input.budgetHours * 3600)
+							: null,
+					// The type is only a preset for what the input omits.
+					budgetCadence: cadence,
+					budgetByPerson: byPerson,
 					startDate: input.startDate ?? null,
 					deliveryDate: input.deliveryDate ?? null,
 					budgetAmount: input.budgetAmount ?? null,
@@ -774,6 +801,10 @@ export const projectsService = {
 			if (input.icon !== undefined) patch.icon = input.icon;
 			if (input.openToOrg !== undefined) patch.openToOrg = input.openToOrg;
 			// The hours budget, its cadence and the dates do not depend on the type.
+			assertNoTypedHours(
+				input.budgetByPerson ?? before?.budgetByPerson ?? false,
+				input.budgetHours,
+			);
 			if (input.budgetHours !== undefined) {
 				patch.budgetSeconds = input.budgetHours
 					? Math.round(input.budgetHours * 3600)
@@ -782,25 +813,34 @@ export const projectsService = {
 			if (input.budgetCadence !== undefined) {
 				patch.budgetCadence = input.budgetCadence;
 			}
+			if (input.budgetByPerson !== undefined) {
+				patch.budgetByPerson = input.budgetByPerson;
+			}
+			// The shares set the hours of a budget for each person, by the month.
+			if (input.budgetByPerson ?? before?.budgetByPerson) {
+				patch.budgetCadence = "monthly";
+				patch.budgetSeconds = null;
+			}
 			if (input.startDate !== undefined) patch.startDate = input.startDate;
 			if (input.deliveryDate !== undefined) {
 				patch.deliveryDate = input.deliveryDate;
 			}
-			assertDeliveryAfterStart(
-				patch.startDate === undefined ? before?.startDate : patch.startDate,
-				patch.deliveryDate === undefined
-					? before?.deliveryDate
-					: patch.deliveryDate,
-			);
-			// Project type is changeable after creation without history (e.g. a
-			// Fixed Scope engagement rolling into Maintenance). Close sheets render
-			// according to the type at the time of viewing. The money fields move
-			// with it — the schema refuses a budget amount or price that arrives
-			// without its type — so the three are set together or not at all.
-			if (input.type !== undefined) {
-				patch.type = input.type;
-				patch.budgetAmount = input.budgetAmount ?? null;
-				patch.hourlyPrice = input.hourlyPrice ?? null;
+			// Only a total budget uses the delivery date.
+			if ((patch.budgetCadence ?? before?.budgetCadence) === "total") {
+				assertDeliveryAfterStart(
+					patch.startDate === undefined ? before?.startDate : patch.startDate,
+					patch.deliveryDate === undefined
+						? before?.deliveryDate
+						: patch.deliveryDate,
+				);
+			}
+			// The type is only a preset, so changing it touches no other setting.
+			if (input.type !== undefined) patch.type = input.type;
+			if (input.budgetAmount !== undefined) {
+				patch.budgetAmount = input.budgetAmount;
+			}
+			if (input.hourlyPrice !== undefined) {
+				patch.hourlyPrice = input.hourlyPrice;
 			}
 
 			const [after] = await tx
@@ -823,9 +863,7 @@ export const projectsService = {
 				(before.budgetSeconds !== after.budgetSeconds ||
 					before.budgetCadence !== after.budgetCadence)
 			) {
-				await tx
-					.delete(projectBudgetAlert)
-					.where(eq(projectBudgetAlert.projectId, input.projectId));
+				await resetBudgetAlerts(tx, input.projectId);
 			}
 			return {
 				name: after?.name ?? before?.name ?? "",

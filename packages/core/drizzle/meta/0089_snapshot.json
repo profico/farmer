@@ -1,6 +1,6 @@
 {
-  "id": "1b4c2084-4c0a-45b1-ac9d-d6e7be90894a",
-  "prevId": "9618c1c2-8ff0-47df-bad7-3b463968773a",
+  "id": "fff308ae-6940-4349-9a3a-412bd1a2c5f5",
+  "prevId": "1b4c2084-4c0a-45b1-ac9d-d6e7be90894a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2657,6 +2657,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "budget_by_person": {
+          "name": "budget_by_person",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2881,6 +2888,158 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.project_share": {
+      "name": "project_share",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "share_pct": {
+          "name": "share_pct",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "flexible": {
+          "name": "flexible",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "project_share_org_idx": {
+          "name": "project_share_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "project_share_organization_id_organization_id_fk": {
+          "name": "project_share_organization_id_organization_id_fk",
+          "tableFrom": "project_share",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_share_project_id_project_id_fk": {
+          "name": "project_share_project_id_project_id_fk",
+          "tableFrom": "project_share",
+          "tableTo": "project",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_share_user_id_user_id_fk": {
+          "name": "project_share_user_id_user_id_fk",
+          "tableFrom": "project_share",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "project_share_unq": {
+          "name": "project_share_unq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "project_id",
+            "user_id",
+            "month"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "project_share_pct_range": {
+          "name": "project_share_pct_range",
+          "value": "\"project_share\".\"share_pct\" is null or (\"project_share\".\"share_pct\" >= 0 and \"project_share\".\"share_pct\" <= 100)"
+        },
+        "project_share_fixed_has_pct": {
+          "name": "project_share_fixed_has_pct",
+          "value": "\"project_share\".\"flexible\" = true or \"project_share\".\"share_pct\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.recurring_block_rule": {

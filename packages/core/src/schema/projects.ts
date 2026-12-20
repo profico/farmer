@@ -50,31 +50,36 @@ const baseProject = {
 	// alerts are computed on.
 	budgetHours: z.coerce.number().positive().max(100_000).optional().nullable(),
 	budgetCadence: budgetCadenceEnum.optional(),
+	// Lines for each person. Omitted on create: the type is the preset.
+	budgetByPerson: z.boolean().optional(),
 	// yyyy-MM-dd. Null clears it.
 	startDate: dayKeySchema.optional().nullable(),
 	deliveryDate: dayKeySchema.optional().nullable(),
-	// Fixed Scope only, display-only context beside the hour figures.
+	// Display-only context beside the hour figures.
 	budgetAmount: money,
-	// Hourly only, display-only, visible to that project's PMs and Admins.
+	// Display-only, visible to that project's PMs and Admins.
 	hourlyPrice: money,
 };
 
-// The money fields depend on the type and are enforced here rather than in the
-// UI, so the REST route and the server function get the same guarantees. The
-// hours budget, its cadence and the dates are valid on every type.
+// The type is only a preset (lib/project-presets.ts): every field is valid on
+// every type, so only the dates are cross-checked. Only a total budget uses
+// the delivery date, so the check runs only for an explicit "total". The
+// service checks the effective cadence.
 const typeConfigRefinement = <
 	T extends {
-		type?: ProjectTypeValue;
-		budgetAmount?: string | null;
-		hourlyPrice?: string | null;
 		startDate?: string | null;
 		deliveryDate?: string | null;
+		budgetCadence?: string;
+		budgetByPerson?: boolean;
 	},
 >(
 	data: T,
 	ctx: z.RefinementCtx,
 ) => {
+	// A budget for each person is monthly and has no delivery date.
 	if (
+		data.budgetByPerson !== true &&
+		data.budgetCadence === "total" &&
 		data.startDate != null &&
 		data.deliveryDate != null &&
 		data.deliveryDate < data.startDate
@@ -83,36 +88,6 @@ const typeConfigRefinement = <
 			code: "custom",
 			path: ["deliveryDate"],
 			message: "The delivery date cannot be before the start date",
-		});
-	}
-	// A patch that leaves `type` alone must also leave the money fields alone:
-	// without the type there is nothing to validate them against.
-	if (data.type === undefined) {
-		for (const field of ["budgetAmount", "hourlyPrice"] as const) {
-			if (data[field] != null) {
-				ctx.addIssue({
-					code: "custom",
-					path: [field],
-					message: "Send the project type alongside its budget or price",
-				});
-			}
-		}
-		return;
-	}
-	if (data.type !== "fixed_scope") {
-		if (data.budgetAmount != null) {
-			ctx.addIssue({
-				code: "custom",
-				path: ["budgetAmount"],
-				message: "Only Fixed Scope projects carry a budget amount",
-			});
-		}
-	}
-	if (data.type !== "hourly" && data.hourlyPrice != null) {
-		ctx.addIssue({
-			code: "custom",
-			path: ["hourlyPrice"],
-			message: "Only Hourly projects carry an hourly price",
 		});
 	}
 };
@@ -138,6 +113,7 @@ export const updateProjectInput = z
 		openToOrg: z.boolean().optional(),
 		budgetHours: baseProject.budgetHours,
 		budgetCadence: baseProject.budgetCadence,
+		budgetByPerson: baseProject.budgetByPerson,
 		startDate: baseProject.startDate,
 		deliveryDate: baseProject.deliveryDate,
 		budgetAmount: baseProject.budgetAmount,

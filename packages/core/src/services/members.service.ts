@@ -490,6 +490,8 @@ export const membersService = {
 	typesAsOf: async (
 		ctx: Ctx,
 		asOf: string,
+		/** Only these people. Omitted: everyone in the organization. */
+		userIds?: string[],
 	): Promise<Map<string, ResolvedMemberType>> => {
 		// `ctxDb`, not the ambient handle: callers may read this from inside a
 		// transaction.
@@ -503,6 +505,7 @@ export const membersService = {
 			.where(
 				and(
 					eq(memberTypeHistory.organizationId, ctx.organizationId),
+					userIds ? inArray(memberTypeHistory.userId, userIds) : undefined,
 					lte(memberTypeHistory.effectiveFrom, asOf),
 					or(
 						isNull(memberTypeHistory.effectiveUntil),
@@ -533,10 +536,16 @@ export const membersService = {
 	/** Same, for a calendar month. Resolved as of the LAST day of the month: a
 	 *  person who converts mid-month is reported under the type they finished it
 	 *  under, which matches how the month's reports are read. */
-	typesForMonth: async (ctx: Ctx, year: number, month: number) =>
+	typesForMonth: async (
+		ctx: Ctx,
+		year: number,
+		month: number,
+		userIds?: string[],
+	) =>
 		membersService.typesAsOf(
 			ctx,
 			endOfMonthKey(`${year}-${String(month).padStart(2, "0")}-01`),
+			userIds,
 		),
 
 	typeFor: async (

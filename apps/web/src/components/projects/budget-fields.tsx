@@ -1,5 +1,5 @@
 import { budgetCadenceEnum } from "@farmer/core/schema";
-import { useFormContext } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { DatePicker } from "#/components/ui/date-picker.tsx";
@@ -18,6 +18,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select.tsx";
+import { Switch } from "#/components/ui/switch.tsx";
 
 /** The form fields of the hours budget, shared by the create dialog and the
  *  settings page. Valid on every project type. */
@@ -34,6 +35,7 @@ export const budgetFieldsSchema = {
 			}, "Must be 1 to 100,000"),
 	]),
 	budgetCadence: budgetCadenceEnum,
+	budgetByPerson: z.boolean(),
 	startDate: z.string().nullable(),
 	deliveryDate: z.string().nullable(),
 };
@@ -50,9 +52,20 @@ const CADENCES = [
 // more, which a `control` prop could not type.
 export function BudgetFields() {
 	const { control } = useFormContext<BudgetFieldValues>();
+	const cadence = useWatch({ control, name: "budgetCadence" });
+	const byPerson = useWatch({ control, name: "budgetByPerson" });
 	return (
 		<div className="grid gap-4 border-t pt-3.5">
-			<div className="grid grid-cols-2 items-start gap-4">
+			{byPerson && (
+				<p className="text-sm text-muted-foreground">
+					Monthly, the sum of the shares
+				</p>
+			)}
+			{/* Hidden, not unmounted: the type preset resets these fields, and a
+			    field that never mounted ignores the reset. */}
+			<div
+				className={byPerson ? "hidden" : "grid grid-cols-2 items-start gap-4"}
+			>
 				<FormField
 					control={control}
 					name="budgetHours"
@@ -101,6 +114,27 @@ export function BudgetFields() {
 					)}
 				/>
 			</div>
+			<FormField
+				control={control}
+				name="budgetByPerson"
+				render={({ field }) => (
+					<FormItem className="flex items-start justify-between gap-4">
+						<div className="grid gap-0.5">
+							<FormLabel>Allocation by share</FormLabel>
+							<p className="text-sm text-muted-foreground">
+								Set the shares on the Team tab.
+							</p>
+						</div>
+						<FormControl>
+							<Switch
+								aria-label="Allocation by share"
+								checked={field.value}
+								onCheckedChange={field.onChange}
+							/>
+						</FormControl>
+					</FormItem>
+				)}
+			/>
 			<div className="grid grid-cols-2 items-start gap-4">
 				<FormField
 					control={control}
@@ -118,23 +152,82 @@ export function BudgetFields() {
 						</FormItem>
 					)}
 				/>
-				<FormField
-					control={control}
-					name="deliveryDate"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Delivery date</FormLabel>
-							<DatePicker
-								value={field.value}
-								onValueChange={field.onChange}
-								placeholder="No delivery date"
-								clearable
-							/>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				{/* Only a total budget uses it (pace, graph end). A stored value stays. */}
+				{cadence === "total" && !byPerson && (
+					<FormField
+						control={control}
+						name="deliveryDate"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Delivery date</FormLabel>
+								<DatePicker
+									value={field.value}
+									onValueChange={field.onChange}
+									placeholder="No delivery date"
+									clearable
+								/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
 			</div>
 		</div>
 	);
+}
+
+/** The two money fields, on every project type. The host form holds
+ *  `budgetAmount` and `hourlyPrice` and shows this to people who may see money. */
+export function MoneyFields() {
+	const { control } = useFormContext<MoneyFieldValues>();
+	return (
+		<div className="grid items-start gap-4 border-t pt-3.5 sm:grid-cols-2">
+			<FormField
+				control={control}
+				name="budgetAmount"
+				render={({ field }) => (
+					<FormItem>
+						<FormLabel>Budget, amount</FormLabel>
+						<InputGroup>
+							<FormControl>
+								<InputGroupInput
+									inputMode="decimal"
+									placeholder="e.g. 32000"
+									{...field}
+									value={field.value ?? ""}
+								/>
+							</FormControl>
+							<FormMessage />
+						</InputGroup>
+					</FormItem>
+				)}
+			/>
+			<FormField
+				control={control}
+				name="hourlyPrice"
+				render={({ field }) => (
+					<FormItem>
+						<FormLabel>Default hourly price</FormLabel>
+						<InputGroup>
+							<FormControl>
+								<InputGroupInput
+									inputMode="decimal"
+									placeholder="e.g. 85"
+									{...field}
+									value={field.value ?? ""}
+								/>
+							</FormControl>
+							<FormMessage />
+						</InputGroup>
+						<p className="text-sm text-muted-foreground">PMs and admins only</p>
+					</FormItem>
+				)}
+			/>
+		</div>
+	);
+}
+
+interface MoneyFieldValues {
+	budgetAmount: string;
+	hourlyPrice: string;
 }

@@ -54,6 +54,31 @@ export const budgetWindowLabel = (u: BudgetLike): string => {
 	return `Since ${dayLabel(u.window.from)}`;
 };
 
+/** The figures of one person's line for a month. */
+export type ShareLineLike = {
+	sharePct: number | null;
+	flexible: boolean;
+	agreedSeconds: number | null;
+	trackedSeconds: number;
+};
+
+/** "61 of 84 h this month" (or "in November"). Null when the agreed hours are unknown. */
+export const shareLine = (
+	line: ShareLineLike | undefined,
+	when = "this month",
+): string | null =>
+	line?.agreedSeconds == null
+		? null
+		: `${budgetHours(line.trackedSeconds)} of ${budgetHours(line.agreedSeconds)} h ${when}`;
+
+/** "this month" for the current month, else "in November" ("in November 2025" in another year). `entryDay` is yyyy-MM-dd. */
+export const shareWhen = (entryDay: string, today: string): string => {
+	if (entryDay.slice(0, 7) === today.slice(0, 7)) return "this month";
+	const name = formatMonthKey(entryDay.slice(0, 7));
+	const sameYear = entryDay.slice(0, 4) === today.slice(0, 4);
+	return `in ${sameYear ? name.split(" ")[0] : name}`;
+};
+
 /** The quiet line under the project picker. Never blocks saving. */
 export const budgetLeftLine = (u: BudgetLike): string => {
 	if (u.remainingSeconds < 0) {

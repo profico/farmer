@@ -16,6 +16,7 @@ export * from "./members";
 export * from "./mobile-devices";
 export * from "./notifications";
 export * from "./organization";
+export * from "./project-shares";
 export * from "./projects";
 export * from "./recurring-block-rules";
 export * from "./reminder-settings";

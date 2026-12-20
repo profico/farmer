@@ -15,7 +15,10 @@ import {
 	budgetWindowLabel,
 } from "#/lib/budget.ts";
 import { cn } from "#/lib/utils.ts";
-import { projectBudgetQuery } from "#/queries/projects.ts";
+import {
+	projectBudgetQuery,
+	projectShareLinesQuery,
+} from "#/queries/projects.ts";
 
 const FILL = {
 	ok: "bg-ok",
@@ -165,7 +168,13 @@ export function BudgetLine({ projectId }: { projectId: string | null }) {
 		...projectBudgetQuery(orgSlug, projectId ?? ""),
 		enabled: projectId != null && projectId !== "",
 	});
-	if (!data) return null;
+	// A budget for each person shows the person's own line (`ShareLine`), not
+	// what the whole team has left.
+	const { data: shares } = useQuery({
+		...projectShareLinesQuery(orgSlug, projectId ?? ""),
+		enabled: projectId != null && projectId !== "",
+	});
+	if (!data || shares !== null) return null;
 	return (
 		<p className={cn("text-xs", TEXT[budgetTone(data)])}>
 			{budgetLeftLine(data)}

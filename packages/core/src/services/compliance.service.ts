@@ -192,6 +192,45 @@ const complianceCohort = async (
 		);
 };
 
+/** A person's month figure: their override, else the fund. */
+const personFund = (
+	memberType: Pick<ResolvedMemberType, "type" | "expectedSecondsOverride">,
+	fundSeconds: number | null,
+): number | null =>
+	isHourlyMemberType(memberType.type)
+		? memberType.expectedSecondsOverride
+		: (memberType.expectedSecondsOverride ?? fundSeconds);
+
+/** Month figure minus logged absence, never below 0. Null without a figure. No access check. */
+export const expectedSecondsByUser = async (
+	ctx: Ctx,
+	{ year, month }: MonthReportInput,
+	userIds: string[],
+): Promise<Map<string, number | null>> => {
+	if (userIds.length === 0) return new Map();
+	const range = monthBounds(year, month);
+	const [fundSeconds, types, absence] = await Promise.all([
+		hourFundService.get(ctx, year, month),
+		membersService.typesForMonth(ctx, year, month, userIds),
+		ledgerByUser(ctx, range, "absence", { userIds }),
+	]);
+	return new Map(
+		userIds.map((userId) => {
+			const fund = personFund(
+				types.get(userId) ?? {
+					type: "employee_billable",
+					expectedSecondsOverride: null,
+				},
+				fundSeconds,
+			);
+			return [
+				userId,
+				fund == null ? null : Math.max(0, fund - (absence.get(userId) ?? 0)),
+			];
+		}),
+	);
+};
+
 // The rule, computed without any authorization check. Module-private: the
 // public method scopes it by the caller's people, and the reminder job's entry
 // point below says out loud that it runs on nobody's behalf.
@@ -252,9 +291,7 @@ const computeTracking = async (
 		const totalSeconds = workSeconds + timeOffSeconds;
 		// An explicit override replaces the fund for this person; an hourly
 		// person has a target only through one.
-		const fund = isHourlyMemberType(person.memberType.type)
-			? person.memberType.expectedSecondsOverride
-			: (person.memberType.expectedSecondsOverride ?? fundSeconds);
+		const fund = personFund(person.memberType, fundSeconds);
 		const target = fund == null ? null : prorate(fund);
 		return {
 			userId: person.userId,

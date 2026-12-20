@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 
 import { db } from "../db";
 import { project } from "../db/schema/domain";
@@ -8,10 +8,16 @@ import {
 	budgetWindow,
 } from "../lib/budget-window";
 import { orgTimezone } from "../lib/org-time";
-import { addDaysToKey, datesBetween, dayKeyInTz } from "../lib/time";
+import {
+	addDaysToKey,
+	datesBetween,
+	dayKeyInTz,
+	startOfMonthKey,
+} from "../lib/time";
 import { ctxAccess } from "./context";
 import { PROJECT_NOT_FOUND_MESSAGE } from "./guards";
 import { ledgerByDay, ledgerByProject } from "./ledger";
+import { agreedSecondsByProject } from "./project-shares.service";
 import type { Ctx } from "./types";
 
 /** The columns the budget arithmetic reads. */
@@ -20,6 +26,7 @@ export type BudgetProjectRow = Pick<
 	| "id"
 	| "budgetSeconds"
 	| "budgetCadence"
+	| "budgetByPerson"
 	| "startDate"
 	| "deliveryDate"
 	| "budgetAmount"
@@ -86,21 +93,66 @@ const moneyUsedOf = (
 	return ((Number(row.budgetAmount) * usedSeconds) / budgetSeconds).toFixed(2);
 };
 
+/** A project with a budget for each person has a monthly budget: the sum of
+ *  the agreed hours of its lines this month. A sum of 0 leaves it no budget.
+ *  Other rows pass through. For a project in `ownOnly` the budget is the
+ *  agreed hours of the caller's own line, not the sum, so a person cannot
+ *  work out the lines of the others. */
+const withAgreedBudget = async <T extends BudgetProjectRow>(
+	ctx: Ctx,
+	rows: T[],
+	today: string,
+	ownOnly: (projectId: string) => boolean = () => false,
+): Promise<T[]> => {
+	const ids = rows.filter((r) => r.budgetByPerson).map((r) => r.id);
+	if (ids.length === 0) return rows;
+	const month = startOfMonthKey(today);
+	const [sums, own] = await Promise.all([
+		agreedSecondsByProject(
+			ctx,
+			ids.filter((id) => !ownOnly(id)),
+			month,
+		),
+		agreedSecondsByProject(ctx, ids.filter(ownOnly), month, ctx.userId),
+	]);
+	return rows.map((r) =>
+		r.budgetByPerson
+			? {
+					...r,
+					budgetCadence: "monthly",
+					budgetSeconds: (ownOnly(r.id) ? own : sums).get(r.id) ?? 0,
+				}
+			: r,
+	);
+};
+
 /** Usage of each budgeted project in its current window, with one ledger query
  *  for each distinct window. No access check: the caller decides who may see
  *  what, and `showMoney` says whose money is filled in. */
 export const computeBudgetUsage = async (
 	ctx: Ctx,
 	rows: BudgetProjectRow[],
-	opts: { now: Date; showMoney: (projectId: string) => boolean },
+	opts: {
+		now: Date;
+		showMoney: (projectId: string) => boolean;
+		/** A project with a budget for each person where the caller sees only
+		 *  their own line: own agreed hours, own tracked time. */
+		ownOnly?: (projectId: string) => boolean;
+	},
 ): Promise<BudgetUsage[]> => {
-	const budgeted = rows.filter((r) => (r.budgetSeconds ?? 0) > 0);
-	if (budgeted.length === 0) return [];
+	if (!rows.some((r) => r.budgetByPerson || (r.budgetSeconds ?? 0) > 0)) {
+		return [];
+	}
 	const tz = await orgTimezone(ctx.organizationId);
 	const today = dayKeyInTz(opts.now, tz);
+	const ownOnly = (id: string) => opts.ownOnly?.(id) ?? false;
+	const budgeted = (await withAgreedBudget(ctx, rows, today, ownOnly)).filter(
+		(r) => (r.budgetSeconds ?? 0) > 0,
+	);
 
 	const placed = budgeted.map((row) => ({
 		row,
+		own: row.budgetByPerson && ownOnly(row.id),
 		window: budgetWindow(
 			row.budgetCadence,
 			today,
@@ -109,7 +161,7 @@ export const computeBudgetUsage = async (
 	}));
 	const byWindow = new Map<string, typeof placed>();
 	for (const entry of placed) {
-		const key = `${entry.window.from}|${entry.window.to}`;
+		const key = `${entry.own}|${entry.window.from}|${entry.window.to}`;
 		byWindow.set(key, [...(byWindow.get(key) ?? []), entry]);
 	}
 	const used = new Map<string, number>();
@@ -119,12 +171,13 @@ export const computeBudgetUsage = async (
 			if (!first) return;
 			const totals = await ledgerByProject(ctx, first.window, "project", {
 				projectIds: group.map((g) => g.row.id),
+				userId: first.own ? ctx.userId : undefined,
 			});
 			for (const [id, seconds] of totals) used.set(id, seconds);
 		}),
 	);
 
-	return placed.map(({ row, window }) => {
+	return placed.map(({ row, window, own }) => {
 		const budgetSeconds = row.budgetSeconds ?? 0;
 		const usedSeconds = used.get(row.id) ?? 0;
 		return {
@@ -135,9 +188,11 @@ export const computeBudgetUsage = async (
 			remainingSeconds: budgetSeconds - usedSeconds,
 			window,
 			pace: paceOf(row, window, today, usedSeconds, budgetSeconds),
-			moneyUsed: opts.showMoney(row.id)
-				? moneyUsedOf(row, usedSeconds, budgetSeconds)
-				: null,
+			// An own line is a share of the person's month, not of the amount.
+			moneyUsed:
+				!own && opts.showMoney(row.id)
+					? moneyUsedOf(row, usedSeconds, budgetSeconds)
+					: null,
 		};
 	});
 };
@@ -223,7 +278,8 @@ const seriesSpan = (
 export const projectBudgetsService = {
 	/** The budget meter of one project. Null when it has no hours budget. Any
 	 *  caller who may track on the project, as `projectsService.get` asks. It
-	 *  sums the whole project's hours, so a Member sees the project's usage. */
+	 *  sums the whole project's hours. On a project with a budget for each
+	 *  person, a caller who cannot manage it sees their own line only. */
 	usage: async (
 		ctx: Ctx,
 		projectId: string,
@@ -241,6 +297,7 @@ export const projectBudgetsService = {
 		const [usage] = await computeBudgetUsage(ctx, [row], {
 			now: opts.now ?? new Date(),
 			showMoney: (id) => access.canViewProjectMoney(id),
+			ownOnly: (id) => !access.canManageProject(id),
 		});
 		return usage ?? null;
 	},
@@ -254,16 +311,18 @@ export const projectBudgetsService = {
 	): Promise<BudgetSeries | null> => {
 		const access = await ctxAccess(ctx);
 		access.assertCanTrackOn(projectId);
-		const row = await db.query.project.findFirst({
+		const found = await db.query.project.findFirst({
 			where: and(
 				eq(project.id, projectId),
 				eq(project.organizationId, ctx.organizationId),
 			),
 		});
-		if (!row) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
-		if ((row.budgetSeconds ?? 0) <= 0) return null;
+		if (!found) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
 		const tz = await orgTimezone(ctx.organizationId);
 		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const own = found.budgetByPerson && !access.canManageProject(projectId);
+		const [row] = await withAgreedBudget(ctx, [found], today, () => own);
+		if (!row || (row.budgetSeconds ?? 0) <= 0) return null;
 		const window = budgetWindow(
 			row.budgetCadence,
 			today,
@@ -271,6 +330,7 @@ export const projectBudgetsService = {
 		);
 		const byDay = await ledgerByDay(ctx, window, "project", {
 			projectIds: [projectId],
+			userId: own ? ctx.userId : undefined,
 		});
 		const { unit, from, to } = seriesSpan(row, window, today, byDay);
 		const periods = periodStarts(unit, from, to).map((start) => ({
@@ -306,14 +366,14 @@ export const projectBudgetsService = {
 		const rows = await db.query.project.findMany({
 			where: and(
 				eq(project.organizationId, ctx.organizationId),
-				isNotNull(project.budgetSeconds),
-				gt(project.budgetSeconds, 0),
+				or(eq(project.budgetByPerson, true), gt(project.budgetSeconds, 0)),
 				ids ? inArray(project.id, ids) : undefined,
 			),
 		});
 		return computeBudgetUsage(ctx, rows, {
 			now: opts.now ?? new Date(),
 			showMoney: (id) => access.canViewProjectMoney(id),
+			ownOnly: (id) => !access.canManageProject(id),
 		});
 	},
 };
