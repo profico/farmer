@@ -256,7 +256,7 @@ function ProjectsPage() {
 				<TableCell>
 					<BudgetCell
 						usage={budgets.get(project.id)}
-						peopleShort={gaps.get(project.id)?.people ?? 0}
+						gap={gapList && (gaps.get(project.id) ?? null)}
 					/>
 				</TableCell>
 				<TableCell className="text-right">
@@ -400,7 +400,7 @@ function ProjectsPage() {
 	);
 }
 
-/** The share hours not tracked so far this month: "42,50 h", and for a PM
+/** The share hours not tracked so far this month: "42,50", and for a PM
  *  the number of people short. Empty without a gap. */
 function GapCell({
 	gap,

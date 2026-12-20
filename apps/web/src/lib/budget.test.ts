@@ -42,6 +42,9 @@ describe("budgetVerdict", () => {
 		expect(budgetVerdictLine("behind", u, 2)).toBe(
 			"2 people tracked less than their share so far",
 		);
+		expect(budgetVerdictLine("behind", u, "you")).toBe(
+			"You tracked less than your share so far",
+		);
 		expect(budgetVerdictLine("fast", u, 0)).toBe(
 			"73% of the hours used, only 55% of the time passed",
 		);

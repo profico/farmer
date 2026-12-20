@@ -41,7 +41,8 @@ export type BudgetVerdict = "over" | "behind" | "fast" | "on-pace";
 const FAST_MARGIN_PCT = 10;
 
 /** The state of a budget in one word. `behind`: someone on the project
- *  tracked less than their share. Null: no pace and not over. */
+ *  tracked less than their share. Null: no pace and not over. Hours used
+ *  behind the time read "on-pace": under-use is not a risk to the budget. */
 export const budgetVerdict = (
 	u: BudgetLike,
 	hasShareGap: boolean,
@@ -52,20 +53,24 @@ export const budgetVerdict = (
 	return u.pace.usedPct > u.pace.timePct + FAST_MARGIN_PCT ? "fast" : "on-pace";
 };
 
+const behindLine = (peopleShort: number | "you"): string => {
+	if (peopleShort === "you") return "You tracked less than your share so far";
+	const who = peopleShort === 1 ? "1 person" : `${peopleShort} people`;
+	return `${who} tracked less than their share so far`;
+};
+
 /** What a verdict means for this budget, for the badge's tooltip.
- *  `peopleShort`: the people with a share gap, for `behind`. */
+ *  `peopleShort`: the people with a share gap, for `behind`; "you" when the
+ *  caller sees only their own line. */
 export const budgetVerdictLine = (
 	verdict: BudgetVerdict,
 	u: BudgetLike,
-	peopleShort: number,
+	peopleShort: number | "you",
 ): string => {
 	if (verdict === "over") {
 		return `${budgetHours(-u.remainingSeconds)} h over the budget`;
 	}
-	if (verdict === "behind") {
-		const who = peopleShort === 1 ? "1 person" : `${peopleShort} people`;
-		return `${who} tracked less than their share so far`;
-	}
+	if (verdict === "behind") return behindLine(peopleShort);
 	const used = `${u.pace?.usedPct ?? 0}% of the hours used`;
 	const time = `${u.pace?.timePct ?? 0}% of the time passed`;
 	return verdict === "fast" ? `${used}, only ${time}` : `${used}, ${time}`;

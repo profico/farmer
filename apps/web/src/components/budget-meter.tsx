@@ -74,13 +74,18 @@ export function BudgetBar({
 }
 
 const VERDICT = {
-	over: { word: "Over", tone: "negative", fill: "bg-bad" },
-	behind: { word: "Behind", tone: "negative", fill: "bg-bad" },
-	fast: { word: "Fast", tone: "warning", fill: "bg-warn" },
-	"on-pace": { word: "On pace", tone: "positive", fill: "bg-ok" },
+	over: { word: "Over", tone: "negative", fill: "bad" },
+	behind: { word: "Behind", tone: "negative", fill: "bad" },
+	fast: { word: "Fast", tone: "warning", fill: "warn" },
+	"on-pace": { word: "On pace", tone: "positive", fill: "ok" },
 } as const satisfies Record<
 	BudgetVerdict,
-	{ word: string; tone: "negative" | "warning" | "positive"; fill: string }
+	{ word: string; tone: "negative" | "warning" | "positive"; fill: BudgetTone }
+>;
+
+const TONE_RANK = { ok: 0, warn: 1, bad: 2 } as const satisfies Record<
+	BudgetTone,
+	number
 >;
 
 /** One row of the Projects list: a bullet bar (the band is where the hours
@@ -88,15 +93,21 @@ const VERDICT = {
  *  "31,00 / 184,00". Empty for a project with no hours budget. */
 export function BudgetCell({
 	usage,
-	peopleShort,
+	gap,
 }: {
 	usage: BudgetLike | undefined;
-	/** The people with a share gap this month; 0 for none. */
-	peopleShort: number;
+	/** The share gap this month: null for none, undefined while it loads. */
+	gap: { people: number; own: boolean } | null | undefined;
 }) {
 	if (!usage) return null;
-	const verdict = budgetVerdict(usage, peopleShort > 0);
-	const shown = verdict ? VERDICT[verdict] : null;
+	const raw = budgetVerdict(usage, gap != null);
+	// Until the gaps load, only "over" is sure: the rest could be "behind".
+	const verdict = gap === undefined && raw !== "over" ? null : raw;
+	const tone = budgetTone(usage);
+	const fill =
+		verdict && TONE_RANK[VERDICT[verdict].fill] > TONE_RANK[tone]
+			? VERDICT[verdict].fill
+			: tone;
 	return (
 		<div className="flex items-center gap-3">
 			<div
@@ -113,25 +124,13 @@ export function BudgetCell({
 				<span
 					className={cn(
 						"rail-fill absolute inset-y-px left-0 rounded-full",
-						shown?.fill ?? FILL[budgetTone(usage)],
+						FILL[fill],
 					)}
 					style={{ width: `${budgetPercent(usage)}%` }}
 				/>
 			</div>
-			<span className="w-16 shrink-0">
-				{verdict && shown && (
-					<Tooltip>
-						<TooltipTrigger render={<span />}>
-							<StatusPill tone={shown.tone}>{shown.word}</StatusPill>
-							<span className="sr-only">
-								: {budgetVerdictLine(verdict, usage, peopleShort)}
-							</span>
-						</TooltipTrigger>
-						<TooltipContent>
-							{budgetVerdictLine(verdict, usage, peopleShort)}
-						</TooltipContent>
-					</Tooltip>
-				)}
+			<span className="min-w-16 shrink-0">
+				{verdict && <VerdictPill verdict={verdict} usage={usage} gap={gap} />}
 			</span>
 			<span className="mono whitespace-nowrap">
 				{budgetHours(usage.usedSeconds)}
@@ -141,6 +140,32 @@ export function BudgetCell({
 				</span>
 			</span>
 		</div>
+	);
+}
+
+function VerdictPill({
+	verdict,
+	usage,
+	gap,
+}: {
+	verdict: BudgetVerdict;
+	usage: BudgetLike;
+	gap: { people: number; own: boolean } | null | undefined;
+}) {
+	const { word, tone } = VERDICT[verdict];
+	const line = budgetVerdictLine(
+		verdict,
+		usage,
+		gap?.own ? "you" : (gap?.people ?? 0),
+	);
+	return (
+		<Tooltip>
+			<TooltipTrigger render={<span />}>
+				<StatusPill tone={tone}>{word}</StatusPill>
+				<span className="sr-only">: {line}</span>
+			</TooltipTrigger>
+			<TooltipContent>{line}</TooltipContent>
+		</Tooltip>
 	);
 }
 

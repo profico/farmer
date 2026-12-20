@@ -457,11 +457,13 @@ describe("the gap so far", () => {
 			projectId: projectE,
 			people: 2,
 			gapSeconds: 60 * HOUR,
+			own: false,
 		});
 		expect(await gapOn(PERSON_B)).toEqual({
 			projectId: projectE,
 			people: 1,
 			gapSeconds: 20 * HOUR,
+			own: true,
 		});
 		expect(await gapOn(PERSON_A)).toBeUndefined();
 	});

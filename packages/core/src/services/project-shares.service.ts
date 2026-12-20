@@ -453,7 +453,9 @@ export const projectSharesService = {
 	gapsByProject: async (
 		ctx: Ctx,
 		opts: { now?: Date } = {},
-	): Promise<{ projectId: string; people: number; gapSeconds: number }[]> => {
+	): Promise<
+		{ projectId: string; people: number; gapSeconds: number; own: boolean }[]
+	> => {
 		const access = await ctxAccess(ctx);
 		const projects = await db
 			.select({ id: project.id })
@@ -485,6 +487,7 @@ export const projectSharesService = {
 									projectId: p.id,
 									people: short.length,
 									gapSeconds: short.reduce((sum, gap) => sum + gap, 0),
+									own: !access.canManageProject(p.id),
 								},
 							];
 				}),
