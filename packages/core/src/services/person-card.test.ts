@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { eq } from "drizzle-orm";
+
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
 import {
@@ -9,6 +11,8 @@ import {
 	task,
 	timeEntry,
 } from "../db/schema/domain";
+import { memberWorkingHoursDay } from "../db/schema/schedule";
+import { memberSlackIdentity, slackInstallation } from "../db/schema/slack";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { mergeAwayDays, personCardService } from "./person-card";
 import type { Ctx } from "./types";
@@ -29,6 +33,8 @@ beforeAll(async () => {
 		name: "Card Org",
 		slug: ORG,
 		timezone: "UTC",
+		// For the holiday test. Mid-April has no US public holiday.
+		country: "US",
 		createdAt: new Date(),
 	});
 	await db.insert(user).values(
@@ -110,6 +116,54 @@ describe("personCardService.get", () => {
 		const card = await personCardService.get(ctxOf(ADMIN), AWAY, { now: NOW });
 		expect(card.away.map((r) => r.type)).toEqual(["Vacation"]);
 		expect(card.sharedProjects).toEqual([]);
+	});
+
+	test("a public holiday replaces today's working hours", async () => {
+		// Memorial Day, a Monday.
+		const card = await personCardService.get(ctxOf(PEER), AWAY, {
+			now: new Date("2026-05-25T12:00:00Z"),
+		});
+		expect(card.holidayToday).not.toBeNull();
+		expect(card.hoursToday).toBeNull();
+	});
+
+	test("the Slack link goes away when Slack rejects the token", async () => {
+		await db.insert(slackInstallation).values({
+			organizationId: ORG,
+			teamId: "T1",
+			botToken: "sealed",
+		});
+		await db
+			.insert(memberSlackIdentity)
+			.values({ organizationId: ORG, userId: AWAY, slackUserId: "U1" });
+		const live = await personCardService.get(ctxOf(PEER), AWAY, { now: NOW });
+		expect(live.slackUrl).toBe("slack://user?team=T1&id=U1");
+
+		await db
+			.update(slackInstallation)
+			.set({ tokenRejectedAt: new Date() })
+			.where(eq(slackInstallation.organizationId, ORG));
+		const rejected = await personCardService.get(ctxOf(PEER), AWAY, {
+			now: NOW,
+		});
+		expect(rejected.slackUrl).toBeNull();
+	});
+
+	// Last: it changes the person's week for the rest of the file.
+	test("a working Saturday splits the Friday-to-Monday range", async () => {
+		await db.insert(memberWorkingHoursDay).values({
+			organizationId: ORG,
+			userId: AWAY,
+			dayOfWeek: 6,
+			enabled: true,
+			startTime: "09:00",
+			endTime: "13:00",
+		});
+		const card = await personCardService.get(ctxOf(PEER), AWAY, { now: NOW });
+		expect(card.away.map((r) => [r.from, r.to])).toEqual([
+			["2026-04-16", "2026-04-17"],
+			["2026-04-20", "2026-04-20"],
+		]);
 	});
 
 	test("a person outside the organization is refused", async () => {

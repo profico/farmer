@@ -87,7 +87,7 @@ const awayDays = (ctx: Ctx, userId: string, from: string) =>
 				lte(timeEntry.date, addDaysToKey(from, AHEAD_DAYS)),
 			),
 		)
-		.orderBy(asc(timeEntry.date));
+		.orderBy(asc(timeEntry.date), asc(task.name));
 
 /** The person's week, indexed 0 = Sunday, with the defaults filled in. */
 const weekOf = async (ctx: Ctx, userId: string) => {
