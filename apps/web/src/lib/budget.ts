@@ -35,6 +35,23 @@ export const budgetTone = (u: BudgetLike): BudgetTone => {
 	return u.remainingSeconds < u.budgetSeconds * WARN_LEFT_SHARE ? "warn" : "ok";
 };
 
+export type BudgetVerdict = "over" | "behind" | "fast" | "on-pace";
+
+/** Points of the budget used ahead of the time passed before "fast". */
+const FAST_MARGIN_PCT = 10;
+
+/** The state of a budget in one word. `behind`: someone on the project
+ *  tracked less than their share. Null: no pace and not over. */
+export const budgetVerdict = (
+	u: BudgetLike,
+	hasShareGap: boolean,
+): BudgetVerdict | null => {
+	if (u.remainingSeconds < 0) return "over";
+	if (hasShareGap) return "behind";
+	if (!u.pace) return null;
+	return u.pace.usedPct > u.pace.timePct + FAST_MARGIN_PCT ? "fast" : "on-pace";
+};
+
 /** Share of the budget used, 0 to 100, for a bar. */
 export const budgetPercent = (u: BudgetLike): number =>
 	Math.min(100, Math.round((u.usedSeconds / u.budgetSeconds) * 100));

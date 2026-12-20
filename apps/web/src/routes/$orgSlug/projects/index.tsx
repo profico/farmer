@@ -254,7 +254,10 @@ function ProjectsPage() {
 					{formatReportHours(project.allTimeSeconds)}
 				</TableCell>
 				<TableCell>
-					<BudgetCell usage={budgets.get(project.id)} />
+					<BudgetCell
+						usage={budgets.get(project.id)}
+						hasShareGap={gaps.has(project.id)}
+					/>
 				</TableCell>
 				<TableCell className="text-right">
 					<GapCell gap={gaps.get(project.id)} />

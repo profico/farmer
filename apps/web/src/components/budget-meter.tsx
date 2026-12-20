@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
+import { StatusPill } from "#/components/status-pill.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { type BudgetSeriesLike, forecastCaption } from "#/lib/budget-graph.ts";
@@ -12,6 +13,8 @@ import {
 	budgetMoney,
 	budgetPercent,
 	budgetTone,
+	type BudgetVerdict,
+	budgetVerdict,
 	budgetWindowLabel,
 } from "#/lib/budget.ts";
 import { cn } from "#/lib/utils.ts";
@@ -38,15 +41,12 @@ const TONE_WORD = {
 	bad: "Over budget",
 } as const satisfies Record<BudgetTone, string>;
 
-/** A thin bar. The fill stops at the end of the track when over budget.
- *  `mark` draws a tick at that percent: the time that has passed. */
+/** A thin bar. The fill stops at the end of the track when over budget. */
 export function BudgetBar({
 	usage,
-	mark,
 	className,
 }: {
 	usage: BudgetLike;
-	mark?: number;
 	className?: string;
 }) {
 	const pct = budgetPercent(usage);
@@ -54,10 +54,7 @@ export function BudgetBar({
 		<div
 			// The figures beside the bar say the same in words.
 			aria-hidden
-			className={cn(
-				"relative h-[3px] overflow-hidden rounded-full bg-line2",
-				className,
-			)}
+			className={cn("h-[3px] overflow-hidden rounded-full bg-line2", className)}
 		>
 			<span
 				className={cn(
@@ -66,39 +63,64 @@ export function BudgetBar({
 				)}
 				style={{ width: `${pct}%` }}
 			/>
-			{mark != null && (
-				<span
-					className="absolute inset-y-0 w-px bg-foreground"
-					style={{ left: `${Math.min(mark, 99)}%` }}
-				/>
-			)}
 		</div>
 	);
 }
 
-/** "62% used · 50% of the time" over a small bar with a tick at the time passed.
- *  Empty for a project with no hours budget. */
-export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
+const VERDICT = {
+	over: { word: "Over", tone: "negative", fill: "bg-bad" },
+	behind: { word: "Behind", tone: "negative", fill: "bg-bad" },
+	fast: { word: "Fast", tone: "warning", fill: "bg-warn" },
+	"on-pace": { word: "On pace", tone: "positive", fill: "bg-ok" },
+} as const satisfies Record<
+	BudgetVerdict,
+	{ word: string; tone: "negative" | "warning" | "positive"; fill: string }
+>;
+
+/** One row of the Projects list: a bullet bar (the band is where the hours
+ *  should be by today, the fill is the hours used), the verdict and
+ *  "31,00 / 184,00". Empty for a project with no hours budget. */
+export function BudgetCell({
+	usage,
+	hasShareGap,
+}: {
+	usage: BudgetLike | undefined;
+	hasShareGap: boolean;
+}) {
 	if (!usage) return null;
-	const { pace } = usage;
+	const verdict = budgetVerdict(usage, hasShareGap);
+	const shown = verdict ? VERDICT[verdict] : null;
 	return (
-		<div className="flex w-full max-w-60 min-w-40 flex-col gap-1.5">
-			<span className="flex items-baseline gap-1.5">
+		<div className="flex items-center gap-3">
+			<div
+				// The verdict and the figures beside the bar say the same in words.
+				aria-hidden
+				className="relative h-1.5 w-36 shrink-0 overflow-hidden rounded-full bg-line2"
+			>
+				{usage.pace && (
+					<span
+						className="absolute inset-y-0 left-0 bg-foreground/14"
+						style={{ width: `${usage.pace.timePct}%` }}
+					/>
+				)}
 				<span
 					className={cn(
-						"mono",
-						budgetTone(usage) === "ok"
-							? "text-foreground"
-							: TEXT[budgetTone(usage)],
+						"rail-fill absolute inset-y-px left-0 rounded-full",
+						shown?.fill ?? FILL[budgetTone(usage)],
 					)}
-				>
-					{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}%
-				</span>
-				<span className="text-xs text-muted-foreground">
-					used{pace && ` · ${pace.timePct}% of the time`}
+					style={{ width: `${budgetPercent(usage)}%` }}
+				/>
+			</div>
+			<span className="w-16 shrink-0">
+				{shown && <StatusPill tone={shown.tone}>{shown.word}</StatusPill>}
+			</span>
+			<span className="mono whitespace-nowrap">
+				{budgetHours(usage.usedSeconds)}
+				<span className="text-muted-foreground">
+					{" "}
+					/ {budgetHours(usage.budgetSeconds)}
 				</span>
 			</span>
-			<BudgetBar usage={usage} mark={pace?.timePct} className="h-1" />
 		</div>
 	);
 }
