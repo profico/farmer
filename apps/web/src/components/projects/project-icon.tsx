@@ -7,12 +7,14 @@ import { cn } from "#/lib/utils.ts";
 // replaced a color dot, which told five projects in a list apart from each
 // other about as well as five shades of the same purple do.
 const SIZES = {
+	xs: "size-5 rounded text-xs",
 	sm: "size-7 rounded-md text-base",
 	default: "size-12 rounded-lg text-2xl",
 	lg: "size-[72px] rounded-xl text-[40px]",
 } as const;
 
 const LETTER = {
+	xs: "text-2xs",
 	sm: "text-xs",
 	default: "text-lg",
 	lg: "text-2xl",

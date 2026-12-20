@@ -12,9 +12,14 @@ import type { TimeReportRow } from "@farmer/core/services";
 import { ArrowLeftIcon, XIcon } from "@phosphor-icons/react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Suspense, useState } from "react";
+import { cloneElement, type ReactElement, Suspense, useState } from "react";
 
+import {
+	PersonHoverCard,
+	ProjectHoverCard,
+} from "#/components/hover-cards.tsx";
 import { PersonCell } from "#/components/person-avatar.tsx";
+import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import { returnLinkClass } from "#/components/time/time-toolbar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { NoMatchesRow, SearchInput } from "#/components/ui/search-input.tsx";
@@ -620,50 +625,26 @@ function TimeSummaryRows({
 								rows.map((row) => (
 									<TableRow key={row.id}>
 										<TableCell className="font-medium">
-											{group === "projects" && opensPage(row.id) ? (
-												<Link
-													to="/$orgSlug/projects/$projectId"
-													params={{ orgSlug, projectId: row.id }}
-													className="underlined"
-												>
-													{row.code && (
-														<span className="mono mr-1.5 text-xs text-muted-foreground">
-															[{row.code}]
-														</span>
-													)}
-													{row.name}
-													{row.archived && (
-														<span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground no-underline">
-															archived
-														</span>
-													)}
-												</Link>
-											) : (
-												<Link
-													to="/$orgSlug/reports"
-													params={{ orgSlug }}
-													search={drill(row.id, openBy)}
-													className="underlined"
-												>
-													{group === "teammates" ? (
-														<PersonCell userId={row.id} name={row.name} />
+											<RowName
+												row={row}
+												group={group}
+												link={
+													group === "projects" && opensPage(row.id) ? (
+														<Link
+															to="/$orgSlug/projects/$projectId"
+															params={{ orgSlug, projectId: row.id }}
+															className="underlined"
+														/>
 													) : (
-														<>
-															{row.code && (
-																<span className="mono mr-1.5 text-xs text-muted-foreground">
-																	[{row.code}]
-																</span>
-															)}
-															{row.name}
-															{row.archived && (
-																<span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground no-underline">
-																	archived
-																</span>
-															)}
-														</>
-													)}
-												</Link>
-											)}
+														<Link
+															to="/$orgSlug/reports"
+															params={{ orgSlug }}
+															search={drill(row.id, openBy)}
+															className="underlined"
+														/>
+													)
+												}
+											/>
 										</TableCell>
 										{group === "clients" && (
 											<TableCell className="mono text-right text-muted-foreground">
@@ -958,5 +939,57 @@ function DrillHeader({
 				);
 			})}
 		</>
+	);
+}
+
+/** The first cell of a summary row: the name as a link, with a hover card.
+ *  Clients get no card yet. */
+function RowName({
+	row,
+	group,
+	link,
+}: {
+	row: TimeReportRow;
+	group: Group;
+	link: ReactElement;
+}) {
+	if (group === "teammates") {
+		return (
+			<PersonHoverCard userId={row.id} name={row.name} render={link}>
+				{/* inline-flex: the link, its focus ring and the card's anchor hug
+				    the name instead of the whole column. */}
+				<PersonCell
+					userId={row.id}
+					name={row.name}
+					className="inline-flex max-w-full align-middle"
+				/>
+			</PersonHoverCard>
+		);
+	}
+	const label = (
+		<>
+			{row.code && (
+				<span className="mono mr-1.5 text-xs text-muted-foreground">
+					[{row.code}]
+				</span>
+			)}
+			{row.name}
+			{row.archived && (
+				<span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground no-underline">
+					archived
+				</span>
+			)}
+		</>
+	);
+	if (group !== "projects") {
+		return cloneElement(link, undefined, label);
+	}
+	return (
+		<span className="flex min-w-0 items-center gap-2.5">
+			<ProjectIcon icon={row.icon} name={row.name} size="sm" />
+			<ProjectHoverCard project={row} render={link}>
+				{label}
+			</ProjectHoverCard>
+		</span>
 	);
 }

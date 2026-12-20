@@ -4,6 +4,7 @@ import {
 	getProject,
 	getProjectBudget,
 	getProjectBudgetSeries,
+	getProjectCard,
 	getProjectOverview,
 	getMyShareGaps,
 	listProjectGaps,
@@ -76,6 +77,14 @@ export const projectTasksQuery = (org: string, projectId: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).projects, "tasks", projectId],
 		queryFn: () => listProjectTasks({ data: projectId }),
+	});
+
+// Under the time-entries root, like the budget, so a new entry refreshes it.
+export const projectCardQuery = (org: string, projectId: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "project-card", projectId],
+		queryFn: () => getProjectCard({ data: projectId }),
+		staleTime: 60_000,
 	});
 
 // Under the time-entries root, so every time-entry write refreshes the meters.

@@ -41,7 +41,7 @@ export const TEXT = {
 	bad: "text-bad",
 } as const satisfies Record<BudgetTone, string>;
 
-const TONE_WORD = {
+export const TONE_WORD = {
 	ok: "On track",
 	warn: "Running low",
 	bad: "Over budget",

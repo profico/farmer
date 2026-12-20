@@ -1,0 +1,210 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { eq } from "drizzle-orm";
+
+import { db } from "../db";
+import { member, organization, user } from "../db/schema/auth";
+import {
+	client,
+	project,
+	projectMember,
+	task,
+	timeEntry,
+} from "../db/schema/domain";
+import { memberWorkingHoursDay } from "../db/schema/schedule";
+import { memberSlackIdentity, slackInstallation } from "../db/schema/slack";
+import { createTestDb, present, type TestDb } from "../test/harness";
+import { mergeAwayDays, personCardService } from "./person-card";
+import type { Ctx } from "./types";
+
+const ORG = "card-org";
+const ADMIN = "u-card-admin";
+const PEER = "u-card-peer";
+const AWAY = "u-card-away";
+// Thursday. Away is off Thu, Fri and the next Monday.
+const NOW = new Date("2026-04-16T12:00:00Z");
+
+let harness: TestDb;
+
+beforeAll(async () => {
+	harness = await createTestDb();
+	await db.insert(organization).values({
+		id: ORG,
+		name: "Card Org",
+		slug: ORG,
+		timezone: "UTC",
+		// For the holiday test. Mid-April has no US public holiday.
+		country: "US",
+		createdAt: new Date(),
+	});
+	await db.insert(user).values(
+		[ADMIN, PEER, AWAY].map((id) => ({
+			id,
+			name: id,
+			email: `${id}@example.com`,
+			emailVerified: true,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		})),
+	);
+	await db.insert(member).values(
+		[ADMIN, PEER, AWAY].map((id) => ({
+			id: `m-${id}`,
+			organizationId: ORG,
+			userId: id,
+			role: id === ADMIN ? "admin" : "member",
+			createdAt: new Date(),
+		})),
+	);
+	const [c] = await db
+		.insert(client)
+		.values({ organizationId: ORG, name: "Client One" })
+		.returning();
+	const [p] = await db
+		.insert(project)
+		.values({
+			organizationId: ORG,
+			clientId: present(c, "client").id,
+			name: "Project A",
+			type: "product_team" as const,
+		})
+		.returning();
+	const projectId = present(p, "project").id;
+	await db.insert(projectMember).values(
+		[PEER, AWAY].map((userId) => ({
+			organizationId: ORG,
+			projectId,
+			userId,
+			role: "member" as const,
+			active: true,
+		})),
+	);
+	const [vacation] = await db
+		.insert(task)
+		.values({
+			scope: "site" as const,
+			name: "Vacation",
+			isAbsence: true,
+			systemKey: "vacation" as const,
+		})
+		.returning();
+	await db.insert(timeEntry).values(
+		["2026-04-15", "2026-04-16", "2026-04-17", "2026-04-20"].map((date) => ({
+			organizationId: ORG,
+			userId: AWAY,
+			taskId: present(vacation, "vacation task").id,
+			date,
+			durationSeconds: 8 * 3600,
+		})),
+	);
+});
+
+afterAll(() => harness.close());
+
+const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
+
+describe("personCardService.get", () => {
+	test("a member sees the time off from today on, without its type", async () => {
+		const card = await personCardService.get(ctxOf(PEER), AWAY, { now: NOW });
+		expect(card.away).toEqual([
+			{ from: "2026-04-16", to: "2026-04-20", type: null },
+		]);
+		expect(card.sharedProjects.map((p) => p.name)).toEqual(["Project A"]);
+	});
+
+	test("an admin also sees the type", async () => {
+		const card = await personCardService.get(ctxOf(ADMIN), AWAY, { now: NOW });
+		expect(card.away.map((r) => r.type)).toEqual(["Vacation"]);
+		expect(card.sharedProjects).toEqual([]);
+	});
+
+	test("a public holiday replaces today's working hours", async () => {
+		// Memorial Day, a Monday.
+		const card = await personCardService.get(ctxOf(PEER), AWAY, {
+			now: new Date("2026-05-25T12:00:00Z"),
+		});
+		expect(card.holidayToday).not.toBeNull();
+		expect(card.hoursToday).toBeNull();
+	});
+
+	test("the Slack link goes away when Slack rejects the token", async () => {
+		await db.insert(slackInstallation).values({
+			organizationId: ORG,
+			teamId: "T1",
+			botToken: "sealed",
+		});
+		await db
+			.insert(memberSlackIdentity)
+			.values({ organizationId: ORG, userId: AWAY, slackUserId: "U1" });
+		const live = await personCardService.get(ctxOf(PEER), AWAY, { now: NOW });
+		expect(live.slackUrl).toBe("slack://user?team=T1&id=U1");
+
+		await db
+			.update(slackInstallation)
+			.set({ tokenRejectedAt: new Date() })
+			.where(eq(slackInstallation.organizationId, ORG));
+		const rejected = await personCardService.get(ctxOf(PEER), AWAY, {
+			now: NOW,
+		});
+		expect(rejected.slackUrl).toBeNull();
+	});
+
+	// Last: it changes the person's week for the rest of the file.
+	test("a working Saturday splits the Friday-to-Monday range", async () => {
+		await db.insert(memberWorkingHoursDay).values({
+			organizationId: ORG,
+			userId: AWAY,
+			dayOfWeek: 6,
+			enabled: true,
+			startTime: "09:00",
+			endTime: "13:00",
+		});
+		const card = await personCardService.get(ctxOf(PEER), AWAY, { now: NOW });
+		expect(card.away.map((r) => [r.from, r.to])).toEqual([
+			["2026-04-16", "2026-04-17"],
+			["2026-04-20", "2026-04-20"],
+		]);
+	});
+
+	test("a person outside the organization is refused", async () => {
+		await expect(
+			personCardService.get(ctxOf(PEER), "u-nobody", { now: NOW }),
+		).rejects.toThrow(/not a member|not in/i);
+	});
+});
+
+describe("mergeAwayDays", () => {
+	// April 2026: the 4th and 5th are a weekend, the 6th a holiday here.
+	const dayOff = (date: string) =>
+		["2026-04-04", "2026-04-05", "2026-04-06"].includes(date);
+
+	test("joins across days off, splits on a working day", () => {
+		expect(
+			mergeAwayDays(
+				[
+					{ date: "2026-04-03", type: "Vacation" },
+					{ date: "2026-04-07", type: "Vacation" },
+					{ date: "2026-04-09", type: "Vacation" },
+				],
+				dayOff,
+			),
+		).toEqual([
+			{ from: "2026-04-03", to: "2026-04-07", type: "Vacation" },
+			{ from: "2026-04-09", to: "2026-04-09", type: "Vacation" },
+		]);
+	});
+
+	test("splits on a new type, joins once the type is blanked", () => {
+		const days = [
+			{ date: "2026-04-02", type: "Sick Leave" },
+			{ date: "2026-04-03", type: "Vacation" },
+		];
+		expect(mergeAwayDays(days, dayOff)).toHaveLength(2);
+		expect(
+			mergeAwayDays(
+				days.map((d) => ({ ...d, type: null })),
+				dayOff,
+			),
+		).toEqual([{ from: "2026-04-02", to: "2026-04-03", type: null }]);
+	});
+});

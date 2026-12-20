@@ -53,6 +53,16 @@ export const listMemberTypesForMonth = createServerFn({ method: "GET" })
 		return Object.fromEntries(types);
 	});
 
+// Any member may read it: availability is public, the absence type is not
+// (the service blanks it).
+export const getPersonCard = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(memberUserIdInput)
+	.handler(async ({ data: userId, context }) => {
+		const { personCardService } = await import("@farmer/core/services");
+		return personCardService.get(context.ctx, userId);
+	});
+
 export const getMemberTypeHistory = createServerFn({ method: "GET" })
 	.middleware([orgAdminMiddleware])
 	.validator(memberUserIdInput)

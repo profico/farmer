@@ -43,6 +43,15 @@ export const getProject = createServerFn({ method: "GET" })
 		return projectsService.get(context.ctx, projectId);
 	});
 
+// The hover card. Each part checks its own access in the service.
+export const getProjectCard = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(projectIdInput)
+	.handler(async ({ data: projectId, context }) => {
+		const { projectCardService } = await import("@farmer/core/services");
+		return projectCardService.get(context.ctx, projectId);
+	});
+
 // The strip at the top of a project's page. Team Lead and up, in the service.
 export const getProjectOverview = createServerFn({ method: "GET" })
 	.middleware([orgMiddleware])
