@@ -21,7 +21,7 @@ export type CardFact = { label: string; value: React.ReactNode };
 /**
  * The trigger is the reference itself (`render`, usually a `<Link>`), so the
  * card adds no element to a table cell. `facts` are figures the page already
- * holds; the person card adds what the row cannot know.
+ * holds.
  */
 type CardProps = {
 	render: React.ReactElement;
@@ -34,28 +34,19 @@ export function PersonHoverCard({
 	name,
 	render,
 	children,
-	facts = [],
-}: CardProps & { userId: string; name: string }) {
+}: Omit<CardProps, "facts"> & { userId: string; name: string }) {
 	return (
 		<HoverCard>
 			<HoverCardTrigger render={render}>{children}</HoverCardTrigger>
 			<HoverCardContent className="p-0">
-				<PersonCardBody userId={userId} name={name} facts={facts} />
+				<PersonCardBody userId={userId} name={name} />
 			</HoverCardContent>
 		</HoverCard>
 	);
 }
 
 // Mounted only while the card is open, so the query runs on hover.
-function PersonCardBody({
-	userId,
-	name,
-	facts,
-}: {
-	userId: string;
-	name: string;
-	facts: CardFact[];
-}) {
+function PersonCardBody({ userId, name }: { userId: string; name: string }) {
 	const { data } = useQuery(personCardQuery(useOrgSlug(), userId));
 	const upcoming = data?.away.filter((r) => r.from > data.today) ?? [];
 	return (
@@ -95,7 +86,6 @@ function PersonCardBody({
 					))}
 				</CardSection>
 			)}
-			<Facts facts={facts} />
 			{data?.slackUrl && (
 				<a
 					href={data.slackUrl}
