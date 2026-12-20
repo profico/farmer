@@ -106,7 +106,7 @@ export function ApiTokensSection() {
 			// (lib/openapi.ts), which opens the reader's own workspace.
 			id="api-tokens"
 			title="API tokens"
-			description="For scripts that call the Farmer API. A token acts as you. The list is the same in every workspace."
+			description="For scripts that call the Farmer API. A token acts as you. Same list in every workspace."
 			action={<CreateApiTokenDialog />}
 		>
 			{tokens.length === 0 ? (
@@ -194,8 +194,7 @@ function ApiTokenRowView({ token }: { token: ApiTokenRow }) {
 						<AlertDialogHeader>
 							<AlertDialogTitle>Revoke {token.name}?</AlertDialogTitle>
 							<AlertDialogDescription>
-								The next request made with this token is refused. You cannot
-								undo this: a script that uses it needs a new token.
+								Requests with this token are refused. This cannot be undone.
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>
@@ -437,6 +436,6 @@ const copyToken = async (token: string) => {
 		await navigator.clipboard.writeText(token);
 		toast.success("Token copied");
 	} catch {
-		toast.error("Could not copy — select the text instead");
+		toast.error("Could not copy. Select the text.");
 	}
 };

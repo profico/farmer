@@ -95,8 +95,7 @@ function TimerCardBody() {
 					<View style={{ flex: 1 }}>
 						<Text variant="titleMedium">No timer is running</Text>
 						<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-							Measure the work as it happens. Nothing is logged until you stop
-							it.
+							Logs when you stop.
 						</Text>
 					</View>
 				</View>
@@ -117,8 +116,7 @@ function TimerCardBody() {
 					Your timer was dropped
 				</Text>
 				<Text variant="bodyMedium" color={palette.onErrorContainer}>
-					It ran past your limit, so it logged nothing. Log the time by hand,
-					then clear this notice.
+					It ran past your limit and logged nothing. Log the time by hand.
 				</Text>
 				{failure ? <ErrorBanner message={failure} /> : null}
 				<View style={{ flexDirection: "row", gap: SPACE.s }}>
@@ -164,8 +162,8 @@ function TimerCardBody() {
 		showDialog(
 			"Discard the timer?",
 			timer.entry
-				? "The time measured since you started is thrown away. The entry keeps what it held."
-				: "The time it measured is thrown away and nothing is logged.",
+				? "The measured time is lost. The entry keeps its time."
+				: "The measured time is lost. Nothing is logged.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{

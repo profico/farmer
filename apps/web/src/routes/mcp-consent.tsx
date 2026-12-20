@@ -102,8 +102,8 @@ function McpConsentPage() {
 					size="lg"
 					title="This request is no longer waiting"
 				>
-					It expired, it was already answered, or it was made for another
-					account. Start the connection again from your app.
+					Expired, already answered, or for another account. Start the
+					connection again from your app.
 				</AuthHead>
 			)}
 		</AuthSplitPanel>
@@ -156,8 +156,7 @@ function ConsentDecision({
 				size="lg"
 				title={`${name} is connected`}
 			>
-				Go back to the app. It finishes connecting on its own, and you can close
-				this tab.
+				Return to the app. You can close this tab.
 			</AuthHead>
 		);
 	}
@@ -169,8 +168,7 @@ function ConsentDecision({
 				size="lg"
 				title="Connection denied"
 			>
-				Nothing was connected. If you did not start this connection, there is
-				nothing else to do.
+				Not connected. If you did not start this, no action is needed.
 			</AuthHead>
 		);
 	}
@@ -178,10 +176,8 @@ function ConsentDecision({
 	return (
 		<>
 			<AuthHead title={`Connect ${name}?`}>
-				An app wants to act as you in Farmer: read your time, projects and
-				reports, and add, change and delete entries, in every workspace you
-				belong to. Approve only a connection that you started yourself, just
-				now.
+				An app wants to act as you in every workspace: read, add, change and
+				delete your time. Approve only if you started this connection.
 			</AuthHead>
 			<div className="fm-auth-table">
 				<div>
@@ -201,8 +197,7 @@ function ConsentDecision({
 				</div>
 			</div>
 			<p className="fm-auth-fine">
-				The app chose its own name. The address is where Farmer sends your
-				access, so check that one.
+				The name is set by the app. Check the address.
 			</p>
 			{outcome?.state === "failed" ? (
 				<AuthError>{outcome.message}</AuthError>

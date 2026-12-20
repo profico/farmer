@@ -197,7 +197,7 @@ function TaskForm({
 			/>
 			{id ? (
 				<View style={{ marginHorizontal: -SPACE.l }}>
-					<SettingsSection footer="Its entries keep the task, so the history stays readable.">
+					<SettingsSection footer="Entries keep this task.">
 						<ActionRow
 							label="Archive task"
 							icon="archive"

@@ -68,7 +68,7 @@ export default function PreferencesScreen() {
 			onRefresh={refresh}
 		>
 			<DisplaySections />
-			<SettingsSection footer="Tasks you switch off leave the task list, search included, wherever you log time.">
+			<SettingsSection footer="Switched-off tasks are hidden from every task list.">
 				<SettingsLink
 					icon="tasks"
 					tint="green"
@@ -101,7 +101,7 @@ export default function PreferencesScreen() {
 							icon="reminder"
 							tint="red"
 							title="Log reminders"
-							subtitle="A nudge when you have days with no time logged."
+							subtitle="Days with no time logged"
 							value={notifications.data.logReminders}
 							onValueChange={(logReminders) => {
 								update.mutate({ logReminders });
@@ -121,7 +121,7 @@ export default function PreferencesScreen() {
 					remindersChannelOf(notifications.data.remindersChannel) ? (
 						<SettingsSection
 							title="Send reminders to"
-							footer="The month-end reminders and the nudges go to the app only when this phone allows notifications from Farmer. If it does not, they go to Slack."
+							footer="Sent to the app if notifications are allowed, otherwise to Slack."
 						>
 							<SettingsChoice
 								title="The app"
@@ -144,7 +144,7 @@ export default function PreferencesScreen() {
 			{ruleCount > 0 ? (
 				<SettingsSection
 					title="Automatic filing"
-					footer="Entries with these names are filed against their project and task, instead of waiting for you in File your time."
+					footer="Entries with these names are filed automatically."
 				>
 					<SettingsLink
 						icon="inbox"
@@ -158,7 +158,7 @@ export default function PreferencesScreen() {
 
 			<SettingsSection
 				title="Sign-in"
-				footer="You connect or disconnect Google sign-in in Farmer on the web. The change applies to your account in every workspace."
+				footer="Manage Google sign-in on the web."
 			>
 				<SettingsLink
 					icon="key"
@@ -173,7 +173,7 @@ export default function PreferencesScreen() {
 
 			<SettingsSection
 				title="Devices and tokens"
-				footer="The browsers, terminals and phones signed in to your account, and the tokens that scripts use. Both are the same in every workspace."
+				footer="Devices and API tokens. Same in every workspace."
 			>
 				<SettingsLink
 					icon="devices"
@@ -192,7 +192,7 @@ export default function PreferencesScreen() {
 			{access.isAdmin ? (
 				<SettingsSection
 					title="Related"
-					footer="You set when the reminders go out for the whole workspace."
+					footer="Reminder times for the workspace."
 				>
 					<SettingsLink
 						icon="reminder"

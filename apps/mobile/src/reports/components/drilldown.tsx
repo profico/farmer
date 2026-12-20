@@ -26,7 +26,7 @@ import {
 	peopleIn,
 } from "../views";
 import { ColumnChart } from "./bars";
-import { EntryLine, ListCard, Note, SummaryRow } from "./disclosure";
+import { EntryLine, ListCard, SummaryRow } from "./disclosure";
 import { ExportButton } from "./export-button";
 import { TotalFigure } from "./figure";
 import { MenuPicker } from "./menu-picker";
@@ -165,7 +165,7 @@ export function EntriesDrilldown({
 						/>
 						{data.truncated ? (
 							<Text variant="bodyMedium" color={palette.tertiary}>
-								{`Showing the first ${formatCount(data.rows.length)} of ${formatCount(data.totalRows)} entries. The CSV export covers the same ${formatCount(data.rows.length)}. The total above is the full figure. Narrow the filters or the period to see the rest.`}
+								{`Showing the first ${formatCount(data.rows.length)} of ${formatCount(data.totalRows)} entries. The total is complete. Narrow the filters to see the rest.`}
 							</Text>
 						) : null}
 						<View style={{ alignItems: "flex-end" }}>
@@ -235,15 +235,6 @@ export function EntriesDrilldown({
 							})}
 						</ListCard>
 					)}
-					<Note>
-						{by === "teammate"
-							? "Open a name for their entries."
-							: by === "task"
-								? "Open a task for its entries."
-								: by === "date"
-									? "Open a day for its entries."
-									: "Open a group for its entries."}
-					</Note>
 				</>
 			)}
 		</>

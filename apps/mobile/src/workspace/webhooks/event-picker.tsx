@@ -14,7 +14,7 @@ export function EventPicker({
 	disabled?: boolean;
 }) {
 	return (
-		<SettingsSection footer="Farmer sends these events to the endpoint. Pick at least one.">
+		<SettingsSection footer="Pick at least one event.">
 			{WEBHOOK_EVENTS.map((event) => (
 				<SettingsChoice
 					key={event.value}

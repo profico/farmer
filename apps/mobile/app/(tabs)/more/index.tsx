@@ -221,7 +221,7 @@ export default function MoreScreen() {
 	const confirmDeleteAccount = () =>
 		showDialog(
 			"Delete your account?",
-			"The web page tells you how to ask for the deletion, and what the organization keeps.",
+			"See the web page for how to delete your account.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -240,7 +240,7 @@ export default function MoreScreen() {
 							icon="assistant"
 							tint="purple"
 							title="Assistant"
-							subtitle="Ask about your time, or let it log time for you"
+							subtitle="Ask about or log your time"
 							onPress={() => router.push("/assistant/new")}
 						/>
 					) : null}
@@ -329,7 +329,7 @@ export default function MoreScreen() {
 								icon="invitation"
 								tint="orange"
 								title="Invitations"
-								subtitle="Workspaces that wait for your answer"
+								subtitle="Invitations and imports"
 								value={String(pendingCount)}
 								onPress={() => router.push("/onboarding")}
 							/>

@@ -32,7 +32,7 @@ export default function TimerLimitScreen() {
 					onRetry={() => void settings.refetch()}
 				/>
 			) : (
-				<SettingsSection footer="The stopwatch on the Time tab, on the web and in the command-line tool uses this limit.">
+				<SettingsSection footer="Applies to every timer.">
 					{TIMER_LIMIT_HOURS.map((hours) => {
 						const seconds = hours * 3600;
 						return (

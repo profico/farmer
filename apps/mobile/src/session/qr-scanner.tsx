@@ -79,8 +79,7 @@ export function QrScanner({
 					>
 						<Text variant="titleLarge">Allow the camera</Text>
 						<Text variant="bodyLarge" color={palette.onSurfaceVariant}>
-							The app needs the camera to read the QR code of your server. It
-							reads only the code, and keeps no picture.
+							The camera reads the server QR code. No picture is kept.
 						</Text>
 						{permission && !permission.canAskAgain ? (
 							<ActionButton
@@ -127,7 +126,7 @@ export function QrScanner({
 						<Text variant="bodyLarge" align="center">
 							{notServer
 								? "This code does not hold a server address. Scan the code in Farmer on the web."
-								: "Point the camera at the QR code that Farmer shows on the web."}
+								: "Scan the QR code from Farmer on the web."}
 						</Text>
 					</View>
 				) : null}

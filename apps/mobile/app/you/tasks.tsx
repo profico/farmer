@@ -17,8 +17,7 @@ import { usePalette } from "../../src/ui/theme";
 import { ListSkeleton, YouScreen } from "../../src/you/components/you-screen";
 import { selectableTasks, tasksByGroup } from "../../src/you/tasks";
 
-const DESCRIPTION =
-	"Tasks you switch off leave the task list, search included, wherever you log time.";
+const DESCRIPTION = "Switched-off tasks are hidden from every task list.";
 
 /**
  * Your tasks: a switch for each task. A task that is off leaves the task

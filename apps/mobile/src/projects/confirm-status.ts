@@ -17,7 +17,7 @@ export function useConfirmProjectStatus() {
 			archived ? `Restore ${project.name}?` : `Archive ${project.name}?`,
 			archived
 				? "People assigned to it can log time on it again."
-				: "Nobody can log more time on it until it is restored. Everything already logged stays where it is.",
+				: "Nobody can log time on it until it is restored. Logged time stays.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{

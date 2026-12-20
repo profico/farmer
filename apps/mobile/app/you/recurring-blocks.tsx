@@ -75,7 +75,7 @@ export default function RecurringBlocksScreen() {
 					{suggestBreak && breakTask ? (
 						<SettingsSection
 							title="Suggested"
-							footer="Turn it on to add the break to every working day. After that you can change or delete it like any other block."
+							footer="Adds the break to every working day."
 						>
 							<SettingsSwitch
 								icon="repeat"
@@ -97,10 +97,10 @@ export default function RecurringBlocksScreen() {
 						<EmptyState
 							icon="repeat"
 							title="No recurring blocks"
-							message="A block, such as a daily break or a standing meeting, goes on your timesheet without you logging it."
+							message="A block goes on your timesheet automatically."
 						/>
 					) : (
-						<SettingsSection footer="A block reserves an amount of time on a weekday, not a time on the clock.">
+						<SettingsSection footer="A block reserves an amount of time, not a clock time.">
 							{blocks.data.map((block) => (
 								<SettingsLink
 									key={block.id}
@@ -133,10 +133,7 @@ export default function RecurringBlocksScreen() {
 					)}
 				</>
 			)}
-			<SettingsSection
-				title="Related"
-				footer="Your working hours set the days that a block fills."
-			>
+			<SettingsSection title="Related" footer="Blocks fill your working days.">
 				<SettingsLink
 					icon="schedule"
 					tint="blue"

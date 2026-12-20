@@ -540,7 +540,7 @@ function TasksPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Tasks"
-				lede={`One global list for the whole company.`}
+				lede={`One list for all projects.`}
 				action={
 					<div className="flex items-center gap-2">
 						<SearchInput

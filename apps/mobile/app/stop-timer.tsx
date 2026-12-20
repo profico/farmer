@@ -130,7 +130,7 @@ function StopForm({
 	const missingNote = needsNote && !note.trim();
 	const failure = messageOf(confirm.error ?? resume.error);
 
-	const hint = needsNote ? `Required on ${timer.task.name}.` : "Optional.";
+	const hint = needsNote ? `Required on ${timer.task.name}` : "Optional";
 	const noteFooter = missingNote ? `${timer.task.name} needs a note.` : hint;
 
 	const save = () => {
@@ -156,8 +156,8 @@ function StopForm({
 				</Text>
 				<Text variant="bodyMedium" color={palette.onPrimaryContainer}>
 					{timer.entry
-						? "This is the entry's new total, with the time it held before."
-						: "Entries are kept in 15-minute steps, so the time below is the measured time on the nearest quarter hour, and at least 0:15."}
+						? "New total of the entry."
+						: "Rounded to 15 minutes, at least 0:15."}
 				</Text>
 			</Card>
 			<FormCluster>

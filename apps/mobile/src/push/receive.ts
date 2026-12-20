@@ -46,7 +46,7 @@ const ensureAlertChannel = (): Promise<void> => {
 	if (Platform.OS !== "android") return Promise.resolve();
 	channelReady ??= Notifications.setNotificationChannelAsync(ALERT_CHANNEL, {
 		name: "Reminders",
-		description: "Reminders to log time, and a timer that was dropped.",
+		description: "Time reminders and dropped timers.",
 		importance: Notifications.AndroidImportance.DEFAULT,
 	}).then(() => undefined);
 	return channelReady;

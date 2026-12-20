@@ -16,9 +16,7 @@ function ghostRowLabel(
 ): string {
 	const isToday = selectedDay === today;
 	if (count === 0) {
-		return isToday
-			? "Nothing logged yet. Log your first block of the day"
-			: "Nothing logged. Add an entry to this day";
+		return isToday ? "Log time" : "Add an entry";
 	}
 	return `Add another entry to ${isToday ? "today" : formatDayKey(selectedDay, { year: false })}`;
 }

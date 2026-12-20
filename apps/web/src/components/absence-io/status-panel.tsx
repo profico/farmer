@@ -60,9 +60,8 @@ export function StatusPanel({
 			)}
 			{status.unmapped && (
 				<p className="rounded-lg border bg-muted/40 p-3 text-muted-foreground">
-					No absence.io reason is mapped, so nothing was synced. Entries that
-					absence.io booked stay locked until a reason is mapped again or you
-					disconnect.
+					No reason is mapped, so nothing synced. Booked entries stay locked
+					until you map a reason or disconnect.
 				</p>
 			)}
 			{counts && (

@@ -33,14 +33,14 @@ function EmailSettingsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Email"
-				lede="Invitations and reminders go out through Resend or an SMTP server. With neither, nothing is sent."
+				lede="Invitations and reminders use Resend or SMTP."
 			/>
 
 			<InstanceSettingsForm section="email" />
 
 			<ConnectionCheck
 				title="Test"
-				description={`Sends one message to ${session.user.email} with the saved settings. Save your changes first.`}
+				description={`Sends a test message to ${session.user.email}. Save first.`}
 				label="Send a test email"
 				run={() => sendTestEmail()}
 			/>

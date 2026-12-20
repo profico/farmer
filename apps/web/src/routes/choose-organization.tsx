@@ -111,7 +111,7 @@ function ChooseOrganizationPage() {
 		<AuthSplitPanel>
 			<AuthHead title="Which workspace do you want to open?">
 				{askedSlug && !isOrgPlaceholder(askedSlug)
-					? `You are not a member of "${askedSlug}", or it does not exist. Open one of your workspaces instead.`
+					? `No access to "${askedSlug}". Choose a workspace.`
 					: destination
 						? `The link opens "${destination}". You're a member of ${organizations.length} workspaces.`
 						: `You're a member of ${organizations.length} workspaces.`}

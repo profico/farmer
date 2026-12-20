@@ -100,8 +100,8 @@ const cellLockReason = (
 	redirect: boolean,
 	seconds: number,
 ): string | undefined => {
-	if (row.locked) return "Generated automatically — edit it in the Day view";
-	if (row.synced) return "Booked by absence.io — change it there";
+	if (row.locked) return "Generated. Edit it in the Day view.";
+	if (row.synced) return "Booked by absence.io. Change it there.";
 	if (redirect && row.absence && seconds === 0) {
 		return "Time off is booked in absence.io";
 	}
@@ -569,7 +569,7 @@ export function WeekView({
 														colIndex={colIndex}
 														onMove={moveFocus}
 														label={`${row.heading}${
-															row.taskName ? ` — ${row.taskName}` : ""
+															row.taskName ? `, ${row.taskName}` : ""
 														}, ${dayLabel(date)}`}
 														lockedReason={lockReason}
 														// Hours only: a cell write says how long you worked and
@@ -791,7 +791,7 @@ function GridCell({
 			disabled={disabled}
 			value={text}
 			data-grid-cell={`${rowIndex}:${colIndex}`}
-			aria-label={lockedReason ? `${label} — ${lockedReason}` : label}
+			aria-label={lockedReason ? `${label}: ${lockedReason}` : label}
 			aria-readonly={disabled || undefined}
 			title={lockedReason}
 			onFocus={() => setFocused(true)}
@@ -932,8 +932,7 @@ function RowNoteDialog({
 
 				{loggedDates.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
-						Nothing logged on this row yet. Enter hours on a day first — a note
-						is saved onto the entry for that day.
+						Enter hours on a day first.
 					</p>
 				) : (
 					<div className="space-y-4">
@@ -1084,10 +1083,7 @@ function DayNoteDialog({
 				</DialogHeader>
 
 				{entries.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						Nothing logged on this day yet. Enter hours first — a note can only
-						be attached to existing entries.
-					</p>
+					<p className="text-sm text-muted-foreground">Enter hours first.</p>
 				) : (
 					<div className="space-y-3">
 						<div className="flex items-baseline justify-between gap-3">

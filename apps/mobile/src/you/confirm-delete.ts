@@ -32,7 +32,7 @@ export function useConfirmRemoveRule() {
 	const confirm = (rule: { id: string }, onDone?: () => void) =>
 		showDialog(
 			"Remove this rule?",
-			"Entries it filed stay where they are. New ones with this name wait for you in File your time again.",
+			"Filed entries stay. New ones with this name go to File your time.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{

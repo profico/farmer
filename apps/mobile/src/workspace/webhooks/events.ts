@@ -22,7 +22,7 @@ export const WEBHOOK_EVENTS = [
 	{ value: "member.added", description: "A person joins the workspace." },
 	{ value: "member.archived", description: "A person is archived." },
 	{ value: "import.finished", description: "A Harvest import ends." },
-	{ value: "webhook.test", description: "The test event of this screen." },
+	{ value: "webhook.test", description: "Test event." },
 ] satisfies { value: WebhookEventKind; description: string }[];
 
 /** Adds or removes one kind. The result keeps the order of the catalogue,

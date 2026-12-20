@@ -153,8 +153,7 @@ function Hero({
 		<div className={`flex flex-col gap-4 ${rail ? "pt-4" : "pt-10"}`}>
 			<Heading className={rail ? "h2" : "h1"}>What can I help with?</Heading>
 			<p className="lede">
-				I can read your tracked time and log more of it — anything I'd write is
-				shown to you first.
+				Ask about your time or log time. You approve each change.
 			</p>
 			<div className="mt-2 flex flex-col items-start gap-1.5">
 				{suggestions.map((suggestion) => (

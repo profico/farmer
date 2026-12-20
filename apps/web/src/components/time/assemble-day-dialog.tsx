@@ -278,8 +278,8 @@ export function AssembleDayDialog({
 				) : suggestions.length === 0 ? (
 					<p className="py-6 text-base text-muted-foreground">
 						{(assembly?.dismissedCount ?? 0) > 0
-							? "Nothing new to add — but this day has items you deleted or unlinked."
-							: "Nothing to add — this day already matches your working hours."}
+							? "Nothing new to add. Some items were deleted or unlinked."
+							: "Nothing to add. This day matches your working hours."}
 					</p>
 				) : (
 					// A list, not a card: hairlines above and below, rows divided by the
@@ -374,8 +374,8 @@ export function AssembleDayDialog({
 							Also offer things I deleted or unlinked
 							<span className="block text-xs text-muted-foreground">
 								{assembly.dismissedCount === 1
-									? "1 item you deleted or unlinked on this day — it won't come back on its own"
-									: `${assembly.dismissedCount} items you deleted or unlinked on this day — they won't come back on their own`}
+									? "1 deleted or unlinked item"
+									: `${assembly.dismissedCount} deleted or unlinked items`}
 							</span>
 						</span>
 					</label>
@@ -383,16 +383,15 @@ export function AssembleDayDialog({
 
 				{missingSources.length > 0 && suggestionsQ.isSuccess && (
 					<p className="text-sm text-muted-foreground">
-						{missingSources.join(" and ")} not connected —{" "}
+						{missingSources.join(" and ")} not connected.{" "}
 						<Link
 							to="/$orgSlug/settings/integrations"
 							params={{ orgSlug }}
 							className="underlined text-primary"
 							onClick={() => setOpen(false)}
 						>
-							connect in settings
-						</Link>{" "}
-						for richer suggestions.
+							Connect
+						</Link>
 					</p>
 				)}
 

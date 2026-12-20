@@ -341,7 +341,7 @@ function ClientsPage() {
 				eyebrow={<SettingsEyebrow />}
 				title="Clients"
 				className="shrink-0"
-				lede="The Internal client holds work that is never invoiced."
+				lede="Internal holds work that is not invoiced."
 				action={
 					<div className="flex items-center gap-2">
 						<SearchInput

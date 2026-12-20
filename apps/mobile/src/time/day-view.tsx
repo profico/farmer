@@ -183,7 +183,7 @@ export function DayView({
 				<EmptyState
 					icon="timer"
 					title="Nothing logged"
-					message="Log time for this day, start the timer, or copy the day before."
+					message="Log time, start the timer, or copy the day before."
 					action={
 						onCopyPreviousDay ? (
 							<ActionButton

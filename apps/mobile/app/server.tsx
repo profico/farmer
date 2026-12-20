@@ -65,8 +65,7 @@ export default function ServerScreen() {
 					<FarmerLogo height={40} />
 					<Text variant="headlineMedium">Connect to your server</Text>
 					<Text variant="bodyLarge" color={palette.onSurfaceVariant}>
-						Enter the address of your Farmer server. It is the address you open
-						Farmer at in a browser.
+						Enter your Farmer server address.
 					</Text>
 				</View>
 				<Field
@@ -113,7 +112,7 @@ export default function ServerScreen() {
 					}}
 				>
 					<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-						Farmer on the web can show a QR code.
+						Get a QR code from Farmer on the web.
 					</Text>
 				</View>
 				<View style={{ flexDirection: "row" }}>

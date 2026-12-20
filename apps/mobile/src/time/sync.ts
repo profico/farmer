@@ -22,7 +22,7 @@ const listWords = (keys: string[]) => keys.map(stepWords).join(", ");
 export const syncMessage = (result: SyncResult) => {
 	if (result.stillRunning) {
 		return {
-			message: "The sync takes longer than usual. It continues on the server.",
+			message: "The sync is slow. It continues on the server.",
 			warning: false,
 		};
 	}
@@ -34,7 +34,7 @@ export const syncMessage = (result: SyncResult) => {
 	}
 	if (result.ran.length === 0) {
 		return {
-			message: "Nothing to sync. Connect a calendar or GitHub first.",
+			message: "Connect a calendar or GitHub to sync.",
 			warning: false,
 		};
 	}

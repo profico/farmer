@@ -12,7 +12,7 @@ export const uninstallNote = (outcome: string): string | null => {
 		case "not-configured":
 			return "The app was left installed on GitHub: this deployment holds no GitHub App credentials.";
 		case "failed":
-			return "The app was left installed on GitHub - GitHub refused the request. Remove it from GitHub settings.";
+			return "The app stays installed. GitHub refused the request. Remove it in GitHub settings.";
 		default:
 			return null;
 	}

@@ -83,9 +83,8 @@ function AssistantPage() {
 					<SparkleIcon className="size-8 text-faint" />
 					<h1 className="h2">The assistant needs to be connected again</h1>
 					<p className="lede max-w-[48ch]">
-						The stored OpenRouter key can no longer be read. An admin can paste
-						it again under <MenuPath steps={["Settings", "AI"]} />, and the
-						assistant comes back with every conversation intact.
+						The stored key cannot be read. An admin can save it again under{" "}
+						<MenuPath steps={["Settings", "AI"]} />.
 					</p>
 				</div>
 			</PageFull>
@@ -99,9 +98,8 @@ function AssistantPage() {
 					<SparkleIcon className="size-8 text-faint" />
 					<h1 className="h2">The assistant isn't connected</h1>
 					<p className="lede max-w-[48ch]">
-						An admin can connect this workspace's OpenRouter account under
-						<MenuPath steps={["Settings", "AI"]} />. Until then there's nothing
-						to ask.
+						An admin can connect OpenRouter under{" "}
+						<MenuPath steps={["Settings", "AI"]} />.
 					</p>
 				</div>
 			</PageFull>

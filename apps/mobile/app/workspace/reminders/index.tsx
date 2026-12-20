@@ -74,17 +74,16 @@ export default function RemindersScreen() {
 					/>
 				) : (
 					<>
-						<SettingsSection footer="Each switch saves at once. The other fields save with the Save row of their reminder.">
+						<SettingsSection footer="Switches save at once. Other fields save with their Save row.">
 							<NoteRow>
-								When each reminder goes out, and to whom. Nothing goes out
-								before 07:00 or after 20:00, and nobody who is archived gets any
-								of them.
+								Nothing goes out before 07:00 or after 20:00. Archived people
+								get none.
 							</NoteRow>
 						</SettingsSection>
 
 						<SettingsSection
 							title="Who can get a reminder"
-							footer="Archived people never get a reminder. People imported from another tool often have never signed in here, and a reminder about a timesheet they have never seen is noise. Off by default."
+							footer="Archived people never get reminders. Off by default."
 						>
 							<SettingsSwitch
 								title="People who have never signed in"
@@ -106,7 +105,7 @@ export default function RemindersScreen() {
 							key={JSON.stringify(logSlice(data))}
 							kind="log-reminder"
 							title="Log reminder"
-							description="A push notification to anyone who has logged less than their day, sent once a day."
+							description="Daily push to people who logged less than their day."
 							enabled={data.logEnabled}
 							enabledPatch={(logEnabled) => ({ logEnabled })}
 							saved={logSlice(data)}
@@ -119,7 +118,7 @@ export default function RemindersScreen() {
 										footer={
 											draft.logMode === "fixed"
 												? undefined
-												: `The end of the workday comes from each person's own schedule, so it is not limited to ${EARLIEST_TIME} to ${LATEST_TIME}.`
+												: `Uses each person's schedule, so not limited to ${EARLIEST_TIME} to ${LATEST_TIME}.`
 										}
 										options={LOG_MODES}
 										value={draft.logMode}
@@ -133,7 +132,7 @@ export default function RemindersScreen() {
 									) : null}
 									<SettingsSection footer="1 to 100. At 100, anyone short of a full day gets it.">
 										<StepperRow
-											title="Remind when the day is below, as a percentage of the expected hours"
+											title="Below % of expected hours"
 											value={draft.logBelowPct}
 											min={1}
 											max={100}
@@ -149,7 +148,7 @@ export default function RemindersScreen() {
 							key={JSON.stringify(nudgeSlice(data))}
 							kind="compliance-nudge"
 							title="Slack nudge"
-							description="A Slack message to people the Tracking rule calls behind: below the month's target so far by more than the tolerance set under Organization. Never on a weekend or a public holiday."
+							description="A Slack message to people behind target. Not sent on weekends or holidays."
 							enabled={data.nudgeEnabled}
 							enabledPatch={(nudgeEnabled) => ({ nudgeEnabled })}
 							saved={nudgeSlice(data)}
@@ -193,7 +192,7 @@ export default function RemindersScreen() {
 							key={JSON.stringify(monthEndSlice(data))}
 							kind="month-end"
 							title="Month-end reminder"
-							description="A Slack message before the month ends, to log anything still missing."
+							description="Slack message before the month ends."
 							enabled={data.monthEndEnabled}
 							enabledPatch={(monthEndEnabled) => ({ monthEndEnabled })}
 							saved={monthEndSlice(data)}
@@ -206,7 +205,7 @@ export default function RemindersScreen() {
 										footer={`0 to ${MAX_MONTH_END_DAYS_BEFORE}. At 0, it goes out on the last working day itself.`}
 									>
 										<StepperRow
-											title="Working days before the last working day of the month"
+											title="Working days before month end"
 											value={draft.monthEndDaysBefore}
 											min={0}
 											max={MAX_MONTH_END_DAYS_BEFORE}
@@ -242,7 +241,7 @@ export default function RemindersScreen() {
 							key={JSON.stringify(digestSlice(data))}
 							kind="admin-digest"
 							title="Admin digest"
-							description="A weekly Slack summary to every admin: who has logged nothing, and who is behind pace."
+							description="Weekly Slack summary to admins."
 							enabled={data.digestEnabled}
 							enabledPatch={(digestEnabled) => ({ digestEnabled })}
 							saved={digestSlice(data)}
@@ -268,7 +267,7 @@ export default function RemindersScreen() {
 						</ReminderBlock>
 						<SettingsSection
 							title="Related"
-							footer="Each person chooses for themselves whether to get the log reminders, and where."
+							footer="People choose their own log reminders."
 						>
 							<SettingsLink
 								icon="preferences"

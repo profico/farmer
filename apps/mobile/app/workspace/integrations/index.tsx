@@ -94,7 +94,7 @@ function GithubSection() {
 		<>
 			<SettingsSection
 				title="GitHub"
-				footer="Install the app on the GitHub personal or organization accounts whose repositories your team should be able to link to projects. The install finishes on the web: sign in to Farmer on the web in the same browser first. Then come back to the app."
+				footer="Install the app on the GitHub accounts whose repositories projects can link to. Sign in to Farmer on the web in the same browser first."
 			>
 				{data.appConfigured ? (
 					<ActionRow
@@ -150,7 +150,7 @@ function InstallationSection({
 	const ask = () =>
 		showDialog(
 			`Disconnect ${accountLogin}?`,
-			"Projects linked to repositories from this account will stop suggesting commits. The app stays installed on GitHub unless you also remove it. Removing it uninstalls it from the account for everyone, not just this workspace. This is skipped if another workspace is still connected to it.",
+			"Linked projects stop suggesting commits. The app stays installed on GitHub unless you remove it. Removing it affects every workspace.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -202,8 +202,8 @@ function SlackSection() {
 	const team = status.teamName ? ` for ${status.teamName}` : "";
 	const reconnectNote =
 		status.reason === "rejected"
-			? `Slack refused the stored credential${team}. The app was removed or its token was revoked. No reminder goes out until Slack is added again.`
-			: `The stored Slack credential${team} can no longer be read, because the server's secret changed after it was saved. No reminder goes out until Slack is added again.`;
+			? `Slack refused the stored credential${team}. Add Slack again to send reminders.`
+			: `The stored Slack credential${team} cannot be read. Add Slack again to send reminders.`;
 	const startInstall = () =>
 		void openInstall("Could not start the Slack install", () =>
 			install.mutateAsync(),
@@ -215,7 +215,7 @@ function SlackSection() {
 			footer={
 				status.needsReconnect
 					? undefined
-					: "Sends reminder messages in Slack. The install finishes on the web: sign in to Farmer on the web in the same browser first. Then come back to the app."
+					: "Sends reminders in Slack. Sign in to Farmer on the web in the same browser first."
 			}
 		>
 			{!status.appConfigured ? (
@@ -259,13 +259,13 @@ function SlackSection() {
 					<SettingsLink
 						icon="person"
 						title="Send a test message"
-						subtitle="Sends a Slack message through the same path as the reminders. If it arrives, they will too."
+						subtitle="Sends a test Slack message."
 						onPress={() => router.push("/workspace/integrations/slack-test")}
 					/>
 					<ActionRow
 						label="Match people"
 						icon="refresh"
-						subtitle="People are matched to Slack by email when they join. Match again only if someone joined Slack after joining here."
+						subtitle="Matched by email. Match again if someone joined Slack later."
 						busy={match.isPending}
 						onPress={() =>
 							match.mutate(undefined, {
@@ -290,7 +290,7 @@ function SlackSection() {
 							confirmDestructive({
 								title: "Disconnect Slack",
 								message:
-									"Nobody in the workspace will receive reminder messages any more. This also forgets which Slack account each person maps to. It does not remove the app in Slack. Do that from Slack if you want to fully revoke access.",
+									"Stops reminders in Slack and clears the Slack account matches. The app stays installed in Slack.",
 								action: "Disconnect",
 								onConfirm: () =>
 									disconnect.mutate(undefined, {

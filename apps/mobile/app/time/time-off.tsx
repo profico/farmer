@@ -152,9 +152,8 @@ function TimeOffForm({ start }: { start: string }) {
 				<ErrorBanner message={messageOf(book.error) ?? ""} />
 			) : null}
 			<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-				Choose the first and the last day. Each working day between them is
-				booked at your own hours. Public holidays, days you do not work and days
-				you already booked are left out.
+				Choose the first and last day. Books working days at your hours. Skips
+				holidays and booked days.
 			</Text>
 			<FormSection label="Type" loose>
 				{tasks.isPending ? (
@@ -166,8 +165,7 @@ function TimeOffForm({ start }: { start: string }) {
 					/>
 				) : absenceTasks.length === 0 ? (
 					<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-						This workspace has no absence tasks. An admin adds Vacation and Sick
-						Leave in the task settings of the workspace.
+						No absence tasks. An admin adds them in Tasks.
 					</Text>
 				) : (
 					<PickerRows title="Type">
@@ -218,8 +216,7 @@ function TimeOffForm({ start }: { start: string }) {
 				multiline
 			/>
 			<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-				For half a day, log an entry on the timesheet. This books whole working
-				days.
+				Whole days only. Log an entry for half a day.
 			</Text>
 		</Sheet>
 	);

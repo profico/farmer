@@ -90,7 +90,7 @@ export function ModelPicker({
 							<EmptyState
 								icon="search"
 								title="No model matches"
-								message="Only models that can call tools are in the list."
+								message="Models with tool support only."
 							/>
 						}
 						renderItem={({ item }) => (

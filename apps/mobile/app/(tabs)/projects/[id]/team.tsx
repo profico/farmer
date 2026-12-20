@@ -132,7 +132,7 @@ function MemberRow({
 										: () =>
 												showDialog(
 													`Remove ${member.name}?`,
-													"Removing someone keeps their history on the project; they just cannot log more time on it.",
+													"Past entries are kept. They cannot log new time.",
 													[
 														{ text: "Cancel", style: "cancel" },
 														{
@@ -250,10 +250,7 @@ function Roster({
 					))}
 				</ListCard>
 			)}
-			<Note>
-				Removing someone keeps their history on the project; they just cannot
-				log more time on it.
-			</Note>
+			<Note>Past entries are kept. They cannot log new time.</Note>
 
 			<SectionHeader>Add a person</SectionHeader>
 			<Inset>
@@ -358,7 +355,7 @@ export default function ProjectTeamScreen() {
 		return (
 			<>
 				<Note>
-					{`Who may log time on ${project.name}, and who runs it. A PM manages the project; a Team Lead here holds it as a PM does. Changes save straight away.`}
+					{`Who logs time on ${project.name} and who runs it. Changes save at once.`}
 				</Note>
 				<SettingsSection>
 					<SettingsValue

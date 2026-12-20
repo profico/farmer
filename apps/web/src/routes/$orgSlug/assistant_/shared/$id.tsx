@@ -125,9 +125,8 @@ function SharedChatPage() {
 	if (settings && (!settings.configured || !settings.enabled)) {
 		return (
 			<Explain title="The assistant isn't connected">
-				An admin can connect this workspace's OpenRouter account under{" "}
-				<MenuPath steps={["Settings", "AI"]} />. Until then you cannot read
-				shared chats.
+				An admin can connect OpenRouter under{" "}
+				<MenuPath steps={["Settings", "AI"]} />.
 			</Explain>
 		);
 	}
@@ -170,7 +169,7 @@ function SharedChatPage() {
 						</Avatar>
 						<p className="min-w-0 flex-1">
 							Shared by {data.sharedBy.name} on <When date={data.sharedAt} />.
-							It can show data that you cannot normally see.
+							May show data you cannot access.
 						</p>
 					</div>
 					<OpenInApp orgSlug={orgSlug} id={id} />

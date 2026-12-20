@@ -163,7 +163,7 @@ export default function AbsencesScreen() {
 			)}
 			<SettingsSection
 				title="Related"
-				footer="Your schedule leaves days of time off out of your target."
+				footer="Time off is left out of your target."
 			>
 				<SettingsLink
 					icon="schedule"

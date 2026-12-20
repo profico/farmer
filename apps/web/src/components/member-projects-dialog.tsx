@@ -168,8 +168,7 @@ export function MemberProjectsDialog({
 				<DialogHeader>
 					<DialogTitle>{person.name}'s projects</DialogTitle>
 					<DialogDescription>
-						The projects {person.name} is assigned to. A change here is the same
-						as a change on the project's Team page.
+						Projects {person.name} is assigned to.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="scrollbar-stable -mx-6 max-h-80 divide-y divide-line2 overflow-y-auto border-y border-line2">

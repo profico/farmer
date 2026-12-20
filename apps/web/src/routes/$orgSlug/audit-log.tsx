@@ -189,7 +189,7 @@ function AuditLogPage() {
 			download(result.csv, `audit-log-${result.start}-${result.end}.csv`);
 			if (result.truncated) {
 				toast.warning(
-					`The export holds the newest ${String(result.rows)} rows. Pick a shorter range for the rest.`,
+					`Export limited to the newest ${String(result.rows)} rows. Use a shorter range.`,
 				);
 			}
 			// The export records itself, so the log has a new row at the top.
@@ -390,7 +390,7 @@ function AuditLogPage() {
 
 			<PageSection
 				title="Retention"
-				description="Older entries are deleted once a day. A shorter period deletes the older entries at the next sweep."
+				description="Older entries are deleted daily."
 			>
 				<Select
 					value={String(retention)}

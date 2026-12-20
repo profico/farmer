@@ -227,11 +227,11 @@ function IntegrationsSettingsPage() {
 			// confusing is a pass that had nothing to run because the switch the
 			// person came here for is off.
 			if (result.stillRunning) {
-				toast.info("Still syncing — this is taking a while, carry on");
+				toast.info("Still syncing");
 			} else if (result.failed.length > 0) {
-				toast.warning(`Partly synced — ${result.failed.join(", ")} failed`);
+				toast.warning(`Partly synced. Failed: ${result.failed.join(", ")}`);
 			} else if (result.ran.length === 0 && result.off.length > 0) {
-				toast.info(`Nothing to sync — ${result.off.join(" and ")} is off`);
+				toast.info(`${result.off.join(" and ")} is off`);
 			} else if (result.ran.length === 0) {
 				toast.info("Nothing to sync right now");
 			} else {
@@ -263,7 +263,7 @@ function IntegrationsSettingsPage() {
 							// not answering. Collapsing them into "Connected" hides a real
 							// outage, and into "Disconnected" invites someone to reconnect an
 							// account that was never disconnected.
-							<Badge variant="outline">Connected — GitHub not responding</Badge>
+							<Badge variant="outline">GitHub not responding</Badge>
 						) : (
 							status.connected && (
 								<Badge variant="secondary">
@@ -274,9 +274,9 @@ function IntegrationsSettingsPage() {
 					}
 					description={
 						status.needsReconnect
-							? "GitHub no longer accepts this connection, so your commits and pull requests have stopped reaching your time entries. That happens when the authorisation is revoked or expires. Connecting again is the whole fix — nothing else is lost."
+							? "GitHub no longer accepts this connection. Connect again."
 							: status.unreachable
-								? "Your account is still linked — GitHub itself isn't reachable right now, so your username and commit/pull-request sync are unavailable until it recovers. Nothing to do here; it resumes on its own."
+								? "GitHub is not reachable. Sync resumes when it is back."
 								: "Matches your commits and pull requests to your time entries."
 					}
 					action={
@@ -336,7 +336,7 @@ function IntegrationsSettingsPage() {
 						/>
 						<SettingToggleRow
 							title="Sync commits as work time"
-							description="On days you push commits or work on pull requests (open, merge, close or review one), automatically log a work block that fills your working hours. Each pull request you review gets a 30-minute Code Review block of its own."
+							description="Log a work block on days with commits or pull request activity. Each review adds a 30-minute Code Review block."
 							checked={settings.githubSyncCommitsAsWorkTime}
 							patch={(value) => ({ githubSyncCommitsAsWorkTime: value })}
 						/>
@@ -351,7 +351,7 @@ function IntegrationsSettingsPage() {
 					title="Google Calendar"
 					badge={
 						googleStatus.unreachable ? (
-							<Badge variant="outline">Connected — Google not responding</Badge>
+							<Badge variant="outline">Google not responding</Badge>
 						) : (
 							googleStatus.connected && (
 								<Badge variant="secondary">
@@ -363,7 +363,7 @@ function IntegrationsSettingsPage() {
 					}
 					description={
 						googleStatus.unreachable
-							? "Your account is still linked — Google isn't reachable right now, so meeting autofill and calendar sync are unavailable until it recovers. Nothing to do here; it resumes on its own."
+							? "Google is not reachable. Sync resumes when it is back."
 							: "Pick a calendar meeting when you log time."
 					}
 					action={
@@ -412,7 +412,7 @@ function IntegrationsSettingsPage() {
 					<SettingList className="mt-1">
 						<SettingToggleRow
 							title="Auto-sync meetings as entries"
-							description="Turn calendar meetings into time entries automatically, rounded to the nearest 15 minutes."
+							description="Add calendar meetings as entries, rounded to 15 minutes."
 							checked={settings.googleAutoSyncMeetings}
 							patch={(value) => ({ googleAutoSyncMeetings: value })}
 						/>
@@ -466,7 +466,7 @@ const copy = async (value: string, what: string) => {
 	} catch {
 		// Denied permission, or an insecure origin. Saying so beats a button
 		// that silently does nothing — the string is on screen to select.
-		toast.error("Could not copy — select the text instead");
+		toast.error("Could not copy. Select the text.");
 	}
 };
 
@@ -497,7 +497,7 @@ function McpSection({ appOrigin }: { appOrigin: string }) {
 			<SettingRow
 				icon={<PlugsConnectedIcon className="size-5" />}
 				title="Model Context Protocol"
-				description="Connect Claude Code or any MCP client. It gets the Assistant's tools and sees what you see."
+				description="Connect Claude Code or any MCP client."
 			/>
 
 			<SettingList className="mt-1">
@@ -565,7 +565,7 @@ function CliSection({ appOrigin }: { appOrigin: string }) {
 			<SettingRow
 				icon={<TerminalWindowIcon className="size-5" />}
 				title="Command-line tool"
-				description="Log and read time from a terminal. The installer signs you in through the browser."
+				description="Log and read time from a terminal."
 			/>
 
 			<SettingList className="mt-1">

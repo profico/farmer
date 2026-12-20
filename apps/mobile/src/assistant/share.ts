@@ -9,7 +9,7 @@ import { showDialog } from "../ui/dialog";
 
 /** The warning of the share dialog, as on the web. */
 const warning = (orgName: string) =>
-	`Anyone in ${orgName} with the link can read this chat. It can show data that you can see and they cannot, for example a team report. Share only what you would show them.`;
+	`Anyone in ${orgName} with the link can read this chat. It can show data they cannot see.`;
 
 /** The web page of a shared chat. The web page links on to the app. */
 export const sharedLink = (origin: string, slug: string, id: string) =>

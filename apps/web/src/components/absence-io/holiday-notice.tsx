@@ -66,8 +66,8 @@ export function HolidaySourceNotice({
 			{mismatch && (
 				<div className="grid gap-3 rounded-lg border border-line2 p-3">
 					<p>
-						The two calendars differ in {year}. A holiday in only one of them
-						counts as a working day in the other.
+						The calendars differ in {year}. A holiday in only one counts as a
+						working day in the other.
 					</p>
 					<MismatchList
 						title="Holiday only in Farmer"

@@ -84,7 +84,7 @@ describe("timer card view", () => {
 				"0:00:01",
 				"T",
 			),
-		).toBe("Stop the timer — 0:00:01 on T");
+		).toBe("Stop the timer: 0:00:01 on T");
 		expect(railAction({ dropped: true, elsewhere: true })).toBe("dismiss");
 		expect(railAction({ dropped: false, elsewhere: true })).toBe("none");
 		expect(railAction({ dropped: false, elsewhere: false })).toBe("stop");

@@ -10,9 +10,7 @@ describe("the range of time off", () => {
 	});
 
 	test("a backwards range and a range over 62 days are refused", () => {
-		expect(spanError("2026-10-06", "2026-10-05")).toBe(
-			"The last day is before the first day.",
-		);
+		expect(spanError("2026-10-06", "2026-10-05")).toBe("End is before start.");
 		expect(spanError("2026-10-06", "2026-12-08")).toContain("62 days");
 	});
 

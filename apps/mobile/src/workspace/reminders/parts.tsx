@@ -109,7 +109,7 @@ export function MemberTypesSection({
 	onChange: (types: MemberType[]) => void;
 }) {
 	return (
-		<SettingsSection title="Who" footer="Overhead employees never get it.">
+		<SettingsSection title="Who" footer="Not sent to overhead employees.">
 			{MEMBER_TYPES.map((type) => (
 				<SettingsChoice
 					key={type}

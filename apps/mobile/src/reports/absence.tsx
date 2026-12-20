@@ -159,7 +159,7 @@ export function AbsenceReport({ period }: { period: PeriodState }) {
 					</>
 				)}
 				<Note>
-					{`How it is calculated: only the time-off entries in the selected period, of the kind that the view names. "Non-vacation leave" is all that is not vacation. Days = hours / ${workingDaySeconds / 3600}, only for reading: the hours are the unit. The figures come from the logged entries. Open a name for the entries.`}
+					{`Time-off entries in the selected period. Days = hours / ${workingDaySeconds / 3600}. Open a name for its entries.`}
 				</Note>
 			</>
 		);

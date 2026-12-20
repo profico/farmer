@@ -94,14 +94,13 @@ export type CallbackResult =
 	/** The link is not the answer to the active flow. Ignore it. */
 	| { kind: "refused"; reason: "no_flow" | "not_callback" | "wrong_flow" };
 
-const GENERIC_ERROR =
-	"The sign-in did not complete. Try again, or use another way to sign in.";
+const GENERIC_ERROR = "The sign-in did not complete. Try again.";
 
 const CLOSED =
-	"This server does not accept new accounts. Ask an administrator to invite you, then sign in with the address of the invitation.";
+	"This server does not accept new accounts. Ask an admin to invite you.";
 
 const INVITE_ONLY =
-	"This workspace is invite-only. Sign in with the account that the invitation went to, or ask an administrator to invite you.";
+	"This workspace is invite-only. Sign in with the invited email, or ask an admin.";
 
 const EXPIRED = "The sign-in expired. Start it again.";
 
@@ -135,11 +134,11 @@ const ERROR_TEXT: [match: (code: string) => boolean, text: string][] = [
 	],
 	[
 		(code) => code === "account_not_linked",
-		"An account with this email exists, and this sign-in method is not linked to it. Sign in the way you did before.",
+		"This email has an account. Use your earlier sign-in method.",
 	],
 	[
 		(code) => code === "email_not_found" || code === "email_is_missing",
-		"The provider did not give an email address. Farmer needs one to sign you in.",
+		"The provider gave no email address. Farmer needs one.",
 	],
 	[
 		(code) => code === "banned" || code === "user_banned",

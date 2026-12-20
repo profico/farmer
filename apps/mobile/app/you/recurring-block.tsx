@@ -75,7 +75,7 @@ export default function RecurringBlockSheet() {
 	return <BlockForm block={block} />;
 }
 
-const NOTE_HINT = "Each entry the block writes gets this note.";
+const NOTE_HINT = "Added to every entry.";
 
 function BlockForm({ block }: { block: RecurringBlock | null }) {
 	const palette = usePalette();
@@ -197,7 +197,7 @@ function BlockForm({ block }: { block: RecurringBlock | null }) {
 			{block && Platform.OS === "ios" ? (
 				<SwitchRow
 					title="On"
-					description="A paused block writes nothing until you turn it on again."
+					description="Paused blocks add no entries."
 					value={active}
 					onValueChange={setActive}
 				/>
@@ -207,7 +207,7 @@ function BlockForm({ block }: { block: RecurringBlock | null }) {
 					accessible
 					accessibilityRole="switch"
 					accessibilityLabel="On"
-					accessibilityHint="A paused block writes nothing until you turn it on again."
+					accessibilityHint="Paused blocks add no entries."
 					accessibilityState={{ checked: active }}
 					onPress={() => setActive(!active)}
 					style={{
@@ -222,7 +222,7 @@ function BlockForm({ block }: { block: RecurringBlock | null }) {
 					<View style={{ flex: 1 }}>
 						<Text variant="bodyLarge">On</Text>
 						<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-							A paused block writes nothing until you turn it on again.
+							Paused blocks add no entries.
 						</Text>
 					</View>
 					<ControlHost>

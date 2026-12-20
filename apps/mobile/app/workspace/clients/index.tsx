@@ -126,7 +126,7 @@ export default function ClientsScreen() {
 							/>
 						) : (
 							<SettingsSection
-								footer={`Every project belongs to a client, which is what makes the Time report's "by client" view add up. The Internal client is created automatically and holds work that is never invoiced.`}
+								footer={`Every project has a client. The Internal client holds work that is never invoiced.`}
 							>
 								{active.length > 0 ? (
 									active.map(row)

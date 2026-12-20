@@ -48,7 +48,7 @@ export function NoWorkspace({ email }: { email: string }) {
 		>
 			<Inset>
 				<Text variant="bodyLarge" color={palette.onSurfaceVariant}>
-					{`You are signed in, but ${email} is not a member of a workspace on this server yet.`}
+					{`${email} is not in a workspace on this server.`}
 				</Text>
 			</Inset>
 			{loading ? (
@@ -72,7 +72,7 @@ export function NoWorkspace({ email }: { email: string }) {
 							/>
 							<View style={{ flex: 1 }}>
 								<Text variant="bodyMedium">
-									{`Ask an administrator to invite ${email}. The invitation arrives by email, and in Slack when the workspace has Slack connected.`}
+									{`Ask an admin to invite ${email}. The invitation arrives by email.`}
 								</Text>
 							</View>
 						</View>
@@ -80,7 +80,7 @@ export function NoWorkspace({ email }: { email: string }) {
 				</Inset>
 			)}
 			{workspaceCreation ? (
-				<SettingsSection footer="Make a workspace of your own. You are its owner.">
+				<SettingsSection footer="Create a workspace. You become its owner.">
 					<SettingsLink
 						icon="add"
 						tint="green"

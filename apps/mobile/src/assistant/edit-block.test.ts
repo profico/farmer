@@ -43,7 +43,7 @@ describe("editBlockReason", () => {
 		});
 		const final = row({ id: "b", role: "tool", changed: true });
 		expect(editBlockReason([question, undoable, final])).toContain(
-			"Ask a new question instead",
+			"Ask a new question",
 		);
 	});
 });

@@ -48,7 +48,7 @@ export function SettingsRows({ status }: { status: AbsenceIoStatus }) {
 		<SettingList>
 			<SettingRow
 				title="Sync start"
-				description="Days before this date are not synced. The history check compares them."
+				description="Earlier days are not synced"
 				action={
 					<DatePicker
 						value={status.syncStart}

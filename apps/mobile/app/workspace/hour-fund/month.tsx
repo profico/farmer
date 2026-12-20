@@ -166,7 +166,7 @@ function MonthForm({
 						? "Enter a number of hours, such as 168."
 						: null
 				}
-				hint="The official number of working hours in this month."
+				hint="Official working hours."
 			/>
 			<FormSection label="Suggestion">
 				{suggestion.isPending ? (
@@ -188,8 +188,8 @@ function MonthForm({
 							{`${suggestion.data.workingDays} working days, ${hoursOf(suggestion.data.fundSeconds)} hours`}
 						</Text>
 						<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-							Mon-Fri days that are not public holidays, at 8 hours each. The
-							legal fund sometimes differs, so check the number.
+							Prefill: Mon-Fri minus public holidays, 8 hours a day. Check the
+							legal fund.
 						</Text>
 					</View>
 				)}
@@ -206,7 +206,7 @@ function MonthForm({
 			) : null}
 			{fundSeconds !== null ? (
 				<View style={{ marginHorizontal: -SPACE.l }}>
-					<SettingsSection footer="A cleared month has no fund again. That is not the same as a fund of zero.">
+					<SettingsSection footer="A cleared month has no fund, not a fund of zero.">
 						<ActionRow
 							label="Clear"
 							destructive
@@ -214,8 +214,7 @@ function MonthForm({
 							onPress={() =>
 								confirmDestructive({
 									title: `Clear ${title}?`,
-									message:
-										"The month has no fund then, so no expected hours can be computed for it.",
+									message: "A month with no fund has no expected hours.",
 									action: "Clear",
 									onConfirm: doClear,
 								})

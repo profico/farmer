@@ -70,7 +70,7 @@ export function AutoTrackNag({ orgSlug }: { orgSlug: string }) {
 			// itemising each service and toggle.
 			return {
 				title: "Connect your integrations",
-				body: "Link GitHub and Google Calendar so Farmer logs your commits and meetings automatically.",
+				body: "Log commits and meetings automatically.",
 			};
 		}
 
@@ -95,7 +95,7 @@ export function AutoTrackNag({ orgSlug }: { orgSlug: string }) {
 		const sentence = joinAnd(clauses);
 		return {
 			title: "Automate your time tracking",
-			body: `${sentence.charAt(0).toUpperCase() + sentence.slice(1)} so your meetings and commits log themselves.`,
+			body: `${sentence.charAt(0).toUpperCase() + sentence.slice(1)} to log commits and meetings automatically.`,
 		};
 	})();
 

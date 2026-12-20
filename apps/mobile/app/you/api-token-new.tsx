@@ -51,7 +51,7 @@ export default function NewApiTokenSheet() {
 					<SecretCard
 						secret={token}
 						subject="token"
-						message="Shown once. Keep it where you keep a password. If you lose it, revoke it and make a new one. Send it as a bearer token in the Authorization header."
+						message="Shown once. Store it like a password. Send it as a bearer token."
 					/>
 				</View>
 			</Sheet>

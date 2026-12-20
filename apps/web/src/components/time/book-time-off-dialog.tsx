@@ -137,7 +137,7 @@ export function BookTimeOffDialog({
 		span < 0
 			? "The last day is before the first."
 			: span > MAX_SPAN_DAYS
-				? `That's more than ${MAX_SPAN_DAYS} days — book it in two goes.`
+				? `Max ${MAX_SPAN_DAYS} days. Book in parts.`
 				: null;
 
 	const mutation = useMutation({
@@ -198,10 +198,10 @@ export function BookTimeOffDialog({
 					<DialogTitle>Book time off</DialogTitle>
 					<p className="text-sm text-muted-foreground">
 						{result
-							? "Here's what went on your timesheet."
+							? "Booked"
 							: showRedirect
 								? "Your workspace books time off in absence.io."
-								: "Books each working day at your own hours. Holidays and days already booked are skipped."}
+								: "Books working days at your hours. Skips holidays and booked days."}
 					</p>
 				</DialogHeader>
 
@@ -257,8 +257,8 @@ export function BookTimeOffDialog({
 								<p className="text-sm text-muted-foreground">Loading…</p>
 							) : absenceTasks.length === 0 ? (
 								<p className="text-sm text-muted-foreground">
-									This workspace has no absence tasks — an admin adds Vacation
-									and Sick Leave in <MenuPath steps={["Settings", "Tasks"]} />.
+									No absence tasks. An admin adds them in{" "}
+									<MenuPath steps={["Settings", "Tasks"]} />.
 								</p>
 							) : (
 								<div className="flex flex-wrap gap-1.5">
@@ -314,7 +314,7 @@ export function BookTimeOffDialog({
 								id="time-off-note"
 								value={description}
 								onChange={(e) => setDescription(e.target.value)}
-								placeholder="Anything your team should know"
+								placeholder="Note"
 							/>
 						</div>
 

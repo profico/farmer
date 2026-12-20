@@ -144,9 +144,7 @@ export default function AuditLogScreen() {
 				value={kind}
 				onChange={setKind}
 			/>
-			<SettingsSection
-				footer={`Who changed what in this workspace, and every sign-in of its people. Older entries are deleted once a day.`}
-			>
+			<SettingsSection footer={`Changes and sign-ins in this workspace.`}>
 				<SettingsLink
 					title="Retention"
 					value={retention.data ? retentionLabel(retention.data.days) : ""}

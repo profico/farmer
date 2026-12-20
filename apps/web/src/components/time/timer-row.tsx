@@ -168,7 +168,7 @@ function TimerCardBody({
 							<CardControls
 								paused={timer.paused}
 								busy={pause.isPending || resume.isPending}
-								stopLabel={`Stop the timer — ${figure} on ${timer.taskName}`}
+								stopLabel={`Stop the timer: ${figure} on ${timer.taskName}`}
 								onToggle={() => {
 									if (timer.paused) resume.mutate();
 									else pause.mutate();
@@ -283,7 +283,7 @@ function CardControls({
 		<span className="flex shrink-0 items-center gap-1.5">
 			<CardButton
 				label={paused ? "Resume the timer" : "Pause the timer"}
-				hint={paused ? "Continue" : "Let's pause for a second..."}
+				hint={paused ? "Continue" : "Pause"}
 				variant="outline"
 				size="icon-sm"
 				disabled={busy}
@@ -297,7 +297,7 @@ function CardControls({
 			</CardButton>
 			<CardButton
 				label="Discard the timer"
-				hint="Throw the measurement away"
+				hint="Discard"
 				variant="outline"
 				size="icon-sm"
 				onClick={onDiscard}

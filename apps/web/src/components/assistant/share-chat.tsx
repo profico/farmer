@@ -124,8 +124,7 @@ function ShareDialog({
 					<DialogTitle>Share this chat</DialogTitle>
 					<DialogDescription>
 						Anyone in {orgName} with the link can read this chat. It can show
-						data that you can see and they cannot, for example a team report.
-						Share only what you would show them.
+						data they cannot see.
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>

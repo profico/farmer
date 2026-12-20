@@ -94,12 +94,7 @@ function WebhooksSettingsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Webhooks"
-				lede={
-					<>
-						One signed POST per event, with a delivery log. Events can arrive
-						out of order, so dedupe on the event id.
-					</>
-				}
+				lede={<>One signed POST per event. Deduplicate on the event id.</>}
 				action={<CreateEndpointDialog />}
 			/>
 
@@ -233,9 +228,8 @@ function CreateEndpointDialog() {
 						<div className="grid gap-3">
 							<p className="text-sm text-muted-foreground">
 								Shown once. Use it to verify the{" "}
-								<code className="font-mono">Farmer-Signature</code> header. If
-								you lose it, roll the secret — the old one stays valid for 24
-								hours.
+								<code className="font-mono">Farmer-Signature</code> header. The
+								old secret stays valid for 24 hours after a roll.
 							</p>
 							<code className="block rounded-md bg-muted p-3 font-mono text-xs break-all select-all">
 								{secret}
@@ -350,6 +344,6 @@ const copySecret = async (secret: string) => {
 		await navigator.clipboard.writeText(secret);
 		toast.success("Secret copied");
 	} catch {
-		toast.error("Could not copy — select the text instead");
+		toast.error("Could not copy. Select the text.");
 	}
 };

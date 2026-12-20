@@ -130,7 +130,7 @@ function NoAccessPage() {
 
 	return (
 		<AuthSplitPanel brand={config.org}>
-			<AuthHead title="You're signed in, but not in a workspace">
+			<AuthHead title="No workspace access">
 				{config.org ? (
 					<>
 						{config.org.name} is invite-only, and <b>{email}</b> isn't a member

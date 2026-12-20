@@ -230,7 +230,7 @@ export function StartTimerDialog({
 				<DialogHeader>
 					<DialogTitle>Start a timer</DialogTitle>
 					<p className="text-sm text-muted-foreground">
-						Rounded to the nearest 15 minutes when you stop.
+						Rounds to 15 minutes on stop.
 					</p>
 				</DialogHeader>
 
@@ -269,7 +269,7 @@ export function StartTimerDialog({
 							onChange={(e) => {
 								setDescription(e.target.value);
 							}}
-							placeholder="You can fill this in when you stop"
+							placeholder="Optional"
 							rows={2}
 						/>
 					</div>
@@ -487,8 +487,8 @@ export function StopTimerDialog({
 					</DialogTitle>
 					<p className="text-sm text-muted-foreground">
 						{continuing
-							? `The entry held ${formatClock(timer.entrySeconds)}. With the time measured since, the clock is held at ${formatClock(timer.elapsedSeconds)}, rounded to the nearest 15 minutes.`
-							: `The clock is held at ${formatClock(timer.elapsedSeconds)}, rounded to the nearest 15 minutes.`}
+							? `Entry was ${formatClock(timer.entrySeconds)}. With the timer: ${formatClock(timer.elapsedSeconds)}, rounded to 15 minutes.`
+							: `${formatClock(timer.elapsedSeconds)}, rounded to 15 minutes.`}
 					</p>
 				</DialogHeader>
 
@@ -650,7 +650,7 @@ export function DroppedTimerDialog({
 				<DialogHeader>
 					<DialogTitle>Your timer was dropped</DialogTitle>
 					<p className="text-sm text-muted-foreground">
-						{`It started on ${dayKeyInTz(timer.startedAt, timezone)} on ${timer.taskName} and ran past your limit, so nothing was logged. Log the time by hand if you still want it.`}
+						{`Started ${dayKeyInTz(timer.startedAt, timezone)} on ${timer.taskName}. It ran past your limit, so nothing was logged.`}
 					</p>
 				</DialogHeader>
 				<DialogFooter>
@@ -711,8 +711,8 @@ export function DiscardTimerDialog({
 					<AlertDialogTitle>Discard this timer?</AlertDialogTitle>
 					<AlertDialogDescription>
 						{continuing
-							? `The clock is at ${measured}. Discarding throws away what it measured, and the entry keeps what it held before.`
-							: `${measured} was measured and nothing has been logged yet. Discarding throws the measurement away.`}
+							? `Discards ${measured}. The entry keeps its earlier time.`
+							: `Discards ${measured}. Nothing is logged.`}
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

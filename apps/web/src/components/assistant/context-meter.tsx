@@ -54,8 +54,7 @@ export function ContextMeter({
 					</TooltipTrigger>
 					<TooltipContent>
 						<span>
-							This chat uses {percent}% of the model's memory. Start a new chat
-							for best results.
+							{percent}% of chat memory used. Start a new chat when full.
 							<br />
 							{kTokens(used)} of {kTokens(limit)} tokens
 						</span>

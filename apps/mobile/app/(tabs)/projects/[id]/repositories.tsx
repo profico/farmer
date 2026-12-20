@@ -234,7 +234,7 @@ function Repositories({
 				title="Link a repository"
 				footer={
 					fetchedAt
-						? `Updated ${formatAge(fetchedAt, now)}. Refresh to find a repository that was made after that.`
+						? `Updated ${formatAge(fetchedAt, now)}. Refresh for newer repositories.`
 						: undefined
 				}
 			>
@@ -251,9 +251,7 @@ function Repositories({
 					}
 				/>
 				{awaitingSearch ? (
-					<NoteRow>
-						{`Search to find one of ${linkable.length} repositories.`}
-					</NoteRow>
+					<NoteRow>{`Search ${linkable.length} repositories.`}</NoteRow>
 				) : linkable.length === 0 ? (
 					<NoteRow>{emptyLinkable()}</NoteRow>
 				) : (

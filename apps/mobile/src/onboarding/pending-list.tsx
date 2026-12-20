@@ -141,8 +141,7 @@ export function PendingList({ onEntered }: { onEntered?: () => void }) {
 			onDecline={() =>
 				confirmDestructive({
 					title: `Decline ${claim.name}?`,
-					message:
-						"You leave the workspace. The history that it imported stays with it.",
+					message: "You leave the workspace. Imported history stays with it.",
 					action: "Decline",
 					onConfirm: () =>
 						void run(
@@ -218,8 +217,8 @@ export function PendingList({ onEntered }: { onEntered?: () => void }) {
 					title="Invitations"
 					footer={
 						invitationList.length === 1
-							? "An invitation waits for you. Accept it to join the workspace."
-							: "Invitations wait for you. Accept one to join its workspace."
+							? "You have an invitation."
+							: "You have invitations."
 					}
 				>
 					{invitationList.map(invitationRow)}

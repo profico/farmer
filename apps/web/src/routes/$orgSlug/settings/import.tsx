@@ -177,7 +177,7 @@ function ImportPage() {
 			}
 			if (!current.plan.ready) {
 				toast.error(
-					"An address belongs to a user outside this workspace. Change it.",
+					"An email belongs to a user outside this workspace. Change it.",
 				);
 				return;
 			}
@@ -200,7 +200,7 @@ function ImportPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Import from Harvest"
-				lede="Bring clients, projects, tasks, people and time in from the CSV files that Harvest exports. You can import the same files again: the import adds only what changed."
+				lede="Import clients, projects, tasks, people and time from Harvest CSV files. Re-importing adds only changes."
 			/>
 
 			{importing ? (
@@ -268,7 +268,7 @@ function ImportPage() {
 
 			<PageSection
 				title="Earlier imports"
-				description="You can undo the latest import. Undo removes what that import added."
+				description="Undo removes what the latest import added."
 			>
 				<ImportRuns busy={runner.state.status === "running"} />
 			</PageSection>

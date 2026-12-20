@@ -29,7 +29,7 @@ const NAMES = { github: "GitHub", googleCalendar: "Google Calendar" } as const;
  *  its window closed or be off, so "Synced" is only one of five answers. */
 const syncMessage = (result: SyncResult) => {
 	if (result.stillRunning) {
-		return "The sync takes longer than usual and continues on the server. You can continue to work.";
+		return "The sync continues on the server.";
 	}
 	if (result.failed.length > 0) {
 		return `Part of the sync failed: ${result.failed.join(", ")}.`;
@@ -45,24 +45,24 @@ const githubStatus = (github: Integrations["github"]) => {
 	if (github.needsReconnect) {
 		return {
 			value: "Reconnect needed",
-			line: "GitHub does not accept this connection now, so your commits and pull requests do not reach your time entries. Connect again to repair it. You lose nothing.",
+			line: "GitHub rejects this connection. Connect again to repair it.",
 		};
 	}
 	if (github.unreachable) {
 		return {
 			value: "Not answering",
-			line: "Your account is still linked, but GitHub does not answer now. The sync starts again by itself when GitHub answers.",
+			line: "GitHub is not answering. The sync resumes when it does.",
 		};
 	}
 	if (github.connected) {
 		return {
 			value: github.login ? `Connected as ${github.login}` : "Connected",
-			line: "Commits and pull requests you write or review are matched to your time entries. With the sync on, each pull request you review gets a 30-minute Code Review block.",
+			line: "Matches your commits and pull requests to time entries.",
 		};
 	}
 	return {
 		value: "Not connected",
-		line: "Connect GitHub to match the commits and pull requests you write or review to your time entries.",
+		line: "Connect GitHub to match commits and pull requests to entries.",
 	};
 };
 
@@ -70,7 +70,7 @@ const googleStatus = (google: Integrations["googleCalendar"]) => {
 	if (google.unreachable) {
 		return {
 			value: "Not answering",
-			line: "Your account is still linked, but Google does not answer now. The sync starts again by itself when Google answers.",
+			line: "Google is not answering. The sync resumes when it does.",
 		};
 	}
 	if (google.connected) {
@@ -109,8 +109,8 @@ export default function IntegrationsScreen() {
 		showDialog(
 			`Disconnect ${name}?`,
 			provider === "github"
-				? "Commits and pull requests are no longer matched to you when you log time. You can connect again at any time."
-				: "Your meetings no longer become time entries. You can connect again at any time.",
+				? "Commits and pull requests stop matching your entries."
+				: "Meetings stop becoming entries.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -149,7 +149,7 @@ export default function IntegrationsScreen() {
 	const gh = githubStatus(github);
 	const google = googleStatus(googleCalendar);
 	const webFooter =
-		"You connect an account in Farmer on the web. It finishes in the browser. Then come back, and this screen shows the connection.";
+		"Connect on the web. This screen then shows the connection.";
 
 	return (
 		<YouScreen
@@ -249,7 +249,7 @@ export default function IntegrationsScreen() {
 				{googleCalendar.connected ? (
 					<SettingsLink
 						title="Sync now"
-						subtitle="Import your meetings now, before the next automatic sync."
+						subtitle="Import meetings now."
 						value={sync.isPending ? "Syncing" : undefined}
 						onPress={sync.isPending ? () => {} : syncNow}
 					/>
@@ -265,7 +265,7 @@ export default function IntegrationsScreen() {
 			{access.isAdmin ? (
 				<SettingsSection
 					title="Related"
-					footer="GitHub accounts for repositories and Slack connect for the whole workspace."
+					footer="GitHub and Slack are set for the workspace."
 				>
 					<SettingsLink
 						icon="integration"

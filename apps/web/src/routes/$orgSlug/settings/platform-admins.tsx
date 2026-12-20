@@ -163,9 +163,8 @@ function AnonymiseDialog({
 				<AlertDialogHeader>
 					<AlertDialogTitle>Anonymise this account?</AlertDialogTitle>
 					<AlertDialogDescription>
-						{person?.name} can never sign in again. Their name, email address
-						and picture are replaced by "Deleted user". Their time entries stay
-						in each workspace. You cannot undo this.
+						{person?.name} can no longer sign in. Their data is replaced by
+						"Deleted user". Entries stay. This cannot be undone.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<div className="grid gap-2">
@@ -238,7 +237,7 @@ function PlatformAdminsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Platform admins"
-				lede="Full access to this deployment and every workspace on it."
+				lede="Full access to every workspace."
 			/>
 
 			<PageSection title="Current">

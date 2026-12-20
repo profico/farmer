@@ -30,12 +30,12 @@ export const sessionSubtitle = (session: Session, format: Format): string =>
 /** What happens to the device when its session ends, for the confirm. */
 export const sessionRevokeMessage = (session: Session): string => {
 	if (session.kind === "cli") {
-		return "The terminal is signed out at its next command, and it asks you to run farmer login again.";
+		return "Signed out at its next command. Run farmer login again.";
 	}
 	if (session.kind === "mobile") {
-		return "The app is signed out the next time it asks the server for data, and it asks you to sign in again.";
+		return "Signed out on its next request. Sign in again.";
 	}
-	return "That browser is signed out the next time it loads a page.";
+	return "Signed out on the next page load.";
 };
 
 export const TOKEN_SCOPES: {
@@ -46,12 +46,12 @@ export const TOKEN_SCOPES: {
 	{
 		value: "read",
 		label: "Read only",
-		subtitle: "The token cannot add, change or delete anything.",
+		subtitle: "Read only.",
 	},
 	{
 		value: "write",
 		label: "Read and write",
-		subtitle: "The token can do what you can do.",
+		subtitle: "Same access as you.",
 	},
 ];
 

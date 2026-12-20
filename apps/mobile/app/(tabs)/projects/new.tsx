@@ -90,7 +90,7 @@ export default function NewProjectScreen() {
 				<EmptyState
 					icon="client"
 					title="No clients yet"
-					message="Every project belongs to a client. Create a client first, then come back to add a project."
+					message="Create a client first."
 					action={
 						<ActionButton
 							label="Go to Clients"
