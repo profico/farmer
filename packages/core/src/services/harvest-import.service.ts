@@ -974,9 +974,13 @@ const startProjects = async (
 				type: p.type,
 				status: p.archived ? "archived" : "active",
 				budgetSeconds: p.budgetSeconds,
-				// A Harvest hours budget is a total budget on every type.
+				// A Harvest hours budget is a total budget on every type, so it
+				// keeps its hours: a budget for each person would drop them.
 				budgetCadence: "total",
-				budgetByPerson: PROJECT_TYPE_PRESETS[p.type].budgetByPerson,
+				budgetByPerson:
+					p.budgetSeconds == null
+						? PROJECT_TYPE_PRESETS[p.type].budgetByPerson
+						: false,
 			})
 			.returning({ id: project.id });
 		if (!row) throw new Error(`Failed to create project "${p.name}"`);

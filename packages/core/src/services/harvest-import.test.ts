@@ -539,10 +539,11 @@ describe("harvest import", () => {
 			"gamma",
 		);
 		// A Harvest hours budget is a total budget, whatever the type preset.
-		expect([gamma.budgetSeconds, gamma.budgetCadence]).toEqual([
-			36_000,
-			"total",
-		]);
+		expect([
+			gamma.budgetSeconds,
+			gamma.budgetCadence,
+			gamma.budgetByPerson,
+		]).toEqual([36_000, "total", false]);
 		const ops = present(
 			await db.query.project.findFirst({ where: eq(project.name, "Ops") }),
 			"ops",
