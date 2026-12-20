@@ -304,7 +304,7 @@ describe("the gap so far", () => {
 		const a = present(await lineOf(PM, PERSON_A), "line of Person A");
 		// (80 h - 16 h sick) x 50%; 40 h tracked covers it.
 		expect(a.agreedSoFarSeconds).toBe(32 * HOUR);
-		expect(shareGapSeconds(a)).toBe(0);
+		expect(shareGapSeconds(a)).toBeNull();
 		const b = present(await lineOf(PM, PERSON_B), "line of Person B");
 		// 80 h x 25% = 20 h, 7 h tracked.
 		expect(shareGapSeconds(b)).toBe(13 * HOUR);
@@ -336,12 +336,50 @@ describe("the gap so far", () => {
 	});
 
 	test("a month that has not started has no gap", async () => {
+		const [fund] = await db
+			.insert(monthlyHourFund)
+			.values({
+				organizationId: ORG,
+				year: 2026,
+				month: 9,
+				fundSeconds: 176 * HOUR,
+			})
+			.returning();
 		const a = present(
 			await lineOf(PM, PERSON_A, "2026-09-01"),
 			"September line",
 		);
+		// The later describes read September without a fund.
+		await db
+			.delete(monthlyHourFund)
+			.where(eq(monthlyHourFund.id, present(fund, "September fund").id));
+		expect(a.agreedSeconds).toBe(88 * HOUR);
 		expect(a.agreedSoFarSeconds).toBe(0);
-		expect(shareGapSeconds(a)).toBe(0);
+		expect(shareGapSeconds(a)).toBeNull();
+	});
+
+	test("a month that is over counts all of it", async () => {
+		const result = await projectSharesService.lines(ctx(PM), projectA, {
+			month: AUG,
+			now: new Date("2026-09-10T10:00:00.000Z"),
+		});
+		const b = present(
+			result?.lines.find((l) => l.userId === PERSON_B),
+			"August line of Person B",
+		);
+		// 168 h x 25% = 42 h agreed, 7 h tracked.
+		expect(b.agreedSoFarSeconds).toBe(b.agreedSeconds);
+		expect(b.trackedSoFarSeconds).toBe(b.trackedSeconds);
+		expect(shareGapSeconds(b)).toBe(35 * HOUR);
+	});
+
+	test("ownOnly gives a PM only their own line", async () => {
+		const result = await projectSharesService.lines(ctx(PM), projectA, {
+			now: NOW,
+			ownOnly: true,
+		});
+		// The PM has no share on Project A.
+		expect(result?.lines).toEqual([]);
 	});
 
 	test("a month without a fund has an unknown gap", async () => {

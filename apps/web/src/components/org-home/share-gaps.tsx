@@ -4,8 +4,14 @@ import { budgetHours } from "#/lib/budget.ts";
 import { myShareGapsQuery } from "#/queries/projects.ts";
 
 /** The projects where the person tracked less than their share so far. Nothing when there is none. */
-export function ShareGaps({ orgSlug }: { orgSlug: string }) {
-	const { data: gaps } = useQuery(myShareGapsQuery(orgSlug));
+export function ShareGaps({
+	orgSlug,
+	today,
+}: {
+	orgSlug: string;
+	today: string;
+}) {
+	const { data: gaps } = useQuery(myShareGapsQuery(orgSlug, today));
 	if (!gaps || gaps.length === 0) return null;
 	return (
 		<section className="mb-7">

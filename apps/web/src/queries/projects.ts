@@ -108,9 +108,10 @@ export const projectShareLinesQuery = (
 		queryFn: () => getProjectShareLines({ data: { projectId, month } }),
 	});
 
-export const myShareGapsQuery = (org: string) =>
+// `today` in the key: a tab left open past midnight reads the new day.
+export const myShareGapsQuery = (org: string, today: string) =>
 	queryOptions({
-		queryKey: [...queryKeys(org).timeEntries, "budget", "my-gaps"],
+		queryKey: [...queryKeys(org).timeEntries, "budget", "my-gaps", today],
 		queryFn: () => getMyShareGaps(),
 	});
 

@@ -36,7 +36,7 @@ import {
 } from "#/lib/org-home.ts";
 import { myMonthPaceQuery, myTargetsQuery } from "#/queries/compliance.ts";
 import { holidaysForRangeQuery } from "#/queries/holidays.ts";
-import { myProjectsQuery } from "#/queries/projects.ts";
+import { myProjectsQuery, myShareGapsQuery } from "#/queries/projects.ts";
 import {
 	timeEntriesRangeQuery,
 	WARM_RANGE_GC_MS,
@@ -59,6 +59,9 @@ export const Route = createFileRoute("/$orgSlug/")({
 				holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 			),
 		]);
+
+		// Not awaited: Home must not wait for the gap of each share project.
+		void context.queryClient.prefetchQuery(myShareGapsQuery(orgSlug, today));
 
 		// The next week and its holidays, warmed but NOT awaited. A prefetch has no
 		// observer, so the long gcTime keeps it for a tab that stays open until
@@ -230,7 +233,7 @@ function OrgHome() {
 				</div>
 
 				<div className="min-w-0">
-					<ShareGaps orgSlug={orgSlug} />
+					<ShareGaps orgSlug={orgSlug} today={today} />
 					<MonthProjects
 						monthName={monthName}
 						projects={pace.projects}

@@ -157,6 +157,12 @@ const STATUS_RANK = {
 	on_track: 2,
 } satisfies Record<TrackingStatus, number>;
 
+/** A person with no member type row counts as a billable employee. */
+const DEFAULT_MEMBER_TYPE = {
+	type: "employee_billable",
+	expectedSecondsOverride: null,
+} as const;
+
 const complianceCohort = async (
 	ctx: Ctx,
 	asOfMonth: { year: number; month: number },
@@ -179,10 +185,7 @@ const complianceCohort = async (
 	return people
 		.map((p) => ({
 			...p,
-			memberType: types.get(p.userId) ?? {
-				type: "employee_billable" as const,
-				expectedSecondsOverride: null,
-			},
+			memberType: types.get(p.userId) ?? DEFAULT_MEMBER_TYPE,
 		}))
 		.filter(
 			(p) =>
@@ -201,6 +204,33 @@ const personFund = (
 		? memberType.expectedSecondsOverride
 		: (memberType.expectedSecondsOverride ?? fundSeconds);
 
+/** Where `today` falls in a month that ends on `to`. A finished month has
+ *  nothing left in progress, so every one of its days counts as elapsed. A
+ *  month still running counts only the days strictly before today, because
+ *  today is not over yet. */
+const monthProgress = (today: string, to: string) => {
+	const complete = today > to;
+	return {
+		complete,
+		asOf: complete ? to : today,
+		elapsedThrough: complete ? to : addDaysToKey(today, -1),
+	};
+};
+
+/** The working days of the month, and those of them that elapsed. */
+const workingDaysOf = (
+	today: string,
+	from: string,
+	to: string,
+	holidays: { has(key: string): boolean },
+) => ({
+	inMonth: workingDaysIn(from, to, holidays),
+	elapsed:
+		today < from
+			? 0
+			: workingDaysIn(from, monthProgress(today, to).elapsedThrough, holidays),
+});
+
 /** Month figure minus logged absence, never below 0. Null without a figure. No access check. */
 export const expectedSecondsByUser = async (
 	ctx: Ctx,
@@ -217,10 +247,7 @@ export const expectedSecondsByUser = async (
 	return new Map(
 		userIds.map((userId) => {
 			const fund = personFund(
-				types.get(userId) ?? {
-					type: "employee_billable",
-					expectedSecondsOverride: null,
-				},
+				types.get(userId) ?? DEFAULT_MEMBER_TYPE,
 				fundSeconds,
 			);
 			return [
@@ -231,46 +258,55 @@ export const expectedSecondsByUser = async (
 	);
 };
 
-/** Expected through the working days elapsed: the month figure prorated, minus
- *  the absence in the same days. A vacation booked for later never lowers it.
- *  `asOf` is the last day that tracked time may count (today, or the month end
- *  once it is over); null for a month that has not started. No access check. */
-export const expectedSoFarSecondsByUser = async (
+export type ExpectedFigures = {
+	/** `expectedSecondsByUser` for the whole month. */
+	month: number | null;
+	/** The month figure prorated by the working days elapsed, minus the
+	 *  absence in the same days. A vacation booked for later never lowers it. */
+	soFar: number | null;
+};
+
+/** Both Expected figures in one round of queries. `today` is a day key in the
+ *  organization's zone. No access check. */
+export const expectedFiguresByUser = async (
 	ctx: Ctx,
 	{ year, month }: MonthReportInput,
 	userIds: string[],
-	now: Date = new Date(),
-): Promise<{ asOf: string | null; byUser: Map<string, number | null> }> => {
+	today: string,
+): Promise<Map<string, ExpectedFigures>> => {
+	if (userIds.length === 0) return new Map();
 	const { from, to } = monthBounds(year, month);
-	const today = dayKeyInTz(now, await ctxTimezone(ctx));
-	if (today < from || userIds.length === 0) {
-		return { asOf: null, byUser: new Map() };
-	}
-	const complete = today > to;
-	const elapsedThrough = complete ? to : addDaysToKey(today, -1);
-	const [holidays, fundSeconds, types, absence] = await Promise.all([
-		holidaysService.holidaySetForRange(ctx, from, to),
-		hourFundService.get(ctx, year, month),
-		membersService.typesForMonth(ctx, year, month, userIds),
-		ledgerByUser(ctx, { from, to: elapsedThrough }, "absence", { userIds }),
-	]);
-	const daysInMonth = workingDaysIn(from, to, holidays);
-	const elapsed = workingDaysIn(from, elapsedThrough, holidays);
-	const byUser = new Map(
-		userIds.map((userId): [string, number | null] => {
+	const [holidays, fundSeconds, types, absence, absenceSoFar] =
+		await Promise.all([
+			holidaysService.holidaySetForRange(ctx, from, to),
+			hourFundService.get(ctx, year, month),
+			membersService.typesForMonth(ctx, year, month, userIds),
+			ledgerByUser(ctx, { from, to }, "absence", { userIds }),
+			ledgerByUser(
+				ctx,
+				{ from, to: monthProgress(today, to).elapsedThrough },
+				"absence",
+				{ userIds },
+			),
+		]);
+	const days = workingDaysOf(today, from, to, holidays);
+	return new Map(
+		userIds.map((userId): [string, ExpectedFigures] => {
 			const fund = personFund(
-				types.get(userId) ?? {
-					type: "employee_billable",
-					expectedSecondsOverride: null,
-				},
+				types.get(userId) ?? DEFAULT_MEMBER_TYPE,
 				fundSeconds,
 			);
-			if (fund == null) return [userId, null];
-			const soFar = prorateFund(fund, elapsed, daysInMonth);
-			return [userId, Math.max(0, soFar - (absence.get(userId) ?? 0))];
+			if (fund == null) return [userId, { month: null, soFar: null }];
+			const prorated = prorateFund(fund, days.elapsed, days.inMonth);
+			return [
+				userId,
+				{
+					month: Math.max(0, fund - (absence.get(userId) ?? 0)),
+					soFar: Math.max(0, prorated - (absenceSoFar.get(userId) ?? 0)),
+				},
+			];
 		}),
 	);
-	return { asOf: complete ? to : today, byUser };
 };
 
 // The rule, computed without any authorization check. Module-private: the
@@ -287,16 +323,10 @@ const computeTracking = async (
 	]);
 	const today = dayKeyInTz(opts.now ?? new Date(), tz);
 	const { from, to } = monthBounds(year, month);
-	const complete = today > to;
-	const asOf = complete ? to : today;
+	const { complete, asOf } = monthProgress(today, to);
 	const holidays = await holidaysService.holidaySetForRange(ctx, from, to);
-	const workingDaysInMonth = workingDaysIn(from, to, holidays);
-	// A finished month has nothing left "in progress", so every one of its
-	// working days counts as elapsed; a month still running only counts the
-	// days strictly before today — today itself is not over yet.
-	const elapsedThrough = complete ? to : addDaysToKey(today, -1);
-	const workingDaysElapsed =
-		today < from ? 0 : workingDaysIn(from, elapsedThrough, holidays);
+	const { inMonth: workingDaysInMonth, elapsed: workingDaysElapsed } =
+		workingDaysOf(today, from, to, holidays);
 	const prorate = (fund: number) =>
 		prorateFund(fund, workingDaysElapsed, workingDaysInMonth);
 

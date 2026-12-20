@@ -4,7 +4,7 @@ import { db } from "../db";
 import { user } from "../db/schema/auth";
 import { project, projectMember, projectShare } from "../db/schema/domain";
 import { orgTimezone } from "../lib/org-time";
-import { GAP_FLOOR_SECONDS, shareGapSeconds } from "../lib/share-gap";
+import { shareGapSeconds } from "../lib/share-gap";
 import { dayKeyInTz, endOfMonthKey, startOfMonthKey } from "../lib/time";
 import type {
 	ClearProjectShareInput,
@@ -13,8 +13,8 @@ import type {
 import { diffFields, recordAudit } from "./audit";
 import { shownName } from "./claim-name";
 import {
+	expectedFiguresByUser,
 	expectedSecondsByUser,
-	expectedSoFarSecondsByUser,
 } from "./compliance.service";
 import { ctxAccess } from "./context";
 import { assertProjectInOrg, PROJECT_NOT_FOUND_MESSAGE } from "./guards";
@@ -272,11 +272,12 @@ export const projectSharesService = {
 		});
 	},
 
-	/** Admin and PM see every line, anyone else their own. Null without lines. No money. */
+	/** Admin and PM see every line, anyone else their own. `ownOnly` asks for
+	 *  the caller's line alone. Null without lines. No money. */
 	lines: async (
 		ctx: Ctx,
 		projectId: string,
-		opts: { month?: string; now?: Date } = {},
+		opts: { month?: string; now?: Date; ownOnly?: boolean } = {},
 	): Promise<ProjectShareLines | null> => {
 		const access = await ctxAccess(ctx);
 		access.assertCanTrackOn(projectId);
@@ -286,7 +287,7 @@ export const projectSharesService = {
 		const tz = await orgTimezone(ctx.organizationId);
 		const month =
 			opts.month ?? startOfMonthKey(dayKeyInTz(opts.now ?? new Date(), tz));
-		const everyone = access.canManageProject(projectId);
+		const everyone = !opts.ownOnly && access.canManageProject(projectId);
 
 		const people = await db
 			.select({
@@ -331,28 +332,29 @@ export const projectSharesService = {
 
 		const userIds = resolved.map((p) => p.userId);
 		const [year, monthNumber] = month.split("-").map(Number);
-		const monthInput = { year: year ?? 1970, month: monthNumber ?? 1 };
-		const [expected, tracked, soFar] = await Promise.all([
-			expectedSecondsByUser(ctx, monthInput, userIds),
-			ledgerByUser(ctx, { from: month, to: endOfMonthKey(month) }, "project", {
-				projectId,
-				userIds,
-			}),
-			expectedSoFarSecondsByUser(ctx, monthInput, userIds, opts.now),
-		]);
+		const monthEnd = endOfMonthKey(month);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const trackedIn = (to: string) =>
+			ledgerByUser(ctx, { from: month, to }, "project", { projectId, userIds });
 		// Through today only: a recurring block for next week must not close the gap.
-		const trackedSoFar = soFar.asOf
-			? await ledgerByUser(ctx, { from: month, to: soFar.asOf }, "project", {
-					projectId,
-					userIds,
-				})
-			: new Map<string, number>();
+		const [expected, tracked, trackedToday] = await Promise.all([
+			expectedFiguresByUser(
+				ctx,
+				{ year: year ?? 1970, month: monthNumber ?? 1 },
+				userIds,
+				today,
+			),
+			trackedIn(monthEnd),
+			today < monthEnd ? trackedIn(today) : null,
+		]);
+		const trackedSoFar = trackedToday ?? tracked;
 
 		return {
 			month,
 			lines: resolved
 				.map((p) => {
-					const expectedSeconds = expected.get(p.userId) ?? null;
+					const figures = expected.get(p.userId);
+					const expectedSeconds = figures?.month ?? null;
 					return {
 						userId: p.userId,
 						name: p.name,
@@ -361,9 +363,10 @@ export const projectSharesService = {
 						expectedSeconds,
 						agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
 						trackedSeconds: tracked.get(p.userId) ?? 0,
-						agreedSoFarSeconds: soFar.asOf
-							? agreedSecondsOf(soFar.byUser.get(p.userId) ?? null, p.sharePct)
-							: 0,
+						agreedSoFarSeconds: agreedSecondsOf(
+							figures?.soFar ?? null,
+							p.sharePct,
+						),
 						trackedSoFarSeconds: trackedSoFar.get(p.userId) ?? 0,
 					};
 				})
@@ -401,18 +404,18 @@ export const projectSharesService = {
 		// projects with shares. Batch it if Home gets slow.
 		const gaps = await Promise.all(
 			projects.map(async (p) => {
-				const own = (
-					await projectSharesService.lines(ctx, p.id, opts)
-				)?.lines.find((line) => line.userId === ctx.userId);
+				const result = await projectSharesService.lines(ctx, p.id, {
+					now: opts.now,
+					ownOnly: true,
+				});
+				const own = result?.lines[0];
 				const gapSeconds = own ? shareGapSeconds(own) : null;
-				return { projectId: p.id, name: p.name, code: p.code, gapSeconds };
+				return gapSeconds == null
+					? []
+					: [{ projectId: p.id, name: p.name, code: p.code, gapSeconds }];
 			}),
 		);
-		return gaps.flatMap((g) =>
-			g.gapSeconds != null && g.gapSeconds >= GAP_FLOOR_SECONDS
-				? [{ ...g, gapSeconds: g.gapSeconds }]
-				: [],
-		);
+		return gaps.flat();
 	},
 
 	/** The rows up to `month`, for the share control. Same access as `set`. */
