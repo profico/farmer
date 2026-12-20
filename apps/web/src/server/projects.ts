@@ -194,6 +194,13 @@ export const getMyShareGaps = createServerFn({ method: "GET" })
 		return projectSharesService.myGaps(context.ctx);
 	});
 
+export const listProjectGaps = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.handler(async ({ context }) => {
+		const { projectSharesService } = await import("@farmer/core/services");
+		return projectSharesService.gapsByProject(context.ctx);
+	});
+
 // The share that applies to each person in a month, for the share control.
 export const listProjectShareRows = createServerFn({ method: "GET" })
 	.middleware([orgMiddleware])

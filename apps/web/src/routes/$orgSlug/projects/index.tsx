@@ -34,12 +34,17 @@ import {
 	TableScroll,
 } from "#/components/ui/table.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
+import { useToday } from "#/hooks/use-today.ts";
 import { projectPageAccess } from "#/lib/project-access.ts";
 import { searchFlag } from "#/lib/search-flag.ts";
 import { cn } from "#/lib/utils.ts";
 import { myAccessQuery } from "#/queries/access.ts";
 import { clientsQuery } from "#/queries/clients.ts";
-import { projectBudgetsQuery, projectsQuery } from "#/queries/projects.ts";
+import {
+	projectBudgetsQuery,
+	projectGapsQuery,
+	projectsQuery,
+} from "#/queries/projects.ts";
 
 // The projects list, as on Harvest: grouped by client, active first, archived
 // folded away, the code as [CODE] before the name. Each row carries the
@@ -56,7 +61,7 @@ import { projectBudgetsQuery, projectsQuery } from "#/queries/projects.ts";
 // which put a project's team and settings in a panel and its hours nowhere.
 
 const MAX_AVATARS_SHOWN = 4;
-const COLUMNS = 6;
+const COLUMNS = 7;
 
 type SortKey = "name" | "month";
 type ProjectRow = { name: string; monthlyTotalSeconds: number };
@@ -82,7 +87,8 @@ export const Route = createFileRoute("/$orgSlug/projects/")({
 
 function ProjectsPage() {
 	const orgSlug = useOrgSlug();
-	const { role } = Route.useRouteContext();
+	const { role, organization } = Route.useRouteContext();
+	const today = useToday(organization.timezone);
 	const isAdmin = role === "owner" || role === "admin";
 	const { data: projects } = useSuspenseQuery(projectsQuery(orgSlug));
 	const { data: clients } = useSuspenseQuery(clientsQuery(orgSlug));
@@ -159,6 +165,11 @@ function ProjectsPage() {
 	const budgets = useMemo(
 		() => new Map((budgetList ?? []).map((b) => [b.projectId, b])),
 		[budgetList],
+	);
+	const { data: gapList } = useQuery(projectGapsQuery(orgSlug, today));
+	const gaps = useMemo(
+		() => new Map((gapList ?? []).map((g) => [g.projectId, g])),
+		[gapList],
 	);
 
 	const row = (project: (typeof projects)[number]) => {
@@ -244,6 +255,9 @@ function ProjectsPage() {
 				</TableCell>
 				<TableCell>
 					<BudgetCell usage={budgets.get(project.id)} />
+				</TableCell>
+				<TableCell className="text-right">
+					<GapCell gap={gaps.get(project.id)} />
 				</TableCell>
 				<TableCell>
 					<StatusPill tone={isArchived ? "neutral" : "positive"}>
@@ -333,6 +347,7 @@ function ProjectsPage() {
 								/>
 								<TableHead className="text-right">All-time</TableHead>
 								<TableHead>Budget</TableHead>
+								<TableHead className="text-right">Not tracked</TableHead>
 								<TableHead>Status</TableHead>
 							</TableRow>
 						</TableHeader>
@@ -379,5 +394,25 @@ function ProjectsPage() {
 				)}
 			</TableScroll>
 		</PageFull>
+	);
+}
+
+/** The share hours not tracked so far this month: "42,50 h", and for a PM
+ *  the number of people short. Empty without a gap. */
+function GapCell({
+	gap,
+}: {
+	gap: { people: number; gapSeconds: number } | undefined;
+}) {
+	if (!gap) return null;
+	return (
+		<span className="text-xs">
+			<span className="mono text-bad">
+				{formatReportHours(gap.gapSeconds)} h
+			</span>
+			{gap.people > 1 && (
+				<span className="block text-muted-foreground">{gap.people} people</span>
+			)}
+		</span>
 	);
 }

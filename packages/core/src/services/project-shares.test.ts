@@ -301,6 +301,9 @@ describe("agreed time", () => {
 
 // NOW is Saturday 15 August: 10 of 21 working days elapsed, 80 h of the fund.
 describe("the gap so far", () => {
+	// Added by the ownOnly test, read by the Projects list test.
+	let projectD = "";
+
 	test("the agreed time so far is the share of the elapsed fund minus absence", async () => {
 		const a = present(await lineOf(PM, PERSON_A), "line of Person A");
 		// (80 h - 16 h sick) x 50%; 40 h tracked covers it.
@@ -375,7 +378,7 @@ describe("the gap so far", () => {
 	});
 
 	test("ownOnly gives a PM only their own line", async () => {
-		const projectD = await addProject("Project D", { budgetByPerson: true }, [
+		projectD = await addProject("Project D", { budgetByPerson: true }, [
 			[OTHER_PM, "pm"],
 			[PERSON_A, "member"],
 		]);
@@ -426,6 +429,25 @@ describe("the gap so far", () => {
 		expect(
 			await projectSharesService.myGaps(ctx(PERSON_A), { now: NOW }),
 		).toEqual([]);
+	});
+
+	test("the Projects list sums the team for a PM, the own line for a member", async () => {
+		// Project D (from the ownOnly test): the PM on 50% tracked nothing.
+		const forPm = await projectSharesService.gapsByProject(ctx(OTHER_PM), {
+			now: NOW,
+		});
+		expect(forPm.find((g) => g.projectId === projectD)).toEqual({
+			projectId: projectD,
+			people: 1,
+			gapSeconds: 40 * HOUR,
+		});
+		// Person A is on Project D at 0%: the PM's gap is not Person A's.
+		expect(
+			await projectSharesService.gapsByProject(ctx(PERSON_A), { now: NOW }),
+		).toEqual([]);
+		expect(
+			await projectSharesService.gapsByProject(ctx(PERSON_B), { now: NOW }),
+		).toEqual([{ projectId: projectA, people: 1, gapSeconds: 13 * HOUR }]);
 	});
 });
 

@@ -448,6 +448,50 @@ export const projectSharesService = {
 		return gaps.flat().sort((a, b) => b.gapSeconds - a.gapSeconds);
 	},
 
+	/** The gap of each active project with shares, this month: the whole team
+	 *  for a PM, the caller's own line for anyone else. Feeds the Projects list. */
+	gapsByProject: async (
+		ctx: Ctx,
+		opts: { now?: Date } = {},
+	): Promise<{ projectId: string; people: number; gapSeconds: number }[]> => {
+		const access = await ctxAccess(ctx);
+		const projects = await db
+			.select({ id: project.id })
+			.from(project)
+			.where(
+				and(
+					eq(project.organizationId, ctx.organizationId),
+					eq(project.budgetByPerson, true),
+					eq(project.status, "active"),
+				),
+			);
+		// shortcut: one round of queries for each project with shares; an
+		// organization has few. Batch it if the Projects list gets slow.
+		const gaps = await Promise.all(
+			projects
+				.filter((p) => access.canTrackOn(p.id))
+				.map(async (p) => {
+					const result = await projectSharesService.lines(ctx, p.id, {
+						now: opts.now,
+					});
+					const short = (result?.lines ?? []).flatMap((line) => {
+						const gap = shareGapSeconds(line);
+						return gap == null ? [] : [gap];
+					});
+					return short.length === 0
+						? []
+						: [
+								{
+									projectId: p.id,
+									people: short.length,
+									gapSeconds: short.reduce((sum, gap) => sum + gap, 0),
+								},
+							];
+				}),
+		);
+		return gaps.flat();
+	},
+
 	/** The rows up to `month`, for the share control. Same access as `set`. */
 	rows: async (ctx: Ctx, projectId: string, month: string) => {
 		const access = await ctxAccess(ctx);

@@ -38,12 +38,15 @@ const TONE_WORD = {
 	bad: "Over budget",
 } as const satisfies Record<BudgetTone, string>;
 
-/** A thin bar. The fill stops at the end of the track when over budget. */
+/** A thin bar. The fill stops at the end of the track when over budget.
+ *  `mark` draws a tick at that percent: the time that has passed. */
 export function BudgetBar({
 	usage,
+	mark,
 	className,
 }: {
 	usage: BudgetLike;
+	mark?: number;
 	className?: string;
 }) {
 	const pct = budgetPercent(usage);
@@ -51,7 +54,10 @@ export function BudgetBar({
 		<div
 			// The figures beside the bar say the same in words.
 			aria-hidden
-			className={cn("h-[3px] overflow-hidden rounded-full bg-line2", className)}
+			className={cn(
+				"relative h-[3px] overflow-hidden rounded-full bg-line2",
+				className,
+			)}
 		>
 			<span
 				className={cn(
@@ -60,19 +66,32 @@ export function BudgetBar({
 				)}
 				style={{ width: `${pct}%` }}
 			/>
+			{mark != null && (
+				<span
+					className="absolute inset-y-0 w-px bg-foreground"
+					style={{ left: `${Math.min(mark, 99)}%` }}
+				/>
+			)}
 		</div>
 	);
 }
 
-/** "62% used" over a small bar. Empty for a project with no hours budget. */
+/** "62% used · 50% time" over a small bar with a tick at the time passed.
+ *  Empty for a project with no hours budget. */
 export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
 	if (!usage) return null;
+	const { pace } = usage;
 	return (
-		<div className="flex w-24 flex-col gap-1">
-			<span className={cn("mono text-xs", TEXT[budgetTone(usage)])}>
-				{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}% used
+		<div className="flex w-36 flex-col gap-1">
+			<span className="text-xs">
+				<span className={cn("mono", TEXT[budgetTone(usage)])}>
+					{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}% used
+				</span>
+				{pace && (
+					<span className="text-muted-foreground"> · {pace.timePct}% time</span>
+				)}
 			</span>
-			<BudgetBar usage={usage} />
+			<BudgetBar usage={usage} mark={pace?.timePct} />
 		</div>
 	);
 }
