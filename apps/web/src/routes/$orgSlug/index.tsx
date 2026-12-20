@@ -15,6 +15,7 @@ import { GithubReconnectBanner } from "#/components/github-reconnect-banner.tsx"
 import { AutoTrackedList } from "#/components/org-home/auto-tracked.tsx";
 import { SelectedDayEntries } from "#/components/org-home/day-entries.tsx";
 import { MonthProjects } from "#/components/org-home/month-projects.tsx";
+import { ShareGaps } from "#/components/org-home/share-gaps.tsx";
 import { OrgHomeStatBand } from "#/components/org-home/stat-band.tsx";
 import { WeekTrack } from "#/components/org-home/stat-visuals.tsx";
 import { DashboardLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
@@ -229,6 +230,7 @@ function OrgHome() {
 				</div>
 
 				<div className="min-w-0">
+					<ShareGaps orgSlug={orgSlug} />
 					<MonthProjects
 						monthName={monthName}
 						projects={pace.projects}

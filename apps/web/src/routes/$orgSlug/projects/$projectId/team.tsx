@@ -55,7 +55,7 @@ import {
 	TableRow,
 } from "#/components/ui/table.tsx";
 import { useToday } from "#/hooks/use-today.ts";
-import { budgetHours, type ShareLineLike } from "#/lib/budget.ts";
+import { budgetHours, shareGapLine, type ShareLineLike } from "#/lib/budget.ts";
 import { formatDateKeyLong } from "#/lib/format-date.ts";
 import {
 	canActOnProjectRole,
@@ -556,6 +556,7 @@ function ShareCell({
 		);
 	}
 	const row = rows.find((r) => r.userId === person.userId);
+	const gap = shareGapLine(line);
 	return (
 		<TableCell>
 			<ShareControl
@@ -580,6 +581,7 @@ function ShareCell({
 					{budgetHours(line.agreedSeconds)} h tracked
 				</p>
 			)}
+			{gap && <p className="mt-0.5 text-xs text-bad">{gap}</p>}
 		</TableCell>
 	);
 }

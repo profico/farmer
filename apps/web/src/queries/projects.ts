@@ -5,6 +5,7 @@ import {
 	getProjectBudget,
 	getProjectBudgetSeries,
 	getProjectOverview,
+	getMyShareGaps,
 	getProjectShareLines,
 	listProjectShareRows,
 	listAssignableMembers,
@@ -105,6 +106,12 @@ export const projectShareLinesQuery = (
 			month ?? "now",
 		],
 		queryFn: () => getProjectShareLines({ data: { projectId, month } }),
+	});
+
+export const myShareGapsQuery = (org: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budget", "my-gaps"],
+		queryFn: () => getMyShareGaps(),
 	});
 
 export const projectShareRowsQuery = (

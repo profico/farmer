@@ -231,6 +231,48 @@ export const expectedSecondsByUser = async (
 	);
 };
 
+/** Expected through the working days elapsed: the month figure prorated, minus
+ *  the absence in the same days. A vacation booked for later never lowers it.
+ *  `asOf` is the last day that tracked time may count (today, or the month end
+ *  once it is over); null for a month that has not started. No access check. */
+export const expectedSoFarSecondsByUser = async (
+	ctx: Ctx,
+	{ year, month }: MonthReportInput,
+	userIds: string[],
+	now: Date = new Date(),
+): Promise<{ asOf: string | null; byUser: Map<string, number | null> }> => {
+	const { from, to } = monthBounds(year, month);
+	const today = dayKeyInTz(now, await ctxTimezone(ctx));
+	if (today < from || userIds.length === 0) {
+		return { asOf: null, byUser: new Map() };
+	}
+	const complete = today > to;
+	const elapsedThrough = complete ? to : addDaysToKey(today, -1);
+	const [holidays, fundSeconds, types, absence] = await Promise.all([
+		holidaysService.holidaySetForRange(ctx, from, to),
+		hourFundService.get(ctx, year, month),
+		membersService.typesForMonth(ctx, year, month, userIds),
+		ledgerByUser(ctx, { from, to: elapsedThrough }, "absence", { userIds }),
+	]);
+	const daysInMonth = workingDaysIn(from, to, holidays);
+	const elapsed = workingDaysIn(from, elapsedThrough, holidays);
+	const byUser = new Map(
+		userIds.map((userId): [string, number | null] => {
+			const fund = personFund(
+				types.get(userId) ?? {
+					type: "employee_billable",
+					expectedSecondsOverride: null,
+				},
+				fundSeconds,
+			);
+			if (fund == null) return [userId, null];
+			const soFar = prorateFund(fund, elapsed, daysInMonth);
+			return [userId, Math.max(0, soFar - (absence.get(userId) ?? 0))];
+		}),
+	);
+	return { asOf: complete ? to : today, byUser };
+};
+
 // The rule, computed without any authorization check. Module-private: the
 // public method scopes it by the caller's people, and the reminder job's entry
 // point below says out loud that it runs on nobody's behalf.

@@ -4,6 +4,7 @@ import { db } from "../db";
 import { user } from "../db/schema/auth";
 import { project, projectMember, projectShare } from "../db/schema/domain";
 import { orgTimezone } from "../lib/org-time";
+import { GAP_FLOOR_SECONDS, shareGapSeconds } from "../lib/share-gap";
 import { dayKeyInTz, endOfMonthKey, startOfMonthKey } from "../lib/time";
 import type {
 	ClearProjectShareInput,
@@ -11,7 +12,10 @@ import type {
 } from "../schema/project-shares";
 import { diffFields, recordAudit } from "./audit";
 import { shownName } from "./claim-name";
-import { expectedSecondsByUser } from "./compliance.service";
+import {
+	expectedSecondsByUser,
+	expectedSoFarSecondsByUser,
+} from "./compliance.service";
 import { ctxAccess } from "./context";
 import { assertProjectInOrg, PROJECT_NOT_FOUND_MESSAGE } from "./guards";
 import { ledgerByUser } from "./ledger";
@@ -128,6 +132,10 @@ export type ProjectShareLine = {
 	agreedSeconds: number | null;
 	/** Time the person tracked on this project in the month. */
 	trackedSeconds: number;
+	/** `sharePct` of Expected through the working days elapsed. Null when unknown. */
+	agreedSoFarSeconds: number | null;
+	/** Time tracked on this project from the month start through today. */
+	trackedSoFarSeconds: number;
 };
 
 export type ProjectShareLines = {
@@ -190,6 +198,57 @@ const resetAlertsFor = async (ctx: Ctx, projectId: string, month: string) => {
 const auditValues = (
 	row: { sharePct: number | null; flexible: boolean } | undefined | null,
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
+
+const figuresFor = async (
+	ctx: Ctx,
+	projectId: string,
+	month: string,
+	people: {
+		userId: string;
+		name: string;
+		sharePct: number | null;
+		flexible: boolean;
+	}[],
+	now?: Date,
+): Promise<ProjectShareLine[]> => {
+	const userIds = people.map((p) => p.userId);
+	const [year, monthNumber] = month.split("-").map(Number);
+	const monthInput = { year: year ?? 1970, month: monthNumber ?? 1 };
+	const [expected, tracked, soFar] = await Promise.all([
+		expectedSecondsByUser(ctx, monthInput, userIds),
+		ledgerByUser(ctx, { from: month, to: endOfMonthKey(month) }, "project", {
+			projectId,
+			userIds,
+		}),
+		expectedSoFarSecondsByUser(ctx, monthInput, userIds, now),
+	]);
+	// Through today only: a recurring block for next week must not close the gap.
+	const trackedSoFar = soFar.asOf
+		? await ledgerByUser(ctx, { from: month, to: soFar.asOf }, "project", {
+				projectId,
+				userIds,
+			})
+		: new Map<string, number>();
+
+	return people
+		.map((p) => {
+			const expectedSeconds = expected.get(p.userId) ?? null;
+			return {
+				userId: p.userId,
+				name: p.name,
+				sharePct: p.sharePct,
+				flexible: p.flexible,
+				expectedSeconds,
+				agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
+				trackedSeconds: tracked.get(p.userId) ?? 0,
+				agreedSoFarSeconds: soFar.asOf
+					? agreedSecondsOf(soFar.byUser.get(p.userId) ?? null, p.sharePct)
+					: 0,
+				trackedSoFarSeconds: trackedSoFar.get(p.userId) ?? 0,
+			};
+		})
+		.sort((a, b) => a.name.localeCompare(b.name));
+};
 
 export const projectSharesService = {
 	/** PM or Admin. The person must be assigned to the project. */
@@ -321,37 +380,54 @@ export const projectSharesService = {
 		});
 		if (resolved.length === 0) return { month, lines: [] };
 
-		const userIds = resolved.map((p) => p.userId);
-		const [year, monthNumber] = month.split("-").map(Number);
-		const [expected, tracked] = await Promise.all([
-			expectedSecondsByUser(
-				ctx,
-				{ year: year ?? 1970, month: monthNumber ?? 1 },
-				userIds,
-			),
-			ledgerByUser(ctx, { from: month, to: endOfMonthKey(month) }, "project", {
-				projectId,
-				userIds,
-			}),
-		]);
-
 		return {
 			month,
-			lines: resolved
-				.map((p) => {
-					const expectedSeconds = expected.get(p.userId) ?? null;
-					return {
-						userId: p.userId,
-						name: p.name,
-						sharePct: p.sharePct,
-						flexible: p.flexible,
-						expectedSeconds,
-						agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
-						trackedSeconds: tracked.get(p.userId) ?? 0,
-					};
-				})
-				.sort((a, b) => a.name.localeCompare(b.name)),
+			lines: await figuresFor(ctx, projectId, month, resolved, opts.now),
 		};
+	},
+
+	/** The caller's own lines with a gap this month, on every project with
+	 *  shares. Feeds Home. */
+	myGaps: async (
+		ctx: Ctx,
+		opts: { now?: Date } = {},
+	): Promise<
+		{
+			projectId: string;
+			name: string;
+			code: string | null;
+			gapSeconds: number;
+		}[]
+	> => {
+		const projects = await db
+			.select({ id: project.id, name: project.name, code: project.code })
+			.from(project)
+			.innerJoin(projectMember, eq(projectMember.projectId, project.id))
+			.where(
+				and(
+					eq(project.organizationId, ctx.organizationId),
+					eq(project.budgetByPerson, true),
+					eq(project.status, "active"),
+					eq(projectMember.userId, ctx.userId),
+					eq(projectMember.active, true),
+				),
+			);
+		// shortcut: one round of queries for each project; a person has few
+		// projects with shares. Batch it if Home gets slow.
+		const gaps = await Promise.all(
+			projects.map(async (p) => {
+				const own = (
+					await projectSharesService.lines(ctx, p.id, opts)
+				)?.lines.find((line) => line.userId === ctx.userId);
+				const gapSeconds = own ? shareGapSeconds(own) : null;
+				return { projectId: p.id, name: p.name, code: p.code, gapSeconds };
+			}),
+		);
+		return gaps.flatMap((g) =>
+			g.gapSeconds != null && g.gapSeconds >= GAP_FLOOR_SECONDS
+				? [{ ...g, gapSeconds: g.gapSeconds }]
+				: [],
+		);
 	},
 
 	/** The rows up to `month`, for the share control. Same access as `set`. */
