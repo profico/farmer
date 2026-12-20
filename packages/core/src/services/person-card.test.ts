@@ -119,17 +119,38 @@ describe("personCardService.get", () => {
 	});
 });
 
-test("mergeAwayDays splits on a gap over three days and on a new type", () => {
-	expect(
-		mergeAwayDays([
-			{ date: "2026-04-01", type: "Vacation" },
+describe("mergeAwayDays", () => {
+	// April 2026: the 4th and 5th are a weekend, the 6th a holiday here.
+	const dayOff = (date: string) =>
+		["2026-04-04", "2026-04-05", "2026-04-06"].includes(date);
+
+	test("joins across days off, splits on a working day", () => {
+		expect(
+			mergeAwayDays(
+				[
+					{ date: "2026-04-03", type: "Vacation" },
+					{ date: "2026-04-07", type: "Vacation" },
+					{ date: "2026-04-09", type: "Vacation" },
+				],
+				dayOff,
+			),
+		).toEqual([
+			{ from: "2026-04-03", to: "2026-04-07", type: "Vacation" },
+			{ from: "2026-04-09", to: "2026-04-09", type: "Vacation" },
+		]);
+	});
+
+	test("splits on a new type, joins once the type is blanked", () => {
+		const days = [
+			{ date: "2026-04-02", type: "Sick Leave" },
 			{ date: "2026-04-03", type: "Vacation" },
-			{ date: "2026-04-07", type: "Vacation" },
-			{ date: "2026-04-08", type: "Sick Leave" },
-		]),
-	).toEqual([
-		{ from: "2026-04-01", to: "2026-04-03", type: "Vacation" },
-		{ from: "2026-04-07", to: "2026-04-07", type: "Vacation" },
-		{ from: "2026-04-08", to: "2026-04-08", type: "Sick Leave" },
-	]);
+		];
+		expect(mergeAwayDays(days, dayOff)).toHaveLength(2);
+		expect(
+			mergeAwayDays(
+				days.map((d) => ({ ...d, type: null })),
+				dayOff,
+			),
+		).toEqual([{ from: "2026-04-02", to: "2026-04-03", type: null }]);
+	});
 });

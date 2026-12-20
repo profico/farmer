@@ -109,6 +109,9 @@ function Availability({ card }: { card: PersonCard }) {
 			</Status>
 		);
 	}
+	if (card.holidayToday) {
+		return <Status tone="off">{card.holidayToday}</Status>;
+	}
 	if (card.hoursToday) {
 		return (
 			<Status tone="in">

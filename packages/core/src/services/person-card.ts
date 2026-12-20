@@ -1,4 +1,4 @@
-import { aliasedTable, and, asc, eq, gte, lte, ne } from "drizzle-orm";
+import { aliasedTable, and, asc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 
 import { db } from "../db";
 import { project, projectMember, task, timeEntry } from "../db/schema/domain";
@@ -8,6 +8,7 @@ import { addDaysToKey, dayKeyInTz, weekdayInTz } from "../lib/time";
 import { defaultDayRow } from "../lib/working-day";
 import { ctxAccess, ctxTimezone } from "./context";
 import { assertUserInOrg } from "./guards";
+import { holidaysService } from "./holidays.service";
 import type { Ctx } from "./types";
 
 /** How far ahead the card looks for time off. */
@@ -28,6 +29,8 @@ export type PersonCard = {
 	/** Time off from today on, merged into ranges. The first one covers today
 	 *  when the person is away today. */
 	away: AwayRange[];
+	/** The name of today's public holiday, if it is one. */
+	holidayToday: string | null;
 	/** Today's working hours, "HH:mm" in the org timezone; null on a day off. */
 	hoursToday: { start: string; end: string } | null;
 	/** Active projects that both the caller and the person are on. */
@@ -36,20 +39,20 @@ export type PersonCard = {
 	slackUrl: string | null;
 };
 
-/** Merges absence days into ranges. Days up to three apart join, so a
- *  Friday and the next Monday make one range across the weekend.
- *  shortcut: ignores the real schedule and holidays between the days; read
- *  them if a four-day gap ever shows as two ranges. */
+/** Merges absence days into ranges. Two days join when every day between
+ *  them is a day off for the person (a weekend, a holiday), so a Friday and
+ *  the next Monday make one range and a working Tuesday splits one. */
 export const mergeAwayDays = (
-	days: { date: string; type: string }[],
-): { from: string; to: string; type: string }[] => {
-	const ranges: { from: string; to: string; type: string }[] = [];
+	days: { date: string; type: string | null }[],
+	isDayOff: (date: string) => boolean,
+): AwayRange[] => {
+	const ranges: AwayRange[] = [];
 	for (const day of days) {
 		const last = ranges.at(-1);
 		if (
 			last &&
 			last.type === day.type &&
-			day.date <= addDaysToKey(last.to, 3)
+			onlyDaysOffBetween(last.to, day.date, isDayOff)
 		) {
 			last.to = day.date;
 		} else {
@@ -57,6 +60,17 @@ export const mergeAwayDays = (
 		}
 	}
 	return ranges;
+};
+
+const onlyDaysOffBetween = (
+	from: string,
+	to: string,
+	isDayOff: (date: string) => boolean,
+) => {
+	for (let d = addDaysToKey(from, 1); d < to; d = addDaysToKey(d, 1)) {
+		if (!isDayOff(d)) return false;
+	}
+	return true;
 };
 
 const awayDays = (ctx: Ctx, userId: string, from: string) =>
@@ -75,18 +89,18 @@ const awayDays = (ctx: Ctx, userId: string, from: string) =>
 		)
 		.orderBy(asc(timeEntry.date));
 
-const hoursOn = async (ctx: Ctx, userId: string, weekday: number) => {
-	const row =
-		(await db.query.memberWorkingHoursDay.findFirst({
-			where: and(
-				eq(memberWorkingHoursDay.organizationId, ctx.organizationId),
-				eq(memberWorkingHoursDay.userId, userId),
-				eq(memberWorkingHoursDay.dayOfWeek, weekday),
-			),
-		})) ?? defaultDayRow(weekday);
-	return row.enabled && row.startTime && row.endTime
-		? { start: row.startTime, end: row.endTime }
-		: null;
+/** The person's week, indexed 0 = Sunday, with the defaults filled in. */
+const weekOf = async (ctx: Ctx, userId: string) => {
+	const rows = await db.query.memberWorkingHoursDay.findMany({
+		where: and(
+			eq(memberWorkingHoursDay.organizationId, ctx.organizationId),
+			eq(memberWorkingHoursDay.userId, userId),
+		),
+	});
+	return Array.from(
+		{ length: 7 },
+		(_, day) => rows.find((r) => r.dayOfWeek === day) ?? defaultDayRow(day),
+	);
 };
 
 const sharedProjects = (ctx: Ctx, userId: string) => {
@@ -130,6 +144,7 @@ const slackUrl = async (ctx: Ctx, userId: string) => {
 			and(
 				eq(memberSlackIdentity.organizationId, ctx.organizationId),
 				eq(memberSlackIdentity.userId, userId),
+				isNull(slackInstallation.tokenRejectedAt),
 			),
 		)
 		.limit(1);
@@ -150,21 +165,39 @@ export const personCardService = {
 		await assertUserInOrg(ctx, userId);
 		const tz = await ctxTimezone(ctx);
 		const today = dayKeyInTz(opts.now ?? new Date(), tz);
-		const [access, days, hoursToday, shared, slack] = await Promise.all([
+		const [access, days, week, holidays, shared, slack] = await Promise.all([
 			ctxAccess(ctx),
 			awayDays(ctx, userId, today),
-			hoursOn(ctx, userId, weekdayInTz(today, tz)),
+			weekOf(ctx, userId),
+			holidaysService.holidaySetForRange(
+				ctx,
+				today,
+				addDaysToKey(today, AHEAD_DAYS),
+			),
 			sharedProjects(ctx, userId),
 			slackUrl(ctx, userId),
 		]);
+		const isDayOff = (date: string) =>
+			holidays.has(date) || !week[weekdayInTz(date, tz)]?.enabled;
+		// Blanked before the merge, so a split range cannot tell that the type
+		// changed.
 		const showType = access.canViewPerson(userId);
+		const away = mergeAwayDays(
+			days.map((d) => ({ date: d.date, type: showType ? d.type : null })),
+			isDayOff,
+		);
+		const todayRow = week[weekdayInTz(today, tz)];
 		return {
 			today,
-			away: mergeAwayDays(days).map((r) => ({
-				...r,
-				type: showType ? r.type : null,
-			})),
-			hoursToday,
+			away,
+			holidayToday: holidays.get(today) ?? null,
+			hoursToday:
+				!holidays.has(today) &&
+				todayRow?.enabled &&
+				todayRow.startTime &&
+				todayRow.endTime
+					? { start: todayRow.startTime, end: todayRow.endTime }
+					: null,
 			sharedProjects: userId === ctx.userId ? [] : shared,
 			slackUrl: slack,
 		};
