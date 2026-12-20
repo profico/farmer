@@ -180,11 +180,14 @@ export function CreateProjectDialog() {
 					icon: data.icon,
 					clientId: data.clientId,
 					type: data.type,
-					budgetHours: data.budgetHours || undefined,
-					budgetCadence: data.budgetCadence,
+					// The shares set these for a budget for each person.
+					budgetHours: data.budgetByPerson
+						? undefined
+						: data.budgetHours || undefined,
+					budgetCadence: data.budgetByPerson ? undefined : data.budgetCadence,
 					budgetByPerson: data.budgetByPerson,
 					startDate: data.startDate,
-					deliveryDate: data.deliveryDate,
+					deliveryDate: data.budgetByPerson ? undefined : data.deliveryDate,
 					budgetAmount: data.budgetAmount || undefined,
 					hourlyPrice: data.hourlyPrice || undefined,
 				},

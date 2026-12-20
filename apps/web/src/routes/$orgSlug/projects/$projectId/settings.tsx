@@ -149,25 +149,23 @@ function SettingsPage() {
 	const access = projectPageAccess(isAdmin, project.myRole);
 	const archived = project.status === "archived";
 
+	const toFormValues = (p: typeof project): FormValues => ({
+		name: p.name,
+		code: p.code ?? "",
+		clientId: p.clientId,
+		type: p.type,
+		icon: p.icon,
+		budgetHours: p.budgetSeconds != null ? String(p.budgetSeconds / 3600) : "",
+		budgetCadence: p.budgetCadence,
+		budgetByPerson: p.budgetByPerson,
+		startDate: p.startDate,
+		deliveryDate: p.deliveryDate,
+		budgetAmount: p.budgetAmount ?? "",
+		hourlyPrice: p.hourlyPrice ?? "",
+	});
 	const form = useForm<FormValues>({
 		resolver: zodResolver(formSchema),
-		defaultValues: {
-			name: project.name,
-			code: project.code ?? "",
-			clientId: project.clientId,
-			type: project.type,
-			icon: project.icon,
-			budgetHours:
-				project.budgetSeconds != null
-					? String(project.budgetSeconds / 3600)
-					: "",
-			budgetCadence: project.budgetCadence,
-			budgetByPerson: project.budgetByPerson,
-			startDate: project.startDate,
-			deliveryDate: project.deliveryDate,
-			budgetAmount: project.budgetAmount ?? "",
-			hourlyPrice: project.hourlyPrice ?? "",
-		},
+		defaultValues: toFormValues(project),
 	});
 	const nameNow = form.watch("name");
 
@@ -194,24 +192,33 @@ function SettingsPage() {
 			if (dirty.code) patch.code = values.code;
 			if (dirty.clientId) patch.clientId = values.clientId;
 			if (dirty.icon) patch.icon = values.icon;
-			if (dirty.budgetHours) {
+			// The shares set the hours, the cadence and the delivery date of a
+			// budget for each person: the hidden fields send nothing.
+			const own = !values.budgetByPerson;
+			if (dirty.budgetHours && own) {
 				patch.budgetHours = values.budgetHours
 					? Number(values.budgetHours)
 					: null;
 			}
-			if (dirty.budgetCadence) patch.budgetCadence = values.budgetCadence;
+			if (dirty.budgetCadence && own) {
+				patch.budgetCadence = values.budgetCadence;
+			}
 			if (dirty.budgetByPerson) patch.budgetByPerson = values.budgetByPerson;
 			if (dirty.startDate) patch.startDate = values.startDate;
-			if (dirty.deliveryDate) patch.deliveryDate = values.deliveryDate;
+			if (dirty.deliveryDate && own) {
+				patch.deliveryDate = values.deliveryDate;
+			}
 			if (dirty.type) patch.type = values.type;
 			if (dirty.budgetAmount) patch.budgetAmount = values.budgetAmount || null;
 			if (dirty.hourlyPrice) patch.hourlyPrice = values.hourlyPrice || null;
 			return updateProject({ data: patch });
 		},
-		onSuccess: async (_saved, values) => {
+		onSuccess: async (saved) => {
 			await refresh();
-			// Re-baseline to what was just saved, so the bar goes away.
-			form.reset(values);
+			// Re-baseline to what the server stored, not what was typed: the
+			// server can change a value (a budget for each person sets the
+			// cadence and clears the hours).
+			form.reset(toFormValues(saved));
 			toast.success("Project saved");
 		},
 		onError: (error) =>
