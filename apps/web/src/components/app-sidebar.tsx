@@ -96,7 +96,7 @@ import { myAccessQuery } from "#/queries/access.ts";
  * beside it that lists what is inside the current section.
  *
  * The panel exists only where there is a list to show: Settings (the hub's two
- * groups), Chat (the thread list) and, inside a project, the projects. The
+ * groups), Chat (the thread list) and Projects (the list and each project). The
  * other sections have no second level, so the nav keeps its labels there and
  * the page takes the width.
  *
@@ -185,14 +185,16 @@ export function AppSidebar({
 
 	const inSettings = isNavItemActive(pathname, SETTINGS_ITEM.to, orgSlug);
 	const onAssistant = isNavItemActive(pathname, ASSISTANT_ITEM.to, orgSlug);
-	// Only inside a project, not on the list: the panel is the way back to it.
+	// On the list and inside a project. On the list no project is marked: its
+	// Overview row is.
 	const projectRoute = projectRouteOf(pathname, orgSlug);
 	const keptRoute = useKeptRoute(projectRoute);
+	const onProjectsList = pathname.replace(/\/$/, "") === `/${orgSlug}/projects`;
 	const panel: PanelKind = inSettings
 		? "settings"
 		: onAssistant
 			? "chat"
-			: projectRoute
+			: projectRoute || onProjectsList
 				? "projects"
 				: null;
 
@@ -620,15 +622,13 @@ export function AppSidebar({
 										</div>
 									))
 								) : shown === "projects" ? (
-									keptRoute && (
-										<ProjectsPanel
-											orgSlug={orgSlug}
-											organizationName={organizationName}
-											isAdmin={isAdmin}
-											route={keptRoute}
-											open={panel === "projects"}
-										/>
-									)
+									<ProjectsPanel
+										orgSlug={orgSlug}
+										organizationName={organizationName}
+										isAdmin={isAdmin}
+										route={onProjectsList ? null : keptRoute}
+										open={panel === "projects"}
+									/>
 								) : (
 									<div className="pt-1">
 										<ConversationList orgSlug={orgSlug} />
