@@ -3,7 +3,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "../db";
 import { auditEvent } from "../db/schema/audit";
@@ -12,12 +12,14 @@ import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	task,
 	timeEntry,
 } from "../db/schema/domain";
 import { projectBudgetAlert } from "../db/schema/notifications";
 import { monthlyHourFund } from "../db/schema/settings";
 import { runBudgetAlertsOnce } from "../jobs/budget-alerts";
+import { shareGapSeconds } from "../lib/share-gap";
 import { at, createTestDb, present, type TestDb } from "../test/harness";
 import { AccessError } from "./access.service";
 import { projectBudgetsService } from "./project-budgets.service";
@@ -294,6 +296,136 @@ describe("agreed time", () => {
 		});
 		const typed = present(await lineOf(PM, PERSON_B), "typed line");
 		expect(typed.agreedSeconds).toBe(42 * HOUR);
+	});
+});
+
+// NOW is Saturday 15 August: 10 of 21 working days elapsed, 80 h of the fund.
+describe("the gap so far", () => {
+	test("the agreed time so far is the share of the elapsed fund minus absence", async () => {
+		const a = present(await lineOf(PM, PERSON_A), "line of Person A");
+		// (80 h - 16 h sick) x 50%; 40 h tracked covers it.
+		expect(a.agreedSoFarSeconds).toBe(32 * HOUR);
+		expect(shareGapSeconds(a)).toBeNull();
+		const b = present(await lineOf(PM, PERSON_B), "line of Person B");
+		// 80 h x 25% = 20 h, 7 h tracked.
+		expect(shareGapSeconds(b)).toBe(13 * HOUR);
+	});
+
+	test("time dated after today and absence booked later do not move it", async () => {
+		const added = [
+			...(await track(
+				PERSON_B,
+				projectA,
+				"2026-08-20",
+				13,
+				workId,
+			).returning()),
+			...(await track(PERSON_B, null, "2026-08-24", 8, sickId).returning()),
+		];
+		const b = present(await lineOf(PM, PERSON_B), "line of Person B");
+		// The later describes read Person B's month without these two.
+		await db.delete(timeEntry).where(
+			inArray(
+				timeEntry.id,
+				added.map((row) => row.id),
+			),
+		);
+		expect(b.trackedSeconds).toBe(20 * HOUR);
+		expect(b.trackedSoFarSeconds).toBe(7 * HOUR);
+		expect(b.agreedSoFarSeconds).toBe(20 * HOUR);
+		expect(shareGapSeconds(b)).toBe(13 * HOUR);
+	});
+
+	test("a month that has not started has no gap", async () => {
+		const [fund] = await db
+			.insert(monthlyHourFund)
+			.values({
+				organizationId: ORG,
+				year: 2026,
+				month: 9,
+				fundSeconds: 176 * HOUR,
+			})
+			.returning();
+		const a = present(
+			await lineOf(PM, PERSON_A, "2026-09-01"),
+			"September line",
+		);
+		// The later describes read September without a fund.
+		await db
+			.delete(monthlyHourFund)
+			.where(eq(monthlyHourFund.id, present(fund, "September fund").id));
+		expect(a.agreedSeconds).toBe(88 * HOUR);
+		expect(a.agreedSoFarSeconds).toBe(0);
+		expect(shareGapSeconds(a)).toBeNull();
+	});
+
+	test("a month that is over counts all of it", async () => {
+		const result = await projectSharesService.lines(ctx(PM), projectA, {
+			month: AUG,
+			now: new Date("2026-09-10T10:00:00.000Z"),
+		});
+		const b = present(
+			result?.lines.find((l) => l.userId === PERSON_B),
+			"August line of Person B",
+		);
+		// 168 h x 25% = 42 h agreed, 7 h tracked.
+		expect(b.agreedSoFarSeconds).toBe(b.agreedSeconds);
+		expect(b.trackedSoFarSeconds).toBe(b.trackedSeconds);
+		expect(shareGapSeconds(b)).toBe(35 * HOUR);
+	});
+
+	test("ownOnly gives a PM only their own line", async () => {
+		const projectD = await addProject("Project D", { budgetByPerson: true }, [
+			[OTHER_PM, "pm"],
+			[PERSON_A, "member"],
+		]);
+		// Rows written directly: the audit tests below count share events.
+		// Person A's 0% keeps Project D off Person A's Home list.
+		await db.insert(projectShare).values(
+			[
+				{ userId: OTHER_PM, sharePct: 50 },
+				{ userId: PERSON_A, sharePct: 0 },
+			].map((share) => ({
+				...share,
+				organizationId: ORG,
+				projectId: projectD,
+				month: AUG,
+				flexible: false,
+			})),
+		);
+		const all = await projectSharesService.lines(ctx(OTHER_PM), projectD, {
+			now: NOW,
+		});
+		expect(all?.lines).toHaveLength(2);
+		const own = await projectSharesService.lines(ctx(OTHER_PM), projectD, {
+			now: NOW,
+			ownOnly: true,
+		});
+		expect(own?.lines.map((l) => l.userId)).toEqual([OTHER_PM]);
+	});
+
+	test("a month without a fund has an unknown gap", async () => {
+		const a = present(await lineOf(PM, PERSON_A, "2026-07-01"), "July line");
+		expect(shareGapSeconds(a)).toBeNull();
+	});
+
+	test("Home lists only the caller's own projects with a gap", async () => {
+		expect(
+			await projectSharesService.myGaps(ctx(PERSON_B), { now: NOW }),
+		).toEqual([
+			{
+				projectId: projectA,
+				name: "Project A",
+				code: null,
+				icon: null,
+				sharePct: 25,
+				agreedSoFarSeconds: 20 * HOUR,
+				gapSeconds: 13 * HOUR,
+			},
+		]);
+		expect(
+			await projectSharesService.myGaps(ctx(PERSON_A), { now: NOW }),
+		).toEqual([]);
 	});
 });
 

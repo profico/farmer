@@ -1,4 +1,5 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
+import { shareGapSeconds } from "@farmer/core/lib/share-gap";
 
 import { formatMonthKey } from "#/lib/format-date.ts";
 
@@ -60,6 +61,16 @@ export type ShareLineLike = {
 	flexible: boolean;
 	agreedSeconds: number | null;
 	trackedSeconds: number;
+	agreedSoFarSeconds: number | null;
+	trackedSoFarSeconds: number;
+};
+
+/** "15 h not tracked so far", from a quarter hour up. Null otherwise. */
+export const shareGapLine = (
+	line: ShareLineLike | undefined,
+): string | null => {
+	const gap = line ? shareGapSeconds(line) : null;
+	return gap == null ? null : `${budgetHours(gap)} h not tracked so far`;
 };
 
 /** "61 of 84 h this month" (or "in November"). Null when the agreed hours are unknown. */

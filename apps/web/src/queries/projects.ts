@@ -5,6 +5,7 @@ import {
 	getProjectBudget,
 	getProjectBudgetSeries,
 	getProjectOverview,
+	getMyShareGaps,
 	getProjectShareLines,
 	listProjectShareRows,
 	listAssignableMembers,
@@ -105,6 +106,13 @@ export const projectShareLinesQuery = (
 			month ?? "now",
 		],
 		queryFn: () => getProjectShareLines({ data: { projectId, month } }),
+	});
+
+// `today` in the key: a tab left open past midnight reads the new day.
+export const myShareGapsQuery = (org: string, today: string) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "budget", "my-gaps", today],
+		queryFn: () => getMyShareGaps(),
 	});
 
 export const projectShareRowsQuery = (

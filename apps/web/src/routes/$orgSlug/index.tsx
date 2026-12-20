@@ -35,7 +35,7 @@ import {
 } from "#/lib/org-home.ts";
 import { myMonthPaceQuery, myTargetsQuery } from "#/queries/compliance.ts";
 import { holidaysForRangeQuery } from "#/queries/holidays.ts";
-import { myProjectsQuery } from "#/queries/projects.ts";
+import { myProjectsQuery, myShareGapsQuery } from "#/queries/projects.ts";
 import {
 	timeEntriesRangeQuery,
 	WARM_RANGE_GC_MS,
@@ -54,6 +54,7 @@ export const Route = createFileRoute("/$orgSlug/")({
 			context.queryClient.ensureQueryData(myProjectsQuery(orgSlug)),
 			context.queryClient.ensureQueryData(myTargetsQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(myMonthPaceQuery(orgSlug, today)),
+			context.queryClient.ensureQueryData(myShareGapsQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(
 				holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 			),
@@ -99,6 +100,9 @@ function OrgHome() {
 	// the month, each with where they should be by today.
 	const { data: targets } = useSuspenseQuery(myTargetsQuery(orgSlug, today));
 	const { data: pace } = useSuspenseQuery(myMonthPaceQuery(orgSlug, today));
+	const { data: shareGaps } = useSuspenseQuery(
+		myShareGapsQuery(orgSlug, today),
+	);
 	const { data: holidayEntries } = useSuspenseQuery(
 		holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 	);
@@ -232,6 +236,7 @@ function OrgHome() {
 					<MonthProjects
 						monthName={monthName}
 						projects={pace.projects}
+						gaps={shareGaps}
 						todayGroups={todayGroups}
 					/>
 
