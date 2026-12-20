@@ -2299,6 +2299,7 @@ html {
      gradient, although nothing is painted. */
   .scroll-fade {
     --fade-size: 1.25rem;
+    --mask-top: var(--fade-top);
     min-height: 0;
     transition:
       --fade-top var(--dur-base) var(--ease-out),
@@ -2306,14 +2307,14 @@ html {
     mask-image: linear-gradient(
       to bottom,
       rgb(0 0 0 / 0) 0,
-      rgb(0 0 0 / 0.043) calc(var(--fade-top) * 0.125),
-      rgb(0 0 0 / 0.156) calc(var(--fade-top) * 0.25),
-      rgb(0 0 0 / 0.316) calc(var(--fade-top) * 0.375),
-      rgb(0 0 0 / 0.5) calc(var(--fade-top) * 0.5),
-      rgb(0 0 0 / 0.684) calc(var(--fade-top) * 0.625),
-      rgb(0 0 0 / 0.844) calc(var(--fade-top) * 0.75),
-      rgb(0 0 0 / 0.957) calc(var(--fade-top) * 0.875),
-      #000 var(--fade-top),
+      rgb(0 0 0 / 0.043) calc(var(--mask-top) * 0.125),
+      rgb(0 0 0 / 0.156) calc(var(--mask-top) * 0.25),
+      rgb(0 0 0 / 0.316) calc(var(--mask-top) * 0.375),
+      rgb(0 0 0 / 0.5) calc(var(--mask-top) * 0.5),
+      rgb(0 0 0 / 0.684) calc(var(--mask-top) * 0.625),
+      rgb(0 0 0 / 0.844) calc(var(--mask-top) * 0.75),
+      rgb(0 0 0 / 0.957) calc(var(--mask-top) * 0.875),
+      #000 var(--mask-top),
       #000 calc(100% - var(--fade-bottom)),
       rgb(0 0 0 / 0.957) calc(100% - var(--fade-bottom) * 0.875),
       rgb(0 0 0 / 0.844) calc(100% - var(--fade-bottom) * 0.75),
@@ -2324,6 +2325,31 @@ html {
       rgb(0 0 0 / 0.043) calc(100% - var(--fade-bottom) * 0.125),
       rgb(0 0 0 / 0) 100%
     );
+  }
+
+  /* A sticky head stays at the scroller's top edge, where the mask would fade
+     it. The top fade moves under the head instead. */
+  .scroll-fade:has(.sticky-head) {
+    --mask-top: 0px;
+    /* `--fade-top` does not inherit; this copy does. */
+    --head-fade: var(--fade-top);
+  }
+
+  .sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--bg);
+  }
+
+  .sticky-head::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--head-fade, 0px);
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
   }
 
   /* Only a desktop island is height-capped, so only there is there anything to

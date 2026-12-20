@@ -77,28 +77,30 @@ export function ProjectsPanel({
 	);
 
 	return (
-		<nav aria-label="Projects" className="flex flex-col pt-1">
-			<Link
-				to="/$orgSlug/projects"
-				params={{ orgSlug }}
-				aria-current={route ? undefined : "page"}
-				className={cn(
-					ROW_CLASS,
-					"mb-2",
-					route
-						? "text-sidebar-foreground hover:text-foreground"
-						: "font-medium text-foreground",
-				)}
-			>
-				{!route && <ActiveFill from={fillFrom} className="rounded-lg" />}
-				<ListBulletsIcon aria-hidden className="relative size-5 p-0.5" />
-				<span className="relative">Overview</span>
-			</Link>
-			<SearchInput
-				value={search}
-				onValueChange={setSearch}
-				placeholder="Search projects…"
-			/>
+		<nav aria-label="Projects" className="flex flex-col">
+			{/* `-mx-2.5 px-2.5` spans the scroller's padding, so rows do not show at the sides. */}
+			<div className="sticky-head -mx-2.5 flex flex-col gap-2 px-2.5 pt-1 pb-1">
+				<Link
+					to="/$orgSlug/projects"
+					params={{ orgSlug }}
+					aria-current={route ? undefined : "page"}
+					className={cn(
+						ROW_CLASS,
+						route
+							? "text-sidebar-foreground hover:text-foreground"
+							: "font-medium text-foreground",
+					)}
+				>
+					{!route && <ActiveFill from={fillFrom} className="rounded-lg" />}
+					<ListBulletsIcon aria-hidden className="relative size-5 p-0.5" />
+					<span className="relative">Overview</span>
+				</Link>
+				<SearchInput
+					value={search}
+					onValueChange={setSearch}
+					placeholder="Search projects…"
+				/>
+			</div>
 			{groups.length === 0 && (
 				<p className="px-2.5 pt-4 text-sm text-muted-foreground">
 					{search.trim() === ""
