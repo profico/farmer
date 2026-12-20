@@ -73,11 +73,13 @@ export function PersonCell({
 	name,
 	userId,
 	className,
+	nameClassName,
 	children,
 }: {
 	name: string;
 	userId?: string;
 	className?: string;
+	nameClassName?: string;
 	/** Anything that belongs under the name — a person type, a warning. */
 	children?: React.ReactNode;
 }) {
@@ -85,7 +87,9 @@ export function PersonCell({
 		<span className={cn("flex min-w-0 items-center gap-2.5", className)}>
 			<PersonAvatar userId={userId} name={name} size="sm" />
 			<span className="min-w-0">
-				<span className="block truncate font-medium">{name}</span>
+				<span className={cn("block truncate font-medium", nameClassName)}>
+					{name}
+				</span>
 				{children}
 			</span>
 		</span>
