@@ -406,12 +406,12 @@ function GapCell({
 }) {
 	if (!gap) return null;
 	return (
-		<span className="text-xs">
-			<span className="mono text-bad">
-				{formatReportHours(gap.gapSeconds)} h
-			</span>
+		<span className="flex flex-col items-end">
+			<span className="mono text-bad">{formatReportHours(gap.gapSeconds)}</span>
 			{gap.people > 1 && (
-				<span className="block text-muted-foreground">{gap.people} people</span>
+				<span className="text-xs text-muted-foreground">
+					{gap.people} people
+				</span>
 			)}
 		</span>
 	);

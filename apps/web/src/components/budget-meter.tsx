@@ -76,22 +76,29 @@ export function BudgetBar({
 	);
 }
 
-/** "62% used · 50% time" over a small bar with a tick at the time passed.
+/** "62% used · 50% of the time" over a small bar with a tick at the time passed.
  *  Empty for a project with no hours budget. */
 export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
 	if (!usage) return null;
 	const { pace } = usage;
 	return (
-		<div className="flex w-36 flex-col gap-1">
-			<span className="text-xs">
-				<span className={cn("mono", TEXT[budgetTone(usage)])}>
-					{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}% used
+		<div className="flex w-full max-w-60 min-w-40 flex-col gap-1.5">
+			<span className="flex items-baseline gap-1.5">
+				<span
+					className={cn(
+						"mono",
+						budgetTone(usage) === "ok"
+							? "text-foreground"
+							: TEXT[budgetTone(usage)],
+					)}
+				>
+					{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}%
 				</span>
-				{pace && (
-					<span className="text-muted-foreground"> · {pace.timePct}% time</span>
-				)}
+				<span className="text-xs text-muted-foreground">
+					used{pace && ` · ${pace.timePct}% of the time`}
+				</span>
 			</span>
-			<BudgetBar usage={usage} mark={pace?.timePct} />
+			<BudgetBar usage={usage} mark={pace?.timePct} className="h-1" />
 		</div>
 	);
 }
