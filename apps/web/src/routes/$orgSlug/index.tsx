@@ -8,7 +8,7 @@ import {
 import { ArrowRightIcon, PlusIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useDeferredValue, useState } from "react";
+import { Suspense, useDeferredValue, useState } from "react";
 
 import { AutoTrackNag } from "#/components/auto-track-nag.tsx";
 import { GithubReconnectBanner } from "#/components/github-reconnect-banner.tsx";
@@ -233,7 +233,9 @@ function OrgHome() {
 				</div>
 
 				<div className="min-w-0">
-					<ShareGaps orgSlug={orgSlug} today={today} />
+					<Suspense fallback={null}>
+						<ShareGaps orgSlug={orgSlug} today={today} />
+					</Suspense>
 					<MonthProjects
 						monthName={monthName}
 						projects={pace.projects}

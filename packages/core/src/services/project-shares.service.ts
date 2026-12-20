@@ -384,11 +384,17 @@ export const projectSharesService = {
 			projectId: string;
 			name: string;
 			code: string | null;
+			icon: string | null;
 			gapSeconds: number;
 		}[]
 	> => {
 		const projects = await db
-			.select({ id: project.id, name: project.name, code: project.code })
+			.select({
+				id: project.id,
+				name: project.name,
+				code: project.code,
+				icon: project.icon,
+			})
 			.from(project)
 			.innerJoin(projectMember, eq(projectMember.projectId, project.id))
 			.where(
@@ -412,10 +418,18 @@ export const projectSharesService = {
 				const gapSeconds = own ? shareGapSeconds(own) : null;
 				return gapSeconds == null
 					? []
-					: [{ projectId: p.id, name: p.name, code: p.code, gapSeconds }];
+					: [
+							{
+								projectId: p.id,
+								name: p.name,
+								code: p.code,
+								icon: p.icon,
+								gapSeconds,
+							},
+						];
 			}),
 		);
-		return gaps.flat();
+		return gaps.flat().sort((a, b) => b.gapSeconds - a.gapSeconds);
 	},
 
 	/** The rows up to `month`, for the share control. Same access as `set`. */

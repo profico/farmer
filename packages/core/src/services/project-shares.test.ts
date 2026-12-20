@@ -12,6 +12,7 @@ import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	task,
 	timeEntry,
 } from "../db/schema/domain";
@@ -374,12 +375,33 @@ describe("the gap so far", () => {
 	});
 
 	test("ownOnly gives a PM only their own line", async () => {
-		const result = await projectSharesService.lines(ctx(PM), projectA, {
+		const projectD = await addProject("Project D", { budgetByPerson: true }, [
+			[OTHER_PM, "pm"],
+			[PERSON_A, "member"],
+		]);
+		// Rows written directly: the audit tests below count share events.
+		// Person A's 0% keeps Project D off Person A's Home list.
+		await db.insert(projectShare).values(
+			[
+				{ userId: OTHER_PM, sharePct: 50 },
+				{ userId: PERSON_A, sharePct: 0 },
+			].map((share) => ({
+				...share,
+				organizationId: ORG,
+				projectId: projectD,
+				month: AUG,
+				flexible: false,
+			})),
+		);
+		const all = await projectSharesService.lines(ctx(OTHER_PM), projectD, {
+			now: NOW,
+		});
+		expect(all?.lines).toHaveLength(2);
+		const own = await projectSharesService.lines(ctx(OTHER_PM), projectD, {
 			now: NOW,
 			ownOnly: true,
 		});
-		// The PM has no share on Project A.
-		expect(result?.lines).toEqual([]);
+		expect(own?.lines.map((l) => l.userId)).toEqual([OTHER_PM]);
 	});
 
 	test("a month without a fund has an unknown gap", async () => {
@@ -395,6 +417,7 @@ describe("the gap so far", () => {
 				projectId: projectA,
 				name: "Project A",
 				code: null,
+				icon: null,
 				gapSeconds: 13 * HOUR,
 			},
 		]);
