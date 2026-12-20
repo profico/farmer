@@ -1,3 +1,4 @@
+import { ListBulletsIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
@@ -12,10 +13,17 @@ import {
 	groupProjects,
 	PROJECT_TAB_TO,
 	type ProjectRoute,
+	type ProjectTab,
 	tabFor,
 } from "#/lib/project-panel.ts";
 import { cn } from "#/lib/utils.ts";
 import { projectBudgetsQuery, projectsQuery } from "#/queries/projects.ts";
+
+const ROW_CLASS =
+	"relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-base ring-sidebar-ring outline-hidden transition-colors duration-(--dur-base) focus-visible:ring-2";
+
+/** The fill's key for the Overview row; no project id looks like it. */
+const OVERVIEW_ID = "overview";
 
 /**
  * The projects panel's list: the projects the reader may open, under their
@@ -36,7 +44,8 @@ export function ProjectsPanel({
 	orgSlug: string;
 	organizationName: string;
 	isAdmin: boolean;
-	route: ProjectRoute;
+	/** Null on the Projects list: the Overview row is the one on show. */
+	route: ProjectRoute | null;
 	open: boolean;
 }) {
 	const [search, setSearch] = useState("");
@@ -59,16 +68,32 @@ export function ProjectsPanel({
 		search,
 		organizationName,
 		(p) =>
-			p.id === route.projectId ||
+			p.id === route?.projectId ||
 			(p.status === "active" && projectPageAccess(isAdmin, p.myRole).canView),
 	);
 	const fillFrom = useFillFrom(
-		groups.flatMap((g) => g.rows.map((p) => p.id)),
-		route.projectId,
+		[OVERVIEW_ID, ...groups.flatMap((g) => g.rows.map((p) => p.id))],
+		route?.projectId ?? OVERVIEW_ID,
 	);
 
 	return (
 		<nav aria-label="Projects" className="flex flex-col pt-1">
+			<Link
+				to="/$orgSlug/projects"
+				params={{ orgSlug }}
+				aria-current={route ? undefined : "page"}
+				className={cn(
+					ROW_CLASS,
+					"mb-2",
+					route
+						? "text-sidebar-foreground hover:text-foreground"
+						: "font-medium text-foreground",
+				)}
+			>
+				{!route && <ActiveFill from={fillFrom} className="rounded-lg" />}
+				<ListBulletsIcon aria-hidden className="relative size-5 p-0.5" />
+				<span className="relative">Overview</span>
+			</Link>
 			<SearchInput
 				value={search}
 				onValueChange={setSearch}
@@ -99,7 +124,8 @@ export function ProjectsPanel({
 								orgSlug={orgSlug}
 								project={project}
 								isAdmin={isAdmin}
-								route={route}
+								isActive={project.id === route?.projectId}
+								openTab={route?.tab ?? "overview"}
 								budget={budgets.get(project.id)}
 								fillFrom={fillFrom}
 							/>
@@ -115,7 +141,8 @@ function ProjectRow({
 	orgSlug,
 	project,
 	isAdmin,
-	route,
+	isActive,
+	openTab,
 	budget,
 	fillFrom,
 }: {
@@ -130,14 +157,15 @@ function ProjectRow({
 		openToOrg: boolean;
 	};
 	isAdmin: boolean;
-	route: ProjectRoute;
+	isActive: boolean;
+	/** The tab on show, kept when the target allows it. */
+	openTab: ProjectTab;
 	budget: BudgetLike | undefined;
 	fillFrom: "top" | "bottom" | null;
 }) {
-	const isActive = project.id === route.projectId;
 	const archived = project.status === "archived";
 	const tab = tabFor(
-		route.tab,
+		openTab,
 		projectPageAccess(isAdmin, project.myRole, project.openToOrg),
 	);
 	return (
@@ -147,7 +175,7 @@ function ProjectRow({
 				params={{ orgSlug, projectId: project.id }}
 				aria-current={isActive ? "page" : undefined}
 				className={cn(
-					"relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-base ring-sidebar-ring outline-hidden transition-colors duration-(--dur-base) focus-visible:ring-2",
+					ROW_CLASS,
 					isActive
 						? "font-medium text-foreground"
 						: "text-sidebar-foreground hover:text-foreground",
@@ -161,7 +189,10 @@ function ProjectRow({
 					size="sm"
 					className="relative size-5 rounded-[5px] text-xs"
 				/>
-				<span className="relative min-w-0 flex-1 truncate">{project.name}</span>
+				<span className="relative flex min-w-0 flex-1 items-baseline gap-1.5">
+					<span className="truncate">{project.name}</span>
+					{budget && <BudgetPercent budget={budget} />}
+				</span>
 				{archived && (
 					<span className="relative shrink-0 text-2xs text-muted-foreground">
 						archived
@@ -172,7 +203,6 @@ function ProjectRow({
 						{project.code}
 					</span>
 				)}
-				{budget && <BudgetPercent budget={budget} />}
 			</Link>
 		</li>
 	);

@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
+import { StatusPill } from "#/components/status-pill.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { type BudgetSeriesLike, forecastCaption } from "#/lib/budget-graph.ts";
 import {
@@ -12,6 +18,9 @@ import {
 	budgetMoney,
 	budgetPercent,
 	budgetTone,
+	type BudgetVerdict,
+	budgetVerdict,
+	budgetVerdictLine,
 	budgetWindowLabel,
 } from "#/lib/budget.ts";
 import { cn } from "#/lib/utils.ts";
@@ -64,16 +73,99 @@ export function BudgetBar({
 	);
 }
 
-/** "62% used" over a small bar. Empty for a project with no hours budget. */
-export function BudgetCell({ usage }: { usage: BudgetLike | undefined }) {
+const VERDICT = {
+	over: { word: "Over", tone: "negative", fill: "bad" },
+	behind: { word: "Behind", tone: "negative", fill: "bad" },
+	fast: { word: "Fast", tone: "warning", fill: "warn" },
+	"on-pace": { word: "On pace", tone: "positive", fill: "ok" },
+} as const satisfies Record<
+	BudgetVerdict,
+	{ word: string; tone: "negative" | "warning" | "positive"; fill: BudgetTone }
+>;
+
+const TONE_RANK = { ok: 0, warn: 1, bad: 2 } as const satisfies Record<
+	BudgetTone,
+	number
+>;
+
+/** One row of the Projects list: a bullet bar (the band is where the hours
+ *  should be by today, the fill is the hours used), the verdict and
+ *  "31,00 / 184,00". Empty for a project with no hours budget. */
+export function BudgetCell({
+	usage,
+	gap,
+}: {
+	usage: BudgetLike | undefined;
+	/** The share gap this month: null for none, undefined while it loads. */
+	gap: { people: number; own: boolean } | null | undefined;
+}) {
 	if (!usage) return null;
+	const raw = budgetVerdict(usage, gap != null);
+	// Until the gaps load, only "over" is sure: the rest could be "behind".
+	const verdict = gap === undefined && raw !== "over" ? null : raw;
+	const tone = budgetTone(usage);
+	const fill =
+		verdict && TONE_RANK[VERDICT[verdict].fill] > TONE_RANK[tone]
+			? VERDICT[verdict].fill
+			: tone;
 	return (
-		<div className="flex w-24 flex-col gap-1">
-			<span className={cn("mono text-xs", TEXT[budgetTone(usage)])}>
-				{Math.round((usage.usedSeconds / usage.budgetSeconds) * 100)}% used
+		<div className="flex items-center gap-3">
+			<div
+				// The verdict and the figures beside the bar say the same in words.
+				aria-hidden
+				className="relative h-1.5 w-36 shrink-0 overflow-hidden rounded-full bg-line2"
+			>
+				{usage.pace && (
+					<span
+						className="absolute inset-y-0 left-0 bg-foreground/14"
+						style={{ width: `${usage.pace.timePct}%` }}
+					/>
+				)}
+				<span
+					className={cn(
+						"rail-fill absolute inset-y-px left-0 rounded-full",
+						FILL[fill],
+					)}
+					style={{ width: `${budgetPercent(usage)}%` }}
+				/>
+			</div>
+			<span className="min-w-16 shrink-0">
+				{verdict && <VerdictPill verdict={verdict} usage={usage} gap={gap} />}
 			</span>
-			<BudgetBar usage={usage} />
+			<span className="mono whitespace-nowrap">
+				{budgetHours(usage.usedSeconds)}
+				<span className="text-muted-foreground">
+					{" "}
+					/ {budgetHours(usage.budgetSeconds)}
+				</span>
+			</span>
 		</div>
+	);
+}
+
+function VerdictPill({
+	verdict,
+	usage,
+	gap,
+}: {
+	verdict: BudgetVerdict;
+	usage: BudgetLike;
+	gap: { people: number; own: boolean } | null | undefined;
+}) {
+	const { word, tone } = VERDICT[verdict];
+	const line = budgetVerdictLine(
+		verdict,
+		usage,
+		gap?.own ? "you" : (gap?.people ?? 0),
+	);
+	return (
+		<Tooltip>
+			<TooltipTrigger render={<span />}>
+				<StatusPill tone={tone}>{word}</StatusPill>
+				<span className="sr-only">: {line}</span>
+			</TooltipTrigger>
+			<TooltipContent>{line}</TooltipContent>
+		</Tooltip>
 	);
 }
 

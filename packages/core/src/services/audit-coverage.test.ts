@@ -104,7 +104,7 @@ const SERVICES = {
 		coverage: {
 			recorded: { set: true, clear: true },
 			exempt: {},
-			reads: ["lines", "rows", "myGaps"],
+			reads: ["lines", "rows", "myGaps", "gapsByProject"],
 		},
 	},
 	tasksService: {

@@ -728,7 +728,8 @@ export function SortHead<K extends string>({
 				type="button"
 				onClick={() => onSort(sortKey, numeric)}
 				className={cn(
-					"inline-flex cursor-pointer items-center gap-1 rounded-sm transition-colors duration-(--dur-fast) outline-none before:absolute before:inset-0 before:content-[''] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/16",
+					// The base styles reset a button's case; the header is uppercase.
+					"inline-flex cursor-pointer items-center gap-1 rounded-sm uppercase transition-colors duration-(--dur-fast) outline-none before:absolute before:inset-0 before:content-[''] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/16",
 					active && "text-foreground",
 				)}
 			>

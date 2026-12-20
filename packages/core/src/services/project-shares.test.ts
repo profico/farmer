@@ -427,6 +427,46 @@ describe("the gap so far", () => {
 			await projectSharesService.myGaps(ctx(PERSON_A), { now: NOW }),
 		).toEqual([]);
 	});
+
+	test("the Projects list sums the team for a PM, the own line for a member", async () => {
+		const projectE = await addProject("Project E", { budgetByPerson: true }, [
+			[OTHER_PM, "pm"],
+			[PERSON_B, "member"],
+			[PERSON_A, "member"],
+		]);
+		// Nobody tracked on Project E. Person A's 0% leaves no gap.
+		await db.insert(projectShare).values(
+			[
+				{ userId: OTHER_PM, sharePct: 50 },
+				{ userId: PERSON_B, sharePct: 25 },
+				{ userId: PERSON_A, sharePct: 0 },
+			].map((share) => ({
+				...share,
+				organizationId: ORG,
+				projectId: projectE,
+				month: AUG,
+				flexible: false,
+			})),
+		);
+		const gapOn = async (userId: string) =>
+			(
+				await projectSharesService.gapsByProject(ctx(userId), { now: NOW })
+			).find((g) => g.projectId === projectE);
+		// 80 h so far: 40 h for the PM, 20 h for Person B.
+		expect(await gapOn(OTHER_PM)).toEqual({
+			projectId: projectE,
+			people: 2,
+			gapSeconds: 60 * HOUR,
+			own: false,
+		});
+		expect(await gapOn(PERSON_B)).toEqual({
+			projectId: projectE,
+			people: 1,
+			gapSeconds: 20 * HOUR,
+			own: true,
+		});
+		expect(await gapOn(PERSON_A)).toBeUndefined();
+	});
 });
 
 describe("access", () => {
