@@ -65,22 +65,19 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: GearSixIcon,
 		},
 		group: "account",
-		description:
-			"Appearance, the tasks you log, notifications and how you sign in to this account.",
+		description: "Appearance, tasks, notifications, sign-in",
 		show: always,
 	},
 	{
 		item: MY_SCHEDULE_ITEM,
 		group: "account",
-		description:
-			"Your working hours. They size the fill-rest-of-day block and the behind-pace reminder.",
+		description: "Your working hours",
 		show: always,
 	},
 	{
 		item: RECURRING_BLOCKS_ITEM,
 		group: "account",
-		description:
-			"Time that repeats every week, written onto your days for you.",
+		description: "Weekly repeating time",
 		show: always,
 	},
 	{
@@ -90,8 +87,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: PlugIcon,
 		},
 		group: "account",
-		description:
-			"Connect GitHub and Google Calendar so your meetings and commits log themselves.",
+		description: "GitHub and Google Calendar",
 		show: always,
 	},
 	{
@@ -123,8 +119,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: TagIcon,
 		},
 		group: "workspace",
-		description:
-			"The task list every project picks from, plus the built-in absence tasks.",
+		description: "Tasks and absence tasks",
 		show: (audience) => audience.isAdmin,
 	},
 	{
@@ -134,8 +129,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: HashIcon,
 		},
 		group: "workspace",
-		description:
-			"The monthly hours each person is expected to deliver. Tracking reads Expected off this.",
+		description: "Expected monthly hours per person",
 		show: (audience) => audience.isAdmin,
 	},
 	{
@@ -145,8 +139,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: BellIcon,
 		},
 		group: "workspace",
-		description:
-			"When the log reminder, the Slack nudge, the month-end reminder and the admin digest go out, and to whom.",
+		description: "Reminders and digests: when and to whom",
 		show: (audience) => audience.isAdmin,
 	},
 	{
@@ -156,8 +149,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: PlugsConnectedIcon,
 		},
 		group: "workspace",
-		description:
-			"What the workspace is connected to: GitHub accounts for repositories and Slack for reminders.",
+		description: "GitHub and Slack",
 		show: (audience) => audience.isAdmin,
 	},
 	{
@@ -167,8 +159,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: SparkleIcon,
 		},
 		group: "workspace",
-		description:
-			"The assistant's key, model and house rules, and what its answers cost.",
+		description: "Assistant key, model, rules and cost",
 		show: (audience) => audience.isAdmin,
 	},
 	{
@@ -211,8 +202,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: ShieldCheckIcon,
 		},
 		group: "infrastructure",
-		description:
-			"Who operates this deployment, and who may impersonate any user in it.",
+		description: "Admins and impersonation",
 		show: (audience) => audience.isPlatformAdmin,
 	},
 	{
@@ -222,8 +212,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: SignInIcon,
 		},
 		group: "infrastructure",
-		description:
-			"Who may create an account, and Google and OpenID Connect sign-in.",
+		description: "Sign-up rules, Google and OpenID Connect",
 		show: (audience) => audience.isPlatformAdmin,
 	},
 	{
@@ -253,8 +242,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: PuzzlePieceIcon,
 		},
 		group: "infrastructure",
-		description:
-			"The GitHub apps and the Slack app that every workspace connects through.",
+		description: "GitHub and Slack apps for all workspaces",
 		show: (audience) => audience.isPlatformAdmin,
 	},
 	{
@@ -264,8 +252,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 			icon: ToggleRightIcon,
 		},
 		group: "infrastructure",
-		description:
-			"The assistant, MCP and CLI switches, web push and PostHog, for every workspace.",
+		description: "Assistant, MCP, CLI, web push and PostHog switches",
 		show: (audience) => audience.isPlatformAdmin,
 	},
 ];

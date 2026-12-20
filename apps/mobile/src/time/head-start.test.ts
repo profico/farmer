@@ -13,11 +13,9 @@ describe("a head start", () => {
 		expect(headStartError(0, 12 * H)).toBeNull();
 		expect(headStartError(11 * H, 12 * H)).toBeNull();
 		expect(headStartError(12 * H, 12 * H)).toBe(
-			"A head start must be shorter than your timer limit of 12:00.",
+			"Must be shorter than the timer limit of 12:00.",
 		);
-		expect(headStartError(24 * H, 24 * H)).toBe(
-			"A head start must be shorter than a day.",
-		);
+		expect(headStartError(24 * H, 24 * H)).toBe("Must be shorter than a day.");
 	});
 
 	test("steps by five minutes and stops under the limit", () => {

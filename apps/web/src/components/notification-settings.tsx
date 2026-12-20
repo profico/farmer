@@ -119,7 +119,7 @@ function RemindersChannelRow({
 					{status ? <span className="mt-1 block">{status}</span> : null}
 					{isAdmin ? (
 						<span className="mt-1 block">
-							When they go out is set under{" "}
+							Schedule:{" "}
 							<Link
 								to="/$orgSlug/settings/reminders"
 								params={{ orgSlug }}
@@ -127,7 +127,6 @@ function RemindersChannelRow({
 							>
 								<MenuPath steps={["Workspace", "Reminders"]} />
 							</Link>
-							.
 						</span>
 					) : null}
 				</>
@@ -233,7 +232,7 @@ export function NotificationSettings({ isAdmin }: { isAdmin: boolean }) {
 					{subscribed && <Badge variant="secondary">On this device</Badge>}
 				</span>
 			}
-			description="They reach you when Farmer is closed. Turn them on for each device."
+			description="Turn on per device."
 		>
 			{/* Rows, not tinted panels. Everything on this page is a setting with a
 			    label, a note and a control; giving each one a filled rectangle turned
@@ -274,7 +273,7 @@ export function NotificationSettings({ isAdmin }: { isAdmin: boolean }) {
 				/>
 				<NotifyToggleRow
 					title="Log reminders"
-					description="A nudge when you have unlogged days, mirroring the Slack reminder."
+					description="Days with no time logged"
 					checked={settings.logReminders}
 					patch={(value) => ({ logReminders: value })}
 					disabled={togglesDisabled}

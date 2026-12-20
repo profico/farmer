@@ -113,10 +113,10 @@ function OrganizationSettingsPage() {
 			// navigation.
 			forgetEntered(queryClient);
 			await router.invalidate();
-			toast.success("Organization settings saved");
+			toast.success("Workspace settings saved");
 		},
 		onError: (error) => {
-			toast.error(error.message ?? "Could not save organization settings");
+			toast.error(error.message ?? "Could not save workspace settings");
 		},
 	});
 
@@ -205,7 +205,7 @@ function OrganizationSettingsPage() {
 
 			<PageSection
 				title="Timezone"
-				description="Decides which day an entry falls on. After a change, the next sync moves recent meetings; other entries keep their day."
+				description="Sets the day of each entry. A change moves recent meetings only."
 			>
 				<TimezonePicker
 					value={settings.timezone}
@@ -479,7 +479,7 @@ function TrackingToleranceSection() {
 	return (
 		<PageSection
 			title="Tracking tolerance"
-			description="How far below the month's target so far someone may be before they count as behind. Time off counts toward the target."
+			description="How far below target counts as behind. Time off counts toward the target."
 		>
 			<form
 				className="flex w-full max-w-sm items-center gap-2"
@@ -556,7 +556,7 @@ function AutomationLockSection() {
 	return (
 		<PageSection
 			title="Automation lock"
-			description="Automations add nothing on or before this date, so a closed month cannot gain hours. People can still edit their own entries."
+			description="Automations add no entries up to this date. People can still edit their own entries."
 		>
 			<form
 				className="flex w-full max-w-sm items-center gap-2"

@@ -19,7 +19,7 @@ export function SecretCard({
 	note,
 	onDone,
 	subject = "secret",
-	message = "Shown once. Use it to verify the Farmer-Signature header. If you lose it, roll the secret. The old one stays valid for 24 hours.",
+	message = "Shown once. Use it to verify the Farmer-Signature header. The old secret stays valid for 24 hours after a roll.",
 }: {
 	secret: string;
 	/** What the value is called in the labels: "secret" or "token". */

@@ -104,7 +104,7 @@ function AiSettingsPage() {
 			) : (
 				<PageSection>
 					<p className="text-sm text-muted-foreground">
-						The Assistant is turned off for this deployment.
+						The assistant is turned off for this deployment.
 					</p>
 				</PageSection>
 			)}
@@ -145,7 +145,7 @@ function HouseRulesRow({ stored }: { stored: string }) {
 			<div>
 				<h3 className="text-sm font-medium">House rules</h3>
 				<p className="mt-1 max-w-[68ch] text-sm leading-normal text-muted-foreground">
-					Added to the built-in instructions. The built-in ones win a conflict.
+					Added to the built-in instructions. They win on conflict.
 				</p>
 			</div>
 			<Textarea
@@ -349,7 +349,7 @@ function OpenRouterSection() {
 						unreadable && <Badge variant="destructive">Connect again</Badge>
 					)
 				}
-				description="Powers the Assistant for the whole workspace. Each answer uses only what the asker can see."
+				description="Powers the assistant for the workspace."
 				action={
 					configured || unreadable ? (
 						<AlertDialog>
@@ -368,8 +368,8 @@ function OpenRouterSection() {
 								<AlertDialogHeader>
 									<AlertDialogTitle>Disconnect OpenRouter</AlertDialogTitle>
 									<AlertDialogDescription>
-										The Assistant stops for everyone. Past conversations stay.
-										To revoke the key, use OpenRouter.
+										The assistant stops for everyone. Revoke the key in
+										OpenRouter.
 									</AlertDialogDescription>
 								</AlertDialogHeader>
 								<AlertDialogFooter>
@@ -398,10 +398,10 @@ function OpenRouterSection() {
 					}
 					description={
 						configured
-							? `Currently ${settings?.keyHint ?? ""}. Pasting a new one replaces it; the old key is not recoverable from here.`
+							? `Current key: ${settings?.keyHint ?? ""}. A new key replaces it.`
 							: unreadable
-								? "The stored key can no longer be read, because the server's secret changed after it was saved. The Assistant is off for everyone until a key is saved again — the same one or a new one."
-								: "Create a key at openrouter.ai/keys. It is never shown again."
+								? "The stored key cannot be read. The assistant is off until you save a key."
+								: "Create a key at openrouter.ai/keys."
 					}
 					action={
 						<div className="flex items-center gap-2">
@@ -427,7 +427,7 @@ function OpenRouterSection() {
 				{configured && (
 					<SettingRow
 						title="Default model"
-						description="The default for new conversations. Only models with tool calling are listed."
+						description="Default for new conversations."
 						action={
 							<ModelPicker
 								models={models}
@@ -442,7 +442,7 @@ function OpenRouterSection() {
 				{configured && (
 					<SettingRow
 						title="Available to the workspace"
-						description="Turn off to take the Assistant away without forgetting the key or anybody's history."
+						description="Turn off to disable the assistant. Key and history stay."
 						action={
 							<Switch
 								checked={settings?.enabled ?? false}
@@ -486,10 +486,7 @@ function UsageSection() {
 	});
 
 	return (
-		<PageSection
-			title="Usage"
-			description="What the Assistant cost this workspace in the period. Figures start from the day this page shipped: older answers have no cost."
-		>
+		<PageSection title="Usage" description="Assistant cost in the period.">
 			<PeriodPicker
 				search={search}
 				today={today}

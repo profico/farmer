@@ -39,7 +39,7 @@ describe("sync now", () => {
 			"continues on the server",
 		);
 		expect(syncMessage(result({ off: ["calendar"] })).message).toBe(
-			"Nothing to sync. Connect a calendar or GitHub first.",
+			"Connect a calendar or GitHub to sync.",
 		);
 	});
 });

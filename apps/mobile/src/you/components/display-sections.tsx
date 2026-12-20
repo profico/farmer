@@ -31,10 +31,7 @@ export function DisplaySections() {
 
 	return (
 		<>
-			<SettingsSection
-				title="Appearance"
-				footer="System follows the light or dark mode of the phone."
-			>
+			<SettingsSection title="Appearance" footer="System follows the phone.">
 				<View style={{ padding: SPACE.l }}>
 					<SegmentedControl
 						options={SCHEMES}
@@ -47,8 +44,8 @@ export function DisplaySections() {
 				title="Color"
 				footer={
 					wallpaper
-						? "Material You takes the colors from your wallpaper. Turn it off to choose a theme color."
-						: "The same theme colors as Farmer on the web."
+						? "Uses your wallpaper colors. Turn off to pick a theme color."
+						: "Same colors as the web."
 				}
 			>
 				{isMaterialYouAvailable ? (
@@ -56,7 +53,7 @@ export function DisplaySections() {
 						icon="wallpaper"
 						tint="purple"
 						title="Material You"
-						subtitle="Use the colors of your wallpaper"
+						subtitle="Wallpaper colors"
 						value={prefs.materialYou}
 						onValueChange={(on) => setDisplayPref("materialYou", on)}
 					/>
@@ -75,7 +72,7 @@ export function DisplaySections() {
 					icon="contrast"
 					tint="gray"
 					title="High contrast"
-					subtitle="Draw text and lines darker on the same background"
+					subtitle="Stronger text and line contrast"
 					value={prefs.highContrast}
 					onValueChange={(on) => setDisplayPref("highContrast", on)}
 				/>
@@ -85,8 +82,8 @@ export function DisplaySections() {
 					title="Less motion"
 					subtitle={
 						systemReduceMotion
-							? "On in the settings of the phone. Screens fade in and nothing slides."
-							: "Screens fade in and nothing slides"
+							? "On in the phone settings. Screens fade, not slide."
+							: "Fade, not slide"
 					}
 					value={prefs.lessMotion || systemReduceMotion}
 					disabled={systemReduceMotion}

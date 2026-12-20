@@ -84,7 +84,7 @@ export default function SlackTestSheet() {
 				) : active.length === 0 ? (
 					<EmptyState icon="people" title="Nobody found" />
 				) : (
-					<SettingsSection footer="The message goes through the same path as the reminders. If it arrives, they will too.">
+					<SettingsSection footer="Uses the same path as reminders.">
 						{active.map((person) => (
 							<SettingsChoice
 								key={person.userId}

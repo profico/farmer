@@ -108,19 +108,15 @@ export default function TeamLeadPeopleScreen() {
 					<EmptyState
 						icon="people"
 						title="Nobody else is in the workspace"
-						message="Invite people first. Then come back to choose whom this person leads."
+						message="Invite people first."
 					/>
 				) : (
 					<EmptyState icon="search" title="Nobody matches your search." />
 				)
 			) : (
 				<SettingsSection
-					title={
-						picked.size === 0
-							? "Nobody - not a Team Lead"
-							: peopleCount(picked.size)
-					}
-					footer={`${name} sees everything about the people picked here: their time on every project, their Tracking status, their time off. ${name} also runs any project where they hold a Team Lead assignment as a PM. A plain Member assignment stays a Member. A person can be on the lists of several leads.`}
+					title={picked.size === 0 ? "None" : peopleCount(picked.size)}
+					footer={`${name} sees the time, Tracking status and time off of the people picked here. A Team Lead also runs their projects as PM.`}
 				>
 					{candidates.map((person) => (
 						<SettingsChoice

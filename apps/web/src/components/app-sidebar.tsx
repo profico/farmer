@@ -774,7 +774,7 @@ function ImpersonationRow({
 						type="button"
 						onClick={stop}
 						disabled={stopping}
-						aria-label={`Impersonating ${name} — stop`}
+						aria-label={`Stop impersonating ${name}`}
 						className={cn(
 							navRowClass,
 							"text-left text-warn hover:bg-warn/10 hover:text-warn",
@@ -803,7 +803,7 @@ function ImpersonationRow({
 				}
 			/>
 			<TooltipContent side="right" sideOffset={8} hidden={!collapsed}>
-				Impersonating {name} — stop
+				Stop impersonating {name}
 			</TooltipContent>
 		</Tooltip>
 	);

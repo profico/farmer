@@ -197,7 +197,7 @@ function ConversationRows({
 			)}
 			{!isPending && conversations.length === 0 && (
 				<p className="px-2.5 py-1 text-2xs text-muted-foreground">
-					Nothing yet — ask something.
+					No chats yet
 				</p>
 			)}
 

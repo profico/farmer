@@ -266,7 +266,7 @@ export function EntryBlockRow({
 			// can revert quietly because a wrong cell sits in a field of right ones;
 			// a single figure snapping back on its own reads as the app ignoring the
 			// edit. The hint is the dialog's, word for word.
-			toast.error("Could not read that duration — try 1.5, 1h30m or 1:30");
+			toast.error("Could not read that duration. Try 1.5, 1h30m or 1:30.");
 			setDuration(formatClock(entry.durationSeconds));
 			return;
 		}
@@ -518,7 +518,7 @@ export function EntryBlockRow({
 							fillsDay={entry.fillsDay}
 							seconds={entry.durationSeconds}
 							value={duration}
-							label={`Duration — ${entryHeading(entry)}`}
+							label={`Duration: ${entryHeading(entry)}`}
 							onFocus={() => setEditingDuration(true)}
 							onChange={setDuration}
 							onBlur={saveDuration}

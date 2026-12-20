@@ -138,9 +138,8 @@ export function OvertimeReport({
 					</>
 				)}
 				<Note>
-					How it is calculated: only the entries that the person flagged as
-					overtime when they logged them, in the selected period. Nothing comes
-					from the hour fund. Open a name for the entries.
+					Entries flagged as overtime. Not from the hour fund. Open a name for
+					its entries.
 				</Note>
 			</>
 		);

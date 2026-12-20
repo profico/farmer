@@ -261,7 +261,7 @@ export function EntriesExport({
 					total: formatReportHours(detail.totalSeconds),
 					facts,
 					note: detail.truncated
-						? `The first ${rows.length} of ${detail.totalRows} entries — the total is the full figure. Narrow the filters or the period for the rest.`
+						? `Showing the first ${rows.length} of ${detail.totalRows} entries. The total is complete. Narrow the filters to see the rest.`
 						: undefined,
 					columns: [
 						...columns.map((c) => ({ label: c.label })),
@@ -475,9 +475,9 @@ function EntriesTable({
 				// disagrees with its own total.
 				<p className="mt-5 border-t pt-5 text-base text-warn">
 					Showing the first {rows.length.toLocaleString("hr-HR")} of{" "}
-					{detail.totalRows.toLocaleString("hr-HR")} entries — the CSV export
+					{detail.totalRows.toLocaleString("hr-HR")} entries. The CSV export
 					covers the same {rows.length.toLocaleString("hr-HR")}. The Total above
-					is the full figure. Narrow the filters or the period to see the rest.
+					is complete. Narrow the filters to see the rest.
 				</p>
 			)}
 			<Table containerClassName="mt-4">

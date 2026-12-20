@@ -64,7 +64,7 @@ export function OrgSwitcher({
 		});
 		setSubmitting(false);
 		if (error) {
-			toast.error(error.message ?? "Could not create organization");
+			toast.error(error.message ?? "Could not create workspace");
 			return;
 		}
 		setCreateOpen(false);
@@ -176,14 +176,14 @@ export function OrgSwitcher({
 					<DropdownMenuSeparator />
 					<DropdownMenuItem onClick={() => setCreateOpen(true)}>
 						<PlusIcon weight="regular" className="size-4" />
-						New organization
+						New workspace
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<Dialog open={createOpen} onOpenChange={setCreateOpen}>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Create organization</DialogTitle>
+						<DialogTitle>Create workspace</DialogTitle>
 					</DialogHeader>
 					<div className="grid gap-2">
 						<Label htmlFor="org-name">Name</Label>

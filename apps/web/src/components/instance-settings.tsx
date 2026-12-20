@@ -300,11 +300,9 @@ function secretPlaceholder(
 	if (setting.secretHint) {
 		return setting.locked
 			? setting.secretHint
-			: `${setting.secretHint} — type to replace`;
+			: `${setting.secretHint}. Type to replace.`;
 	}
-	return setting.unreadable
-		? "Stored under a retired key — enter it again"
-		: "Not set";
+	return setting.unreadable ? "Unreadable. Enter it again." : "Not set";
 }
 
 function SecretSettingField({

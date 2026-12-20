@@ -107,8 +107,7 @@ export type SignInOutcome =
 	| { kind: "cancelled" }
 	| { kind: "error"; message: string };
 
-const START_FAILED =
-	"The server did not start the sign-in. Try again, or use another way to sign in.";
+const START_FAILED = "The sign-in did not start. Try again.";
 
 /** A new verifier (32 random bytes, 43 characters) and its S256 challenge. */
 const makeVerifier = async () => {

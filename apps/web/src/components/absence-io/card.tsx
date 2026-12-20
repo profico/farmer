@@ -58,7 +58,7 @@ export function AbsenceIoCard() {
 						{status && <Badge variant="secondary">Connected</Badge>}
 					</span>
 				}
-				description="Reads approved vacation and sick leave from absence.io and books it as time off. Farmer never writes to absence.io."
+				description="Books approved absence.io leave as time off. Read only."
 				action={status ? <DisconnectButton /> : undefined}
 			/>
 			{status ? (
@@ -166,8 +166,7 @@ function DisconnectButton() {
 				<AlertDialogHeader>
 					<AlertDialogTitle>Disconnect absence.io</AlertDialogTitle>
 					<AlertDialogDescription>
-						The sync stops. Entries it already booked stay as normal entries,
-						and people can edit or delete them again.
+						Sync stops. Booked entries stay and become editable.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
@@ -237,10 +236,10 @@ function SyncNowButton({ status }: { status: AbsenceIoStatus }) {
 				<AlertDialogHeader>
 					<AlertDialogTitle>Confirm the sync</AlertDialogTitle>
 					<AlertDialogDescription>
-						The last sync stopped before it removed{" "}
+						The last sync stopped before removing{" "}
 						{status.pendingRemoval?.removing ?? "many"} of{" "}
-						{status.pendingRemoval?.of ?? "the"} synced days. Run it only if
-						absence.io is right and the entries should go.
+						{status.pendingRemoval?.of ?? "the"} days. Run it only if absence.io
+						is correct.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

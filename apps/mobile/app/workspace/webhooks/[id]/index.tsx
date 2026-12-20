@@ -109,8 +109,7 @@ function EndpointBody({
 	const rollSecret = () =>
 		confirmAction({
 			title: "Roll the secret?",
-			message:
-				"The old secret stays valid for 24 hours. Both are sent in the Farmer-Signature header until then.",
+			message: "The old secret stays valid for 24 hours.",
 			action: "Roll secret",
 			onConfirm: () =>
 				roll.mutate(endpoint.id, {
@@ -132,7 +131,7 @@ function EndpointBody({
 		if (!off) {
 			confirmAction({
 				title: "Turn off this endpoint?",
-				message: "No events are sent to it until you turn it on again.",
+				message: "No events are sent while it is off.",
 				action: "Turn off",
 				onConfirm: () => setDisabled(true),
 			});
@@ -244,10 +243,7 @@ function EndpointBody({
 				/>
 			</SettingsSection>
 
-			<SettingsSection
-				title="Events"
-				footer="These events will be sent to the webhook."
-			>
+			<SettingsSection title="Events">
 				{endpoint.enabledEvents.map((kind) => (
 					<DetailRow
 						key={kind}
@@ -302,7 +298,7 @@ function DeliveryList({ deliveries }: { deliveries: WebhookDelivery[] }) {
 				: [...current, id],
 		);
 	return (
-		<SettingsSection footer="Webhook delivery attempts, history kept for 14 days.">
+		<SettingsSection footer="Kept for 14 days.">
 			{deliveries.flatMap((delivery) => {
 				const outcome = outcomeOf(delivery);
 				const expanded = open.includes(delivery.id);

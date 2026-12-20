@@ -101,9 +101,7 @@ export const setPlatformAdmin = createServerFn({ method: "POST" })
 				);
 			}
 			if ((await platformAdminsService.count()) <= 1) {
-				throw new Error(
-					"This is the only platform admin. Give somebody else the role first.",
-				);
+				throw new Error("This is the only platform admin. Add another first.");
 			}
 		}
 

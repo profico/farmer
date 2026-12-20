@@ -18,7 +18,7 @@ describe("copy the previous day", () => {
 
 	test("a second copy says that the entries are already here", () => {
 		expect(copyDayMessage({ copied: 0, skipped: 3, blockedDays: [] })).toBe(
-			"The entries of the day before are already here.",
+			"The day before is copied already.",
 		);
 		expect(copyDayMessage({ copied: 0, skipped: 0, blockedDays: [] })).toBe(
 			"The day before has nothing to copy.",
@@ -27,7 +27,7 @@ describe("copy the previous day", () => {
 			"Copied 1 entry.",
 		);
 		expect(copyDayMessage({ copied: 2, skipped: 1, blockedDays: [] })).toBe(
-			"Copied 2 entries. 1 were already here.",
+			"Copied 2 entries. 1 skipped.",
 		);
 	});
 });

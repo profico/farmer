@@ -27,8 +27,7 @@ export const githubLinks = (repository: string) => {
  * It lives here beside the repository URL because the two are read together and
  * for the same reason — somebody has just wondered what they are looking at.
  */
-export const PROJECT_TAGLINE =
-	"Help us fix stuff, open a PR, validate a bug. You know you want your face in this list.";
+export const PROJECT_TAGLINE = "Contribute on GitHub.";
 
 /** The licence the code is under, as the API page footer names it. */
 export const LICENSE_NAME = "AGPLv3";

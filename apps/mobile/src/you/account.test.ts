@@ -71,9 +71,11 @@ describe("sessionRevokeMessage", () => {
 		expect(sessionRevokeMessage({ ...session, kind: "cli" })).toContain(
 			"farmer login",
 		);
-		expect(sessionRevokeMessage(session)).toContain("The app is signed out");
+		expect(sessionRevokeMessage(session)).toContain(
+			"Signed out on its next request",
+		);
 		expect(sessionRevokeMessage({ ...session, kind: "browser" })).toContain(
-			"browser",
+			"page load",
 		);
 	});
 });

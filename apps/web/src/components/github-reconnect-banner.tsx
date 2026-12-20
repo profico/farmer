@@ -54,8 +54,8 @@ export function GithubReconnectBanner({ orgSlug }: { orgSlug: string }) {
 									Reconnect GitHub to keep logging your commits
 								</p>
 								<p className="text-sm text-muted-foreground">
-									GitHub no longer accepts your connection, so your commits and
-									pull requests are not reaching your time entries.
+									GitHub rejected your connection. Commits and pull requests are
+									not syncing.
 								</p>
 							</div>
 							<Button

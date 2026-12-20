@@ -34,10 +34,10 @@ export default function FilingRulesScreen() {
 				<EmptyState
 					icon="inbox"
 					title="No filing rules"
-					message="When you file a meeting on the web, you can choose to always file it there. That makes a rule."
+					message="No rules yet. Create one when you file a meeting on the web."
 				/>
 			) : (
-				<SettingsSection footer="Meetings are filed as soon as they sync, and blocks as Assemble my day proposes them. A change to a rule does not move the entries it filed before.">
+				<SettingsSection footer="A rule change applies to new entries only.">
 					{rules.data.map((rule) => (
 						<SettingsLink
 							key={rule.id}

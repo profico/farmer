@@ -61,7 +61,7 @@ export const connectGithubInstallation = createServerFn({ method: "POST" })
 		// another tab can have moved that since the page was drawn.
 		if (data.organizationId !== context.ctx.organizationId) {
 			throw new Error(
-				"Your active workspace changed in another tab. Reload this page and confirm again.",
+				"Workspace changed in another tab. Reload and confirm again.",
 			);
 		}
 		const { githubService } = await import("@farmer/core/services");

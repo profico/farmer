@@ -49,11 +49,9 @@ export default function HolidaysScreen() {
 		>
 			<Inset>
 				<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-					Public holidays for this organization's country. They are left out of
-					every target: a working day is Monday to Friday minus these.
-					{canSwitch
-						? " Turn off a holiday that your company does not observe."
-						: ""}
+					Public holidays of the workspace's country. They do not count toward
+					targets.
+					{canSwitch ? " Turn off any you do not observe." : ""}
 				</Text>
 				{year ? (
 					<View
@@ -105,7 +103,7 @@ export default function HolidaysScreen() {
 				<SettingsSection
 					footer={
 						canSwitch
-							? "A holiday that is turned off is a working day in this organization."
+							? "A holiday that is turned off is a working day in this workspace."
 							: undefined
 					}
 				>
@@ -140,7 +138,7 @@ export default function HolidaysScreen() {
 			)}
 			<SettingsSection
 				title="Related"
-				footer="A holiday is not a working day in your schedule. Time off you book yourself is under Absences."
+				footer="Book your own time off under Absences."
 			>
 				<SettingsLink
 					icon="schedule"

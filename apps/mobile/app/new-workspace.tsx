@@ -87,7 +87,7 @@ export default function NewWorkspaceScreen() {
 				autoCapitalize="words"
 				returnKeyType="done"
 				onSubmitEditing={submit}
-				hint="You own the new workspace. Its timezone is the one of this phone. Change it later in the Organization settings."
+				hint="Uses this phone's timezone. Change it under Organization."
 			/>
 			{create.error ? (
 				<ErrorBanner message={messageOf(create.error) ?? ""} />

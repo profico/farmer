@@ -66,7 +66,7 @@ export default function AuditRetentionScreen() {
 				/>
 			) : (
 				<ChoiceSection
-					footer="Older entries are deleted once a day. A shorter period deletes the older entries at the next sweep."
+					footer="Older entries are deleted daily."
 					options={RETENTION_OPTIONS}
 					value={current}
 					disabled={change.isPending}

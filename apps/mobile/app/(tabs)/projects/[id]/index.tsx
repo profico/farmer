@@ -267,7 +267,7 @@ export default function ProjectScreen() {
 								icon="team"
 								tint="blue"
 								title="Team"
-								subtitle="Who may log time here, and who runs the project"
+								subtitle="Members and roles"
 								onPress={() =>
 									router.push({
 										pathname: "/projects/[id]/team",
@@ -302,7 +302,7 @@ export default function ProjectScreen() {
 				) : (
 					<Inset>
 						<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-							{`You are on ${project.name} as a member. Its page, with the entries of everyone and the team, is for the project's team leads and PMs. Your own time on it is on your timesheet and in your reports.`}
+							{`You are a member of ${project.name}. Only team leads and PMs see this page. Your time is on your timesheet and in your reports.`}
 						</Text>
 					</Inset>
 				)}

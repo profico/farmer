@@ -61,7 +61,7 @@ export const railAriaLabel = (
 		? "Your timer was dropped"
 		: view.elsewhere
 			? `A timer is ${state.toLowerCase()} in ${organizationName}`
-			: `Stop the timer — ${figure} on ${taskName}`;
+			: `Stop the timer: ${figure} on ${taskName}`;
 
 export type RailAction = "dismiss" | "stop" | "none";
 

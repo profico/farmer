@@ -59,7 +59,7 @@ export function CalendarNotice({
 				<Text variant="bodyMedium" color={palette.onSecondaryContainer}>
 					Your calendar now says {shortDay(calendar.date)},{" "}
 					{formatHours(calendar.durationSeconds)}. Your entry keeps your values.
-					Take the calendar's values and it follows the calendar again.
+					Use the calendar's values to follow the calendar again.
 				</Text>
 			) : null}
 			<Text variant="bodySmall" color={palette.onSecondaryContainer}>

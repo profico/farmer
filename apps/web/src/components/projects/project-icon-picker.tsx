@@ -252,7 +252,7 @@ export function ProjectIconPicker({
 					{upload.isPending ? "Uploading…" : "Upload an image"}
 				</span>
 				<span className="text-xs text-muted-foreground">
-					PNG, JPEG, GIF, WebP or SVG, up to 1 MB. A square image fits best.
+					PNG, JPEG, GIF, WebP or SVG. Max 1 MB.
 				</span>
 			</button>
 			<input
@@ -341,7 +341,7 @@ export function ProjectIconPicker({
 						type="button"
 						variant="outline"
 						size="sm"
-						title="Uses the first letter of the name."
+						title="First letter of the name"
 						onClick={() => pick(null)}
 					>
 						No icon

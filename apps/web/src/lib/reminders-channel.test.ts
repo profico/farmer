@@ -14,13 +14,13 @@ describe("the status under Send reminders to", () => {
 
 	test("a phone that blocks notifications says Slack is the fallback", () => {
 		const status = appChannelStatus({ relay: true, phones: 1, allowing: 0 });
-		expect(status).toContain("does not allow notifications");
+		expect(status).toContain("Phone notifications are off");
 		expect(status).toContain("Slack");
 	});
 
 	test("no phone says that the app is not signed in", () => {
 		const status = appChannelStatus({ relay: true, phones: 0, allowing: 0 });
-		expect(status).toContain("not signed in");
+		expect(status).toContain("No phone signed in");
 		expect(status).toContain("Slack");
 	});
 });

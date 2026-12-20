@@ -109,8 +109,7 @@ export function CalendarDiffPill({
 					</dd>
 				</dl>
 				<p className="text-xs text-muted-foreground">
-					Your entry keeps your values. Take the calendar's and it follows the
-					calendar again.
+					Use the calendar's values to follow the calendar again.
 				</p>
 				<Button
 					size="sm"
@@ -302,7 +301,7 @@ export function DurationCell({
 		return (
 			<span
 				className="mono mr-auto w-16 shrink-0 border-x border-transparent px-1.5 text-right text-base @md/entries:mt-0.5 @md/entries:mr-0"
-				title="This block fills the rest of the day, so its length follows the day"
+				title="Fills the rest of the day"
 			>
 				{formatClock(seconds)}
 			</span>

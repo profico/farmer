@@ -307,7 +307,7 @@ function MembersSettingsPage() {
 						{!archived && person?.claimPending && (
 							<span
 								className="block text-2xs text-muted-foreground"
-								title="A Harvest import added this person. They can open the workspace once they join it on their first sign-in."
+								title="Added by Harvest import. Joins on first sign-in."
 							>
 								Not joined yet
 							</span>
@@ -517,7 +517,7 @@ function MembersSettingsPage() {
 				eyebrow={<SettingsEyebrow />}
 				title="People"
 				className="shrink-0"
-				lede="Overhead employees get no reminders. Hourly students and contractors have no Expected hours unless you set them. Archived people keep their entries."
+				lede="Overhead: no reminders. Hourly: no expected hours unless set."
 				action={
 					<div className="flex items-center gap-2">
 						<SearchInput
@@ -632,7 +632,7 @@ function MembersSettingsPage() {
 								: `Confirm the address of ${confirmEmail?.name ?? ""}?`}
 						</AlertDialogTitle>
 						<AlertDialogDescription>
-							They have never signed in, and nobody has confirmed their address.
+							Never signed in. Address not confirmed.
 							{confirmEmail?.restore
 								? " Restoring them confirms "
 								: " This confirms "}

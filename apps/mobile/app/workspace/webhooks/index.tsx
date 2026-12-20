@@ -54,7 +54,7 @@ export default function WebhooksScreen() {
 					message="Add one to start sending events."
 				/>
 			) : (
-				<SettingsSection footer="One signed POST per event, with a delivery log. Events can arrive out of order, so dedupe on the event id.">
+				<SettingsSection footer="One signed POST per event. Deduplicate on the event id.">
 					{rows.map((endpoint) => {
 						const health = healthOf(endpoint);
 						const open = () =>

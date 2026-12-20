@@ -114,7 +114,7 @@ export function DayView({
 			if (result.copied === 0) {
 				toast.success(
 					result.skipped > 0
-						? "Already copied — the previous day's entries are all here"
+						? "Already copied"
 						: "Nothing to copy from the previous day",
 				);
 				return;
@@ -297,7 +297,7 @@ export function DayView({
 							}
 						>
 							{sortedEntries.length === 0
-								? "Nothing logged yet. Log your first block of the day"
+								? "Log time"
 								: "Add another entry to this day"}
 						</GhostRow>
 					}

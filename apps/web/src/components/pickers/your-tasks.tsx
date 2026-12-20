@@ -181,8 +181,7 @@ function TaskChips({
 	);
 }
 
-const DESCRIPTION =
-	"Tasks you switch off leave the task list, search included, wherever you log time.";
+const DESCRIPTION = "Switched-off tasks are hidden from every task list.";
 
 /** Preferences → Your tasks. */
 export function YourTasksSection() {
@@ -193,7 +192,7 @@ export function YourTasksSection() {
 	return (
 		<PageSection
 			title="Your tasks"
-			description={`${DESCRIPTION} Edit list, at the bottom of any task list, changes the same thing.`}
+			description={DESCRIPTION}
 			action={
 				<div className="flex shrink-0 items-center gap-2.5">
 					<span className="mono text-sm text-muted-foreground">

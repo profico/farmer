@@ -204,9 +204,7 @@ function RemindersPage() {
 							/>
 						) : (
 							<p className="text-sm text-muted-foreground">
-								The end of the workday comes from each person's own schedule, so
-								it is not limited to {REMINDER_EARLIEST_TIME}–
-								{REMINDER_LATEST_TIME}.
+								Uses each person's schedule.
 							</p>
 						)}
 						<NumberField
@@ -214,7 +212,7 @@ function RemindersPage() {
 							suffix="% of the expected hours"
 							value={draft.logBelowPct}
 							onChange={(logBelowPct) => set({ logBelowPct })}
-							hint="1–100. At 100, anyone short of a full day gets it."
+							hint="1-100"
 						/>
 					</>
 				)}
@@ -224,7 +222,7 @@ function RemindersPage() {
 				key={draftKey(nudgeDraft(settings))}
 				kind="compliance-nudge"
 				title="Slack nudge"
-				description="A Slack message to people behind the month's target by more than the tolerance under Organization. Never on a weekend or a holiday."
+				description="A Slack message to people behind target. Not sent on weekends or holidays."
 				enabled={settings.nudgeEnabled}
 				onEnabledChange={(nudgeEnabled) => save.mutate({ nudgeEnabled })}
 				saved={nudgeDraft(settings)}
@@ -265,7 +263,7 @@ function RemindersPage() {
 				key={draftKey(monthEndDraft(settings))}
 				kind="month-end"
 				title="Month-end reminder"
-				description="A Slack message before the month ends, to log anything still missing."
+				description="A Slack message before the month ends."
 				enabled={settings.monthEndEnabled}
 				onEnabledChange={(monthEndEnabled) => save.mutate({ monthEndEnabled })}
 				saved={monthEndDraft(settings)}
@@ -277,7 +275,7 @@ function RemindersPage() {
 							suffix="working days before the last working day of the month"
 							value={draft.monthEndDaysBefore}
 							onChange={(monthEndDaysBefore) => set({ monthEndDaysBefore })}
-							hint={`0–${MAX_MONTH_END_DAYS_BEFORE}. At 0, it goes out on the last working day itself.`}
+							hint={`0-${MAX_MONTH_END_DAYS_BEFORE}. 0 is the last working day.`}
 						/>
 						<TimeField
 							label="Time"
@@ -292,7 +290,7 @@ function RemindersPage() {
 							}
 						>
 							<span className="text-sm text-muted-foreground">
-								Behind means below the Slack nudge's percentage.
+								Behind: below the Slack nudge percentage
 							</span>
 						</ConditionRow>
 						<MemberTypesField
@@ -307,7 +305,7 @@ function RemindersPage() {
 				key={draftKey(digestDraft(settings))}
 				kind="admin-digest"
 				title="Admin digest"
-				description="A weekly Slack summary to every admin: who has logged nothing, and who is behind pace."
+				description="A weekly Slack summary to admins of people who logged nothing or are behind."
 				enabled={settings.digestEnabled}
 				onEnabledChange={(digestEnabled) => save.mutate({ digestEnabled })}
 				saved={digestDraft(settings)}
@@ -593,7 +591,7 @@ function MemberTypesField({
 	onChange: (types: ReminderSettings["nudgeMemberTypes"]) => void;
 }) {
 	return (
-		<FieldRow label="Who" hint="Overhead employees never get it.">
+		<FieldRow label="Who" hint="Not sent to overhead employees.">
 			<PillToggleGroup
 				items={MEMBER_TYPE_ITEMS}
 				selectedIds={value}
@@ -644,8 +642,7 @@ function PreviewDialog({ kind, title }: { kind: ReminderKind; title: string }) {
 				<DialogHeader>
 					<DialogTitle>{title}: who gets it</DialogTitle>
 					<DialogDescription>
-						By the saved settings. The preview ignores the time of day and what
-						already went out.
+						Uses the saved settings. Ignores the time of day and past sends.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="flex items-center gap-2">

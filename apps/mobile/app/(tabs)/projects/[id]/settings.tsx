@@ -159,7 +159,7 @@ function SettingsForm({ project }: { project: ProjectDetail }) {
 			</Inset>
 			<SettingsSection
 				title="Access"
-				footer="Everyone in the organization can log time here, on the team or not. Nobody gains a role from it."
+				footer="Everyone in the workspace can log time here."
 			>
 				<SettingsSwitch
 					title="Open to everyone"
@@ -179,7 +179,7 @@ function SettingsForm({ project }: { project: ProjectDetail }) {
 			{access.isAdmin ? (
 				<SettingsSection
 					title="GitHub"
-					footer="The commits and pull requests of a linked repository can go on the time entries of this project."
+					footer="Show commits and pull requests of linked repositories."
 				>
 					<SettingsLink
 						icon="link"
@@ -198,8 +198,8 @@ function SettingsForm({ project }: { project: ProjectDetail }) {
 				title={archived ? "Restore" : "Archive"}
 				footer={
 					archived
-						? 'Restoring puts the project back in the pickers and in "Active projects only".'
-						: 'Archiving hides the project from the pickers and from "Active projects only". Nothing is deleted; its history stays in every report, and it can be restored at any time.'
+						? "Restoring shows the project in pickers again."
+						: "Archiving hides the project from pickers. Entries stay in reports. You can restore it."
 				}
 			>
 				<SettingsLink

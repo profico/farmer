@@ -44,8 +44,7 @@ export default function ExportAuditSheet() {
 	return <ExportForm today={whoami.data.today} />;
 }
 
-const RANGE_FOOTER =
-	"At most a year. The file holds at most 10,000 rows. The export is recorded in the log.";
+const RANGE_FOOTER = "Max one year and 10,000 rows. The export is logged.";
 
 function ExportForm({ today }: { today: string }) {
 	const palette = usePalette();

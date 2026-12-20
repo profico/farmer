@@ -270,7 +270,7 @@ export function HarvestReview({
 						{review.negativeRows.length > 0 && (
 							<SettingRow
 								title={`${count(review.negativeRows.length)} rows with negative hours`}
-								description="Harvest keeps a correction as a negative row. Subtract takes its hours off the row of the same person, day, project and task. Leave them out imports the other rows as they are."
+								description="Harvest stores corrections as negative rows. Subtract takes them off the matching row. Leave them out skips them."
 								action={
 									<Choice
 										className="w-72"
@@ -366,7 +366,7 @@ export function HarvestReview({
 				<SettingList>
 					<SettingRow
 						title="Cutoff date"
-						description="Work before this day comes from Harvest. From this day on, people log their work here. Absence comes from Harvest on every date."
+						description="Work before this day comes from Harvest. Absence always comes from Harvest."
 						action={
 							<DatePicker
 								aria-label="Cutoff date"
@@ -380,7 +380,7 @@ export function HarvestReview({
 					/>
 					<SettingRow
 						title="Email domain"
-						description="Domain for people without an email in Harvest, for example example.org. Leave empty to skip the guess: you then type an address for each of them."
+						description="Domain for people with no email in Harvest, e.g. example.org. Leave empty to type each address."
 						action={
 							<Input
 								aria-label="Email domain"
@@ -398,7 +398,7 @@ export function HarvestReview({
 					/>
 					<SettingRow
 						title="Days with work in both"
-						description="A day where Harvest has work for a person, and this app has work for the same person too. You can change each day on the Time tab."
+						description="Days with work in Harvest and here. Change each day on the Time page."
 						action={
 							<Choice
 								className="w-52"
@@ -416,7 +416,7 @@ export function HarvestReview({
 					{review.secondImport.removedDays.length > 0 && (
 						<SettingRow
 							title="This file is a full export"
-							description={`${count(review.secondImport.removedDays.length)} days that an earlier import brought in are not in this file. Turn this on only when the file is a full export: the import then deletes those days.`}
+							description={`${count(review.secondImport.removedDays.length)} days from an earlier import are not in this file. Turn on only for a full export. The import deletes those days.`}
 							action={
 								<Switch
 									aria-label="This file is a full export"
@@ -487,12 +487,10 @@ export function HarvestReview({
 				{tab === "people" && (
 					<>
 						<p className="mb-4 max-w-[68ch] text-sm text-muted-foreground">
-							A new person with an address from the Harvest people list, or an
-							address you type here, can sign in with Google at once. A guessed
-							address stays unconfirmed: that person can sign in only after an
-							admin confirms it on the People page. On an instance with more
-							than one workspace, each imported person must accept before they
-							can open the workspace. Their hours are imported at once.
+							A new person with a listed or typed address can sign in with
+							Google. A guessed address stays unconfirmed until an admin
+							confirms it on the People page. With several workspaces, each
+							person must accept first. Their hours are imported at once.
 						</p>
 						<Table>
 							<TableHeader>
@@ -971,28 +969,21 @@ export function HarvestReview({
 								<Table>
 									<TableBody>
 										<TableRow>
-											<TableCell>
-												Changed in Harvest: the import replaces them
-											</TableCell>
+											<TableCell>Changed in Harvest (replaced)</TableCell>
 											<TableCell className="mono text-right">
 												{count(review.secondImport.changedDays.length)}
 											</TableCell>
 										</TableRow>
 										<TableRow>
-											<TableCell>
-												Changed in Harvest and edited here: the import keeps
-												them
-											</TableCell>
+											<TableCell>Changed in both (kept)</TableCell>
 											<TableCell className="mono text-right">
 												{count(review.secondImport.keptDays.length)}
 											</TableCell>
 										</TableRow>
 										<TableRow>
 											<TableCell>
-												Not in this file:{" "}
-												{choices.confirmFullExport
-													? "the import deletes them"
-													: "the import keeps them"}
+												Not in this file{" "}
+												{choices.confirmFullExport ? "(deleted)" : "(kept)"}
 											</TableCell>
 											<TableCell className="mono text-right">
 												{count(review.secondImport.removedDays.length)}

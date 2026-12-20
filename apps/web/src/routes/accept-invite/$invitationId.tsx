@@ -77,7 +77,7 @@ function AcceptInvitePage() {
 		});
 	};
 
-	const orgName = org ?? "the organization";
+	const orgName = org ?? "the workspace";
 	const who = session
 		? { label: "Signed in as", value: session.user.email }
 		: email

@@ -26,11 +26,11 @@ const entries = (count: number) =>
 export const copyDayMessage = (result: CopyResult) => {
 	if (result.copied === 0) {
 		return result.skipped > 0
-			? "The entries of the day before are already here."
+			? "The day before is copied already."
 			: "The day before has nothing to copy.";
 	}
 	return result.skipped > 0
-		? `Copied ${entries(result.copied)}. ${result.skipped} were already here.`
+		? `Copied ${entries(result.copied)}. ${result.skipped} skipped.`
 		: `Copied ${entries(result.copied)}.`;
 };
 

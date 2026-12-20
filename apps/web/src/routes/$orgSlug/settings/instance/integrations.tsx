@@ -33,7 +33,7 @@ function IntegrationSettingsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Integration apps"
-				lede="The GitHub apps and the Slack app that every workspace on this deployment connects through. Each workspace still connects its own account."
+				lede="GitHub and Slack apps shared by all workspaces."
 			/>
 
 			<InstanceSettingsForm section="integrations" />

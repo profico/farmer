@@ -224,8 +224,7 @@ export default function UnfiledSheet() {
 				) : (
 					<>
 						<Text variant="bodyMedium" color={palette.onSurfaceVariant}>
-							Tick the entries that belong to one project, pick the project and
-							file them together. Change the task only when it is wrong.
+							Tick entries, pick a project, then file.
 						</Text>
 						<View
 							style={{
@@ -275,7 +274,7 @@ export default function UnfiledSheet() {
 						) : null}
 						<SwitchRow
 							title="Always file these here"
-							description="File the next meetings with the same title to this project. You can change this in your preferences."
+							description="File meetings with the same title here."
 							value={remember}
 							onValueChange={setRemember}
 						/>

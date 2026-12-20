@@ -201,7 +201,7 @@ function SignInMethodsSection() {
 	return (
 		<PageSection
 			title="Sign-in methods"
-			description="Applies to your account in every workspace."
+			description="Applies to all workspaces."
 		>
 			<SettingList>
 				{methods.hasPassword ? (
@@ -334,9 +334,9 @@ function SessionRow({ session }: { session: MySession }) {
 								<AlertDialogTitle>Sign out {session.label}?</AlertDialogTitle>
 								<AlertDialogDescription>
 									{session.kind === "cli"
-										? "The terminal is signed out at its next command, and it asks you to run farmer login again."
+										? "Signed out at its next command. Run farmer login again."
 										: session.kind === "mobile"
-											? "The app is signed out the next time it asks the server for data, and it asks you to sign in again."
+											? "Signed out on its next request. Sign in again."
 											: "That browser is signed out the next time it loads a page."}
 								</AlertDialogDescription>
 							</AlertDialogHeader>
@@ -377,7 +377,7 @@ function SignedInDevicesSection() {
 	return (
 		<PageSection
 			title="Signed-in devices"
-			description="Every browser, terminal and phone signed in to your account, in every workspace."
+			description="Browsers, terminals and phones signed in."
 		>
 			<SettingList>
 				{sessions.map((session) => (
@@ -500,11 +500,7 @@ function ColorsRow() {
 	);
 
 	return (
-		<SettingBlock
-			labelId="colors-label"
-			title="Colors"
-			description="Custom builds the whole palette from one color."
-		>
+		<SettingBlock labelId="colors-label" title="Colors">
 			{supported ? (
 				<div
 					role="radiogroup"
@@ -528,8 +524,7 @@ function ColorsRow() {
 				</div>
 			) : (
 				<p className="text-sm text-muted-foreground">
-					This browser cannot draw a custom palette. Farmer stays on Vanilla
-					here.
+					This browser does not support a custom palette.
 				</p>
 			)}
 		</SettingBlock>
@@ -617,11 +612,7 @@ function FontRow() {
 function ScaleRow() {
 	const [scale, setScale] = useScale();
 	return (
-		<SettingBlock
-			labelId="scale-label"
-			title="Scale"
-			description="A large scale can switch a narrow window to the phone layout."
-		>
+		<SettingBlock labelId="scale-label" title="Scale">
 			<div role="radiogroup" aria-labelledby="scale-label">
 				<RadioChips
 					name="scale"

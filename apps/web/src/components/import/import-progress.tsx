@@ -75,8 +75,8 @@ export function ImportProgress({
 					<div className="mt-8 max-w-[68ch] text-sm">
 						<p>
 							{state.invited.length === 1
-								? "1 person already has an account on this instance, so they got an invitation instead of being added:"
-								: `${count(state.invited.length)} people already have an account on this instance, so they got an invitation instead of being added:`}
+								? "1 person already has an account. They got an invitation:"
+								: `${count(state.invited.length)} people already have an account. They got an invitation:`}
 						</p>
 						<ul className="mt-2 list-disc pl-5 text-muted-foreground">
 							{state.invited.map((email) => (
@@ -86,11 +86,8 @@ export function ImportProgress({
 							))}
 						</ul>
 						<p className="mt-2 text-muted-foreground">
-							Their hours are imported. They join this workspace when they
-							accept, and until then they are not on the People page. Undo
-							cancels an invitation that nobody accepted yet. An invitation
-							expires after 48 hours; to send a new one, invite the address
-							again from the People page.
+							Their hours are imported. They join when they accept. Invitations
+							expire after 48 hours. Undo cancels open invitations.
 						</p>
 					</div>
 				)}
@@ -118,9 +115,8 @@ export function ImportProgress({
 				className="mt-3 block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-moz-progress-bar]:transition-[width] [&::-moz-progress-bar]:duration-(--dur-slow) [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-[width] [&::-webkit-progress-value]:duration-(--dur-slow)"
 			/>
 			<p className="mt-3 max-w-[68ch] text-sm text-muted-foreground">
-				{count(state.inserted)} entries added so far. Keep this tab open. If it
-				closes, drop the same files again: the import skips the rows that it
-				already added.
+				{count(state.inserted)} entries added. Keep this tab open. If it closes,
+				drop the same files again. Added rows are skipped.
 			</p>
 			{state.status === "failed" && (
 				<div className="mt-5 flex flex-col items-start gap-3 rounded-md bg-destructive/8 px-4 py-3">

@@ -87,7 +87,7 @@ function PreviewBody({
 		>
 			<ChoiceSection
 				title="Reminder"
-				footer="By the saved settings. The preview ignores the time of day and what already went out."
+				footer="Uses the saved settings. Ignores the time of day and past sends."
 				options={KINDS}
 				value={kind}
 				onChange={onKind}

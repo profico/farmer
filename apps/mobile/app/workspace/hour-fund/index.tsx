@@ -71,7 +71,7 @@ function HourFundYear() {
 		confirmAction({
 			title: `Prefill ${year}?`,
 			message:
-				"Each month with no fund gets the Mon-Fri days that are not public holidays, at 8 hours each. A month that has a fund keeps it. The legal fund sometimes differs, so check the numbers.",
+				"Fills each empty month with Mon-Fri minus public holidays at 8 hours a day. Check the legal figures.",
 			action: "Prefill",
 			onConfirm: () =>
 				prefill.mutate(
@@ -126,7 +126,7 @@ function HourFundYear() {
 					<ErrorState error={fund.error} onRetry={() => void fund.refetch()} />
 				) : (
 					<>
-						<SettingsSection footer="The official number of working hours in each month. It is the denominator of everyone's expected hours, so a month left blank shows no expected figure.">
+						<SettingsSection footer="Official working hours per month. A blank month has no expected hours.">
 							{MONTHS.map((label, index) => {
 								const seconds = byMonth.get(index + 1);
 								const value =
@@ -166,7 +166,7 @@ function HourFundYear() {
 								);
 							})}
 						</SettingsSection>
-						<SettingsSection footer="Prefilling counts Mon-Fri days that are not public holidays and multiplies by 8. A month that has a fund keeps it.">
+						<SettingsSection>
 							<ActionRow
 								label="Prefill the year"
 								icon="refresh"

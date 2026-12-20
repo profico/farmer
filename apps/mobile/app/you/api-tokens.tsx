@@ -18,7 +18,7 @@ import { ListSkeleton, YouScreen } from "../../src/you/components/you-screen";
 
 const TITLE = "API tokens";
 const EXPLANATION =
-	"For a script or a scheduled job that calls the Farmer API. A token acts as you, so it sees what you see. Tokens belong to your account, and the list is the same in every workspace.";
+	"For scripts that call the Farmer API. A token acts as you. Same list in every workspace.";
 
 /**
  * The tokens of the account, as Preferences on the web lists them. The list
@@ -56,7 +56,7 @@ export default function ApiTokensScreen() {
 	const confirmRevoke = (token: PersonalToken) =>
 		showDialog(
 			`Revoke ${token.name}?`,
-			"The next request made with this token is refused. You cannot undo this: a script that uses it needs a new token.",
+			"Requests with this token are refused. This cannot be undone.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -113,10 +113,7 @@ export default function ApiTokensScreen() {
 					))}
 				</SettingsSection>
 			)}
-			<SettingsSection
-				title="Related"
-				footer="The terminals, browsers and phones that signed in to your account."
-			>
+			<SettingsSection title="Related">
 				<SettingsLink
 					icon="devices"
 					tint="gray"

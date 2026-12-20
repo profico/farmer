@@ -112,8 +112,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 				after={<ErrorRef value={errorRef} />}
 			>
 				<p className="text-sm text-muted-foreground">
-					The server had a problem. Your time entries are safe. If it keeps
-					happening, send the ref below to your administrator.
+					Server error. Your time entries are safe. If it repeats, send the ref
+					below to your administrator.
 				</p>
 				{import.meta.env.DEV && message && (
 					<pre className="mt-2 overflow-x-auto font-mono text-xs text-muted-foreground">

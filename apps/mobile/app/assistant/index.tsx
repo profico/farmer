@@ -186,7 +186,7 @@ export default function AssistantThreadsScreen() {
 								<EmptyState
 									icon="assistant"
 									title="No conversations yet"
-									message="Ask about your tracked time, or ask the assistant to log more of it. It shows you every change first."
+									message="Ask about your time or log time. You approve each change."
 									action={
 										<ActionButton
 											label="Start a conversation"

@@ -82,7 +82,7 @@ const ERRORS = new Map<string, SignInFailure>([
 		{
 			title: "Registration is closed",
 			fallback:
-				"This instance does not accept new accounts. Ask an administrator to invite you, then sign in with the address the invitation was sent to.",
+				"This instance does not accept new accounts. Ask an admin to invite you.",
 		},
 	],
 	[
@@ -90,7 +90,7 @@ const ERRORS = new Map<string, SignInFailure>([
 		{
 			title: "You need an invitation",
 			fallback:
-				"This workspace is invite-only. Sign in with the account the invitation was sent to, or ask an admin to invite you.",
+				"This workspace is invite-only. Sign in with the invited email, or ask an admin.",
 		},
 	],
 	// better-auth's own code: the email has an account here, and the account
@@ -101,7 +101,7 @@ const ERRORS = new Map<string, SignInFailure>([
 		{
 			title: "Connect this provider first",
 			fallback:
-				"This email already has an account here, and the account is not connected to this provider. Sign in the way you did before, then connect the provider under Sign-in methods, in Preferences.",
+				"This email has an account without this provider. Sign in as before, then connect it in Settings, Preferences.",
 		},
 	],
 	// The admin plugin's code: its session hook refuses a banned account. Its
@@ -125,8 +125,7 @@ const ERROR_ICONS = new Map<string, Icon>([
 
 const GENERIC_ERROR: SignInFailure = {
 	title: "Couldn't sign you in",
-	fallback:
-		"The provider didn't complete the sign-in. Try again, and if it keeps happening ask an admin to check the sign-in configuration.",
+	fallback: "The provider did not complete sign-in. Try again or ask an admin.",
 };
 
 /**
@@ -344,19 +343,16 @@ function PasswordSignInView({
 						</>
 					}
 				>
-					No account exists yet. This first account administers the instance.
-					Sign-in providers and invitations come after.
+					No account exists yet. The first account administers the instance.
 				</AuthHead>
 			) : notConfigured ? (
 				<AuthHead icon={GearSixIcon} title="Sign-in is not configured yet">
-					This instance has no sign-in provider. The administrator signs in with
-					a password and adds Google or an OpenID Connect provider under
-					<MenuPath steps={["Settings", "Infrastructure"]} />.
+					No sign-in provider. The administrator signs in with a password and
+					adds one under <MenuPath steps={["Settings", "Infrastructure"]} />.
 				</AuthHead>
 			) : (
 				<AuthHead back={back} title="Administrator sign-in">
-					For the instance administrator. Everyone else signs in with a
-					provider.
+					For the instance administrator.
 				</AuthHead>
 			)}
 			<PasswordForm
@@ -378,8 +374,7 @@ function NotConfiguredView({ config }: { config: AppConfig }) {
 	return (
 		<AuthSplitPanel brand={config.org}>
 			<AuthHead icon={GearSixIcon} title="Sign-in is not configured yet">
-				This instance has no sign-in provider. Ask the person who runs this
-				instance to add one.
+				No sign-in provider. Ask the instance administrator.
 			</AuthHead>
 		</AuthSplitPanel>
 	);
@@ -408,8 +403,7 @@ function SignInChooserView({
 						</>
 					}
 				>
-					Create the first account. It administers this instance: it adds the
-					sign-in providers, email and storage.
+					Create the first account. It administers the instance.
 				</AuthHead>
 			) : (
 				<AuthHead title="Welcome back">

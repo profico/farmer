@@ -39,8 +39,7 @@ export function AbsenceIoRedirectPanel({ onSkip }: { onSkip: () => void }) {
 					Time off is booked in absence.io
 				</p>
 				<p className="max-w-sm text-sm text-muted-foreground">
-					Your workspace syncs with absence.io. Vacation, sick leave and paid
-					leave show up here by themselves.
+					Synced from absence.io.
 				</p>
 			</div>
 			<div className="grid justify-items-center gap-1">
@@ -54,7 +53,7 @@ export function AbsenceIoRedirectPanel({ onSkip }: { onSkip: () => void }) {
 					<ArrowSquareOutIcon className="size-4" />
 				</a>
 				<Button variant="ghost" size="sm" onClick={onSkip}>
-					I only want to add it to Farmer
+					Add in Farmer only
 				</Button>
 			</div>
 		</div>

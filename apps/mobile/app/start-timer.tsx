@@ -78,7 +78,7 @@ export default function StartTimerSheet() {
 				loose
 				footer={
 					tooLong ??
-					"Time you worked before you started the timer. It counts towards your timer limit."
+					"Time worked before the timer started. Counts toward the limit."
 				}
 				footerError={tooLong !== null}
 			>
@@ -89,7 +89,7 @@ export default function StartTimerSheet() {
 				/>
 			</FormSection>
 			<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-				Nothing is logged until you stop the timer and save the time.
+				Time is logged when you stop the timer.
 			</Text>
 		</Sheet>
 	);

@@ -108,8 +108,8 @@ export function UnfiledEntriesBanner({
 								<p className="text-base font-medium">{headline}</p>
 								<p className="text-sm text-muted-foreground">
 									{allMeetings
-										? `${formatHoursShort(seconds)} synced from Google Calendar. Add each meeting to its project so the time shows up in reports.`
-										: `${formatHoursShort(seconds)} of your time isn't on any project yet, so it's missing from reports.`}
+										? `${formatHoursShort(seconds)} from Google Calendar. Add each meeting to a project.`
+										: `${formatHoursShort(seconds)} has no project. It is missing from reports.`}
 								</p>
 							</div>
 							<Button size="sm" onClick={() => setOpen(true)}>
@@ -308,7 +308,7 @@ function FileEntriesDialog({
 				// "remembered 3" after ticking four groups is information, not a bug.
 				toast.success(
 					remembered > 0
-						? `Filed ${filed} ${filed === 1 ? "entry" : "entries"} · will file ${remembered} ${remembered === 1 ? "meeting" : "meetings"} here from now on`
+						? `Filed ${filed} ${filed === 1 ? "entry" : "entries"}. Future meetings go here too.`
 						: `Filed ${filed} ${filed === 1 ? "entry" : "entries"}`,
 				);
 			}
@@ -385,7 +385,7 @@ function FileEntriesDialog({
 			}
 			const count = removed.length;
 			const message = allMeetings
-				? `Removed ${count} ${count === 1 ? "meeting" : "meetings"} · the calendar won't bring ${count === 1 ? "it" : "them"} back`
+				? `Removed ${count} ${count === 1 ? "meeting" : "meetings"}`
 				: `Removed ${count} ${count === 1 ? "entry" : "entries"}`;
 			toast.success(
 				message,
@@ -667,7 +667,7 @@ function RemoveButton({
 			size={size}
 			disabled={disabled}
 			aria-label={`Remove ${what}`}
-			title="Didn't happen? Remove it from the timesheet. The calendar won't bring it back, but you can undo."
+			title="Remove from the timesheet"
 			className="shrink-0 text-muted-foreground hover:text-destructive"
 			onClick={onClick}
 		>

@@ -113,11 +113,8 @@ export function TeamLeadPeopleDialog({
 				<DialogHeader>
 					<DialogTitle>{lead.name}'s people</DialogTitle>
 					<DialogDescription>
-						{lead.name} sees everything about the people ticked here — their
-						time on every project, their Tracking status, their time off — and
-						runs any project where they hold a Team Lead assignment as a PM. A
-						plain Member assignment stays a Member. A person can be on several
-						leads' lists.
+						{lead.name} sees the time, Tracking status and time off of the
+						people picked here. A Team Lead also runs their projects as PM.
 					</DialogDescription>
 				</DialogHeader>
 				<SearchInput
@@ -154,7 +151,7 @@ export function TeamLeadPeopleDialog({
 				<DialogFooter>
 					<span className="mr-auto self-center text-sm text-muted-foreground">
 						{picked.size === 0
-							? "Nobody — not a Team Lead"
+							? "None"
 							: `${picked.size} ${picked.size === 1 ? "person" : "people"}`}
 					</span>
 					<Button

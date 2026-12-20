@@ -214,9 +214,7 @@ function AskForm({
 		>
 			<DialogHeader>
 				<DialogTitle>Ask the assistant</DialogTitle>
-				<DialogDescription>
-					It starts a new chat. The answer keeps going if you leave this page.
-				</DialogDescription>
+				<DialogDescription>Starts a new chat.</DialogDescription>
 			</DialogHeader>
 			{sentence && chip && (
 				<div className="flex w-fit max-w-full items-center gap-1 rounded-control bg-inset py-1 pr-1 pl-2.5 text-sm text-ink-2">

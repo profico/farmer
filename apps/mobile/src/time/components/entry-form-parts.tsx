@@ -15,10 +15,9 @@ import { MeetingPicker } from "./meeting-picker";
 import { SwitchRow } from "./switch-row";
 import { WeekdayChips } from "./weekday-chips";
 
-const FILL_NOTE =
-	"This block fills the rest of the day: your working hours, less everything else logged on the day. Its time follows the day.";
+const FILL_NOTE = "Fills the rest of your working hours on this day.";
 const REQUIRED_NOTE = "This task needs a note.";
-const NOTE_HINT = "Most tasks need a note. Time off and breaks do not.";
+const NOTE_HINT = "Required for most tasks.";
 
 type DayPartProps = {
 	repeats: boolean;
@@ -35,11 +34,7 @@ function dayPart({ repeats, dayLocked, date, today, onChange }: DayPartProps) {
 	return (
 		<FormPart
 			label={label}
-			footer={
-				dayLocked
-					? "Its GitHub activity keeps this entry on this day."
-					: undefined
-			}
+			footer={dayLocked ? "Day set by GitHub activity" : undefined}
 		>
 			<DayStepper
 				label={label}
@@ -91,8 +86,8 @@ function timePart({
 					title="Rest of the day"
 					description={
 						dayHasFill
-							? "This day already has a rest-of-day block. Change that one."
-							: "Fill what is left of your working hours on this day."
+							? "This day has a rest-of-day block already."
+							: "Fill the rest of your working hours."
 					}
 					value={isFill}
 					onValueChange={onFill}
@@ -263,9 +258,7 @@ export function RepeatDetails({
 			) : null}
 			<SwitchRow
 				title="Stop on a day"
-				description={
-					until ? undefined : "With no last day, it repeats until you stop it."
-				}
+				description={until ? undefined : "Repeats until you stop it."}
 				value={until !== null}
 				onValueChange={(on) => onUntil(on ? addDays(date, 28) : null)}
 			/>
@@ -312,7 +305,7 @@ export function MoreOptions({
 					{showRepeat ? (
 						<SwitchRow
 							title="Repeat"
-							description="Log this every week on the days you pick. This makes a recurring block, not an entry."
+							description="Repeats weekly on the days you pick."
 							value={repeating}
 							onValueChange={onRepeating}
 						/>

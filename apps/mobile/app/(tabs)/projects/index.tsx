@@ -145,8 +145,8 @@ export default function ProjectsScreen() {
 					message={
 						access.canManageProjects
 							? noClients
-								? "Every project belongs to a client. Create a client first, then come back to add a project."
-								: "Create your first project to start tracking time against it."
+								? "Create a client first."
+								: "Create your first project."
 							: // A member sees only the projects they are on and the
 								// projects open to the whole organization.
 								"You are not on a project yet. Ask an admin or a project manager to add you to one."

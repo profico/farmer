@@ -190,7 +190,7 @@ function TaskList() {
 									title={`${TASK_GROUP_LABELS[group]} (${rows.length})`}
 									footer={
 										group === TASK_GROUPS[0]
-											? "One global list for the whole company. Built-in tasks cannot be changed. Archiving a task keeps its entries."
+											? "One list for all projects. Built-in tasks cannot be changed."
 											: undefined
 									}
 								>

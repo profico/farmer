@@ -143,7 +143,7 @@ function RecurringBlocksPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Recurring blocks"
-				lede="Blocks that log themselves, such as a daily break."
+				lede="Blocks added automatically, such as a daily break."
 				action={
 					<div className="flex items-center gap-2">
 						<SearchInput

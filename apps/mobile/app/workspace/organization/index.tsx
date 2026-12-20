@@ -65,7 +65,7 @@ export default function OrganizationScreen() {
 					<EmptyState
 						icon="organization"
 						title="Admins only"
-						message="Only an admin can change the organization."
+						message="Only an admin can change the workspace."
 					/>
 				</Screen>
 			</>
@@ -193,7 +193,7 @@ function OrganizationForm({
 					maxLength={NAME_MAX_LENGTH}
 					placeholder="Acme Inc."
 					returnKeyType="done"
-					hint="The display name of the organization, shown in the switcher."
+					hint="Shown in the switcher."
 				/>
 				{Platform.OS === "ios" ? null : (
 					<View style={{ alignItems: "flex-end" }}>
@@ -208,7 +208,7 @@ function OrganizationForm({
 
 			<SettingsSection
 				title="Country"
-				footer="Decides the public holidays of the organization. Change it on the web."
+				footer="Sets the public holidays. Change it on the web."
 			>
 				<SettingsValue
 					icon="holiday"
@@ -219,7 +219,7 @@ function OrganizationForm({
 
 			<SettingsSection
 				title="Timezone"
-				footer="Decides which day an entry or a synced meeting falls on, the meeting times shown, and when today starts."
+				footer="Sets entry days, meeting times and when today starts."
 			>
 				<SettingsLink
 					icon="schedule"
@@ -231,7 +231,7 @@ function OrganizationForm({
 
 			<ChoiceSection
 				title="Week starts on"
-				footer="The first day of every week in this organization: the timesheet, the home page, week reports, date pickers and the CLI."
+				footer="First day of the week everywhere in Farmer."
 				options={WEEK_START_OPTIONS}
 				value={weekStart}
 				disabled={update.isPending}
@@ -293,8 +293,8 @@ function OrganizationForm({
 						}
 						hint={
 							uploads
-								? "The logo of the organization. Upload an image, or enter a public image address (SVG or PNG work best). Leave it empty to use the organization initials."
-								: "A public image address (SVG or PNG work best). Leave it empty to use the organization initials."
+								? "Upload an image or enter a public image address. Empty uses the initials."
+								: "A public image address. Empty uses the initials."
 						}
 					/>
 				)}
@@ -427,7 +427,7 @@ function PolicyForm({ policy }: { policy: OrgPolicy }) {
 							? null
 							: `Enter a whole number from 0 to ${TOLERANCE_MAX}.`
 					}
-					hint="How far below the target so far a person can be and still count as only slightly behind. Past it, the person is behind, on the Tracking report and in every reminder. The target is the hour fund of the month, spread over its working days (8 h each, without public holidays). The total of a person is work plus time off."
+					hint="How far below target counts as behind. Time off counts toward the target."
 				/>
 				{Platform.OS === "ios" ? null : (
 					<View style={{ alignItems: "flex-end" }}>
@@ -442,7 +442,7 @@ function PolicyForm({ policy }: { policy: OrgPolicy }) {
 
 			<SettingsSection
 				title="Automation lock"
-				footer="The last day that the sync engines may not change. Recurring blocks, calendar meetings and commit blocks stop at this day, so a month that you closed cannot get more hours. People can still edit their own entries in those months: the lock stops only the automations."
+				footer="Automations add no entries up to this date. People can still edit their own entries."
 			>
 				<PickerRow
 					title="Locked through"

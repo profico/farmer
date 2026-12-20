@@ -15,7 +15,7 @@ export function useTaskArchive() {
 		confirmDestructive({
 			title: `Archive ${task.name}?`,
 			message:
-				"The task leaves the task list. Its entries keep it. You can restore it later.",
+				"Hidden from the task list. Entries keep it. You can restore it.",
 			action: "Archive",
 			onConfirm: () =>
 				archive.mutate(
@@ -30,8 +30,7 @@ export function useTaskArchive() {
 	const confirmRestore = (task: { id: string; name: string }) =>
 		confirmAction({
 			title: `Restore ${task.name}?`,
-			message:
-				"The task keeps its id, so its entries come back attached to it.",
+			message: "The task returns with its entries.",
 			action: "Restore",
 			onConfirm: () =>
 				archive.mutate(
@@ -74,7 +73,7 @@ export function useClientArchive() {
 		confirmDestructive({
 			title: `Archive ${client.name}?`,
 			message:
-				"An archived client is hidden from the project lists. You can restore it later. A client with an active project cannot be archived.",
+				"Hidden from project lists. You can restore it. A client with an active project cannot be archived.",
 			action: "Archive",
 			onConfirm: () => set(client.id, true, onDone),
 		});

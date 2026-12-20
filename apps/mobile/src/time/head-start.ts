@@ -18,8 +18,8 @@ export const headStartLimit = (capSeconds: number | undefined) =>
 export const headStartError = (seconds: number, limit: number) => {
 	if (seconds <= 0 || seconds < limit) return null;
 	return limit >= MAX_DAY_SECONDS
-		? "A head start must be shorter than a day."
-		: `A head start must be shorter than your timer limit of ${formatHours(limit)}.`;
+		? "Must be shorter than a day."
+		: `Must be shorter than the timer limit of ${formatHours(limit)}.`;
 };
 
 /** The last step under the limit. */

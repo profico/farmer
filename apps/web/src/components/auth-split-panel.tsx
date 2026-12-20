@@ -90,7 +90,7 @@ export function AuthSplitPanel({
 							</p>
 						) : (
 							<p className="fm-auth-tagline">
-								Every hour, accounted for — <em>without the friction.</em>
+								Time tracking <em>without the friction.</em>
 							</p>
 						)}
 						{brand ? (

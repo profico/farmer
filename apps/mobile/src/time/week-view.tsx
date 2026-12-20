@@ -530,7 +530,7 @@ export function WeekView({
 		}
 		showDialog(
 			`Remove ${row.heading}?`,
-			`This deletes ${formatHours(rowSeconds(row, days))} of this week's time in the row.`,
+			`This deletes ${formatHours(rowSeconds(row, days))} from this week.`,
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -586,7 +586,7 @@ export function WeekView({
 				<EmptyState
 					icon="calendar"
 					title="Nothing logged this week"
-					message="Add a row to start filling it in, or copy the week before."
+					message="Add a row, or copy the week before."
 				/>
 			) : (
 				// The rows of the week are a segmented list on Android: 2dp apart.

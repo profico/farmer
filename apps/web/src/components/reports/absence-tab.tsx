@@ -395,8 +395,7 @@ function AbsenceRows({
 				<span className="font-medium text-foreground">
 					How it's calculated.
 				</span>{" "}
-				Time-off entries only. Days = hours ÷ {workingDaySeconds / 3600}. If
-				this disagrees with the books, someone did not log their time off.
+				Time off entries only. Days = hours ÷ {workingDaySeconds / 3600}.
 			</p>
 		</>
 	);

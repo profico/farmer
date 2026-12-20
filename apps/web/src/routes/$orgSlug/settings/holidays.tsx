@@ -146,9 +146,9 @@ function HolidaysSettingsPage() {
 				title="Holidays"
 				lede={
 					<>
-						Public holidays for this organization's country. They are left out
-						of every target: a working day is Monday to Friday minus these.
-						{canToggle && " Turn off any your company doesn't observe."}
+						Public holidays of the workspace's country. They do not count toward
+						targets.
+						{canToggle && " Turn off any you do not observe."}
 					</>
 				}
 				/* The year is the page's subject, so it is set as a figure — mono,

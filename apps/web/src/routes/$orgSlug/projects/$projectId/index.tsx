@@ -109,9 +109,8 @@ function ProjectPage() {
 
 			{!access.canView ? (
 				<p className="max-w-[62ch] text-base text-muted-foreground">
-					You're on {project.name} as a member. Its page — everyone's entries
-					and the team — is for the project's team leads and PMs. Your own time
-					on it is on your timesheet and in your reports.
+					You are a member of {project.name}. Only team leads and PMs see this
+					page. Your time is on your timesheet and in your reports.
 				</p>
 			) : (
 				<>

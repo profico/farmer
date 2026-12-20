@@ -33,7 +33,7 @@ const confirmStoreMove = (storedObjects: number): SaveConfirmation => {
 	const files = storedObjects === 1 ? "1 file" : `${storedObjects} files`;
 	return {
 		title: "Move to another store?",
-		description: `The ${files} already uploaded stay in the old store. Icons, logos and photos that use them will not show until you copy them into the new one.`,
+		description: `Existing ${files} stay in the old store. Copy them to the new one to keep icons, logos and photos.`,
 		action: "Save and move",
 	};
 };
@@ -44,7 +44,7 @@ function StorageSettingsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Storage"
-				lede="Uploads go to an S3-compatible store. Without one, people can still pick an emoji or paste an image URL, but they cannot upload a file."
+				lede="Uploads go to an S3-compatible store. Without one, uploads are off."
 			/>
 
 			<InstanceSettingsForm
@@ -54,7 +54,7 @@ function StorageSettingsPage() {
 
 			<ConnectionCheck
 				title="Test"
-				description="Writes, reads and deletes one small object with the saved settings. Save your changes first."
+				description="Writes, reads and deletes a test object. Save first."
 				label="Test connection"
 				run={() => testStorageConnection()}
 			/>

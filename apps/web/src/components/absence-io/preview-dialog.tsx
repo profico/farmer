@@ -130,8 +130,7 @@ function PreviewBody({
 			<section className="grid gap-2">
 				<p className="font-medium">History check</p>
 				<p className="text-muted-foreground">
-					Absence days before the sync start, in absence.io and in Farmer. Only
-					differences are listed.
+					Differences before the sync start.
 				</p>
 				{mismatches.length === 0 ? (
 					<p className="text-muted-foreground">No differences.</p>

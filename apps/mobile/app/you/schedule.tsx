@@ -114,7 +114,7 @@ export default function ScheduleScreen() {
 			)}
 			<SettingsSection
 				title="Timer"
-				footer="A timer that runs longer than this is dropped, and logs nothing. You are told where you work, so you can put the time in by hand."
+				footer="A longer timer is dropped and logs nothing."
 			>
 				<SettingsLink
 					icon="timer"
@@ -130,7 +130,7 @@ export default function ScheduleScreen() {
 					onPress={() => router.push("/you/timer-limit")}
 				/>
 			</SettingsSection>
-			<SettingsSection footer="Blocks, such as a daily break or a standing meeting, that go on your timesheet without you logging them.">
+			<SettingsSection footer="Blocks added to your timesheet automatically.">
 				<SettingsLink
 					icon="repeat"
 					tint="indigo"
@@ -140,7 +140,7 @@ export default function ScheduleScreen() {
 			</SettingsSection>
 			<SettingsSection
 				title="Related"
-				footer="Your hours do not count a holiday or a day of time off against you."
+				footer="Holidays and time off do not count against you."
 			>
 				<SettingsLink
 					icon="holiday"

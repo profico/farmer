@@ -166,8 +166,7 @@ export default function PersonScreen() {
 		}
 		confirmAction({
 			title: `Archive ${person.name}?`,
-			message:
-				"An archived person keeps every entry and month. They drop out of reminders and other forward-looking screens. You can restore them later.",
+			message: "Entries stay. They leave reminders. You can restore them.",
 			action: "Archive",
 			onConfirm: () => runArchive(true),
 		});
@@ -224,7 +223,7 @@ export default function PersonScreen() {
 
 			<ChoiceSection
 				title="Type"
-				footer="The type decides who the compliance report and the reminders cover. A change takes effect today. Past months keep the type that the person held then. Overhead employees are left out of reminders."
+				footer="Type decides who compliance and reminders cover. Changes apply from today."
 				options={MEMBER_TYPE_OPTIONS}
 				value={memberTypeOf(person.type)}
 				disabled={busy || !today}
@@ -235,7 +234,7 @@ export default function PersonScreen() {
 				<View style={{ paddingHorizontal: SPACE.l }}>
 					<Field
 						label="Expected hours per month"
-						hint="Leave it blank for no expected figure."
+						hint="Leave blank for none"
 						value={hoursDraft ?? savedHours}
 						onChangeText={setHoursDraft}
 						onBlur={commitHours}
@@ -305,7 +304,7 @@ export default function PersonScreen() {
 			</SettingsSection>
 
 			{archived ? null : (
-				<SettingsSection footer="The people that this person leads. The list is the Team Lead role.">
+				<SettingsSection footer="People this person leads.">
 					<SettingsLink
 						icon="team"
 						title="Leads"

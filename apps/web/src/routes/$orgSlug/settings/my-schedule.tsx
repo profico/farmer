@@ -33,7 +33,7 @@ function MySchedulePage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="My schedule"
-				lede="Sets the fill-rest-of-day block, time off and when reminders reach you. Targets come from the hour fund."
+				lede="Your fill-rest-of-day block, time off and reminder times."
 			/>
 
 			{/* A standard band, with one deviation the vocabulary supports: the

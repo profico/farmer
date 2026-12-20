@@ -126,7 +126,7 @@ const copy = async (value: string) => {
 	} catch {
 		// Same rule as the MCP URL on Integrations: say so rather than do
 		// nothing, since the URL is on screen to select.
-		toast.error("Could not copy — select the text instead");
+		toast.error("Could not copy. Select the text.");
 	}
 };
 
@@ -139,7 +139,7 @@ function SignInSettingsPage() {
 				section="sign-in"
 				groupNotes={{
 					Registration:
-						"This switch decides who may create an account. It never stops a person who already has one from signing in.",
+						"Controls who can create an account. Existing accounts can still sign in.",
 				}}
 			/>
 
@@ -196,7 +196,7 @@ function OAuthProvidersSection() {
 	return (
 		<PageSection
 			title="OpenID Connect providers"
-			description="Any provider that publishes an OpenID Connect discovery document, such as Authentik, Keycloak or Entra ID. Each one gets its own button on the sign-in page."
+			description="Any OpenID Connect provider, such as Authentik, Keycloak or Entra ID."
 			action={
 				<Button variant="outline" onClick={() => setEditing("new")}>
 					<PlusIcon weight="regular" />
@@ -222,8 +222,7 @@ function OAuthProvidersSection() {
 									<span className="break-all">{provider.baseUrl}</span>
 									{provider.secretHint === null && (
 										<span className="text-destructive">
-											The client secret is stored under a retired key, so this
-											provider is off until you enter it again.
+											The client secret cannot be read. Enter it again.
 										</span>
 									)}
 									<span className="break-all">
@@ -284,9 +283,7 @@ function OAuthProvidersSection() {
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Its button leaves the sign-in page, and the accounts linked
-							through it are removed. Added again, it links each person again by
-							a verified email address.
+							Removes the sign-in button and the linked accounts.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -444,11 +441,7 @@ function ProviderDialog({
 										</FormControl>
 										<FormMessage />
 									</InputGroup>
-									<FormDescription>
-										{existing
-											? "Fixed: it is in the callback URL and in every linked account."
-											: "Part of the callback URL. You cannot change it later."}
-									</FormDescription>
+									<FormDescription>Cannot be changed later.</FormDescription>
 								</FormItem>
 							)}
 						/>
@@ -467,10 +460,7 @@ function ProviderDialog({
 										</FormControl>
 										<FormMessage />
 									</InputGroup>
-									<FormDescription>
-										The issuer. Farmer reads its
-										/.well-known/openid-configuration.
-									</FormDescription>
+									<FormDescription>Issuer URL</FormDescription>
 								</FormItem>
 							)}
 						/>
@@ -503,8 +493,8 @@ function ProviderDialog({
 												placeholder={
 													existing
 														? existing.secretHint === null
-															? "Stored under a retired key — enter it again"
-															: `${existing.secretHint} — empty keeps it`
+															? "Cannot be read. Enter it again."
+															: `${existing.secretHint}. Leave empty to keep.`
 														: undefined
 												}
 												{...field}
@@ -544,11 +534,8 @@ function ProviderDialog({
 											This provider verifies email addresses
 										</FormLabel>
 										<FormDescription>
-											Turn it on only if nobody can sign up there with an
-											address they do not own. Needed for a provider that leaves
-											out the email_verified claim, such as Entra ID. Without a
-											verified address, a person cannot accept an invitation or
-											reach an existing account.
+											On only if the provider verifies emails. Needed for
+											providers without email_verified, such as Entra ID.
 										</FormDescription>
 									</div>
 									<FormControl>

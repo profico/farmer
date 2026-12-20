@@ -29,7 +29,7 @@ function FeatureSettingsPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Features"
-				lede="A feature switched off here is off for every workspace on this deployment."
+				lede="Off here means off for every workspace."
 			/>
 
 			<InstanceSettingsForm section="features" />

@@ -50,15 +50,12 @@ export function TimerSettings() {
 	});
 
 	return (
-		<PageSection
-			title="Timer"
-			description="The stopwatch on the Time page and in the CLI."
-		>
+		<PageSection title="Timer" description="Time page and CLI">
 			<SettingList>
 				<SettingRow
 					icon={<TimerIcon className="size-5 text-muted-foreground" />}
 					title="Drop a timer after"
-					description="A longer timer is dropped and logs nothing. You get a notice, so you can log the time by hand."
+					description="A longer timer is dropped and logs nothing."
 					action={
 						<Select
 							value={String(settings?.maxSeconds ?? "")}

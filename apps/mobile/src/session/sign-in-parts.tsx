@@ -52,8 +52,7 @@ function CardTitle({
 	);
 }
 
-const BROWSER_NOTE =
-	"Sign in on the server's own page, with any method it offers.";
+const BROWSER_NOTE = "Sign in on the server page.";
 
 /** The device flow in the browser. */
 export function BrowserCard({
@@ -104,7 +103,7 @@ export function TokenCard({ flow }: { flow: SignInFlow }) {
 	const field = (
 		<Field
 			label="API token"
-			hint="Make one in Farmer on the web, in Preferences, API tokens."
+			hint="Create one on the web in Preferences, API tokens."
 			value={flow.token}
 			onChangeText={flow.setToken}
 			placeholder="fmr_..."
@@ -172,7 +171,7 @@ export function WaitingCard({
 				<LoadingIndicator size={24} color={palette.onPrimaryContainer} />
 				<View style={{ flex: 1 }}>
 					<Text variant="bodyMedium" color={palette.onPrimaryContainer}>
-						Waiting for approval. Come back to the app when you are done.
+						Waiting for approval.
 					</Text>
 				</View>
 			</View>

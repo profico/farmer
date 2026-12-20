@@ -182,7 +182,7 @@ function HourFundPage() {
 			<PageHeader
 				eyebrow={<SettingsEyebrow />}
 				title="Monthly hour fund"
-				lede="The working hours in each month. Expected hours come from it, and a blank month shows none."
+				lede="Working hours per month. Blank months have no expected hours."
 				action={
 					<Button
 						variant="outline"
@@ -261,9 +261,8 @@ function HourFundPage() {
 				</TableBody>
 			</Table>
 			<p className="mt-3 text-xs text-muted-foreground">
-				Prefilling counts Mon–Fri days that aren't public holidays and
-				multiplies by 8. The legal fund sometimes differs, so check the number
-				before you rely on it.
+				Prefill: Mon-Fri minus public holidays, 8 hours a day. Check the legal
+				fund.
 			</p>
 		</Page>
 	);

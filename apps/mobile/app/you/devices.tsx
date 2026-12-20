@@ -122,7 +122,7 @@ export default function DevicesScreen() {
 			{current ? (
 				<SettingsSection
 					title="This device"
-					footer="Your sign-in on this phone. Signing out here also removes it from this app."
+					footer="Your sign-in on this phone."
 				>
 					{row(current)}
 					<SettingsLink
@@ -139,14 +139,14 @@ export default function DevicesScreen() {
 				footer={
 					others.length === 0
 						? "No other device is signed in."
-						: "Every browser, terminal and phone signed in to your account, in every workspace. Revoke any you do not recognise, or one on a device you no longer have."
+						: "Browsers, terminals and phones signed in to your account. Revoke any you do not recognise."
 				}
 			>
 				{others.map(row)}
 			</SettingsSection>
 			<SettingsSection
 				title="Related"
-				footer="A script or a scheduled job signs in with an API token, and not with a device."
+				footer="Scripts use API tokens, not devices."
 			>
 				<SettingsLink
 					icon="key"

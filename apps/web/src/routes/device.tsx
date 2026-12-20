@@ -326,9 +326,9 @@ function DeviceApproval({
 			return (
 				<>
 					<AuthHead title="Approve this sign-in?">
-						{text.who} wants to read and log time as you. Approve only a code
-						that {text.place} shows, after you started the sign-in yourself.
-						Farmer never asks you for this code by email or chat.
+						{text.who} wants to read and log time as you. Approve only if you
+						started this sign-in. Farmer never asks for this code by email or
+						chat.
 					</AuthHead>
 					<div className="fm-auth-table">
 						<div>
@@ -385,8 +385,7 @@ function DeviceApproval({
 					title="Sign-in denied"
 					action={{ label: "Enter another code", onClick: enterAnother }}
 				>
-					Nothing was signed in. Go back to {text.place}, which stops waiting.
-					If you did not start this sign-in, there is nothing else to do.
+					Not signed in. If you did not start this, no action is needed.
 				</Result>
 			);
 		case "used":
@@ -430,9 +429,8 @@ function DeviceApproval({
 					title="This code belongs to another sign-in"
 					action={{ label: "Enter another code", onClick: enterAnother }}
 				>
-					A different account opened this code first, so it cannot be approved
-					as {email}. {text.verb} {text.restart} again and open the new link in
-					this browser.
+					Another account opened this code first. {text.verb} {text.restart}{" "}
+					again and open the new link in this browser.
 				</Result>
 			);
 		case "failed":

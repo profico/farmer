@@ -106,9 +106,9 @@ function timerEntries(
 			{
 				id: "action:timer-start",
 				group: "Actions",
-				fields: ["Go to Time to start a timer"],
+				fields: ["Start a timer"],
 				keywords: [...keywords, "start a timer"],
-				label: "Go to Time to start a timer",
+				label: "Start a timer",
 				icon: <TimerIcon className={ICON_CLASS} />,
 				run: run(go),
 			},

@@ -235,8 +235,8 @@ function PingEveryoneButton({
 					<AlertDialogHeader>
 						<AlertDialogTitle>Ping {total} people on Slack?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Each person who is behind gets a Slack message asking them to
-							track their time. People pinged in the last 24 hours are left out.
+							Sends a Slack message to each person who is behind. Skips anyone
+							pinged in the last 24 hours.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					{slightly > 0 && (
@@ -353,8 +353,7 @@ export function ComplianceTab({
 					</div>
 					{data.fundSeconds == null && (
 						<div className="text-xs text-muted-foreground">
-							Not set for this month —{" "}
-							<MenuPath steps={["Settings", "Hour fund"]} />.
+							Not set. <MenuPath steps={["Settings", "Hour fund"]} />.
 						</div>
 					)}
 				</div>
@@ -444,12 +443,12 @@ export function ComplianceTab({
 				<span className="font-medium text-foreground">
 					How it's calculated.
 				</span>{" "}
-				Target so far: the month's fund (
-				<MenuPath steps={["Settings", "Hour fund"]} />) shared out over its
-				working days, up to yesterday. The total is work plus time off, today
-				included. Slightly behind means within {data.tolerancePct}% of the
-				target (<MenuPath steps={["Settings", "Organization"]} />
-				). Hourly people have no target unless they have expected hours.
+				Target so far: the month's{" "}
+				<MenuPath steps={["Settings", "Hour fund"]} /> spread over working days
+				up to yesterday. Total is work plus time off. Slightly behind: within{" "}
+				{data.tolerancePct}% of target (
+				<MenuPath steps={["Settings", "Organization"]} />
+				). Hourly people need expected hours for a target.
 			</p>
 		</div>
 	);

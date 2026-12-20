@@ -67,7 +67,7 @@ function ConnectForm({
 		<>
 			<SettingsSection
 				title={settings.configured ? "Replace the key" : "Connect OpenRouter"}
-				footer="The key goes to the server and never comes back to the app. Each answer costs credits on this account."
+				footer="Stored on the server. Answers use credits on this account."
 			>
 				{canPickModel ? (
 					<SettingsValue
@@ -82,7 +82,7 @@ function ConnectForm({
 			<Inset>
 				<Field
 					label="OpenRouter API key"
-					hint="It starts with sk-or-. Make one at openrouter.ai, in Keys."
+					hint="Starts with sk-or-. Create it at openrouter.ai."
 					value={apiKey}
 					onChangeText={setApiKey}
 					placeholder="sk-or-v1-..."
@@ -122,8 +122,7 @@ function HouseRules({ settings }: { settings: AssistantSettings }) {
 			<Inset>
 				<SettingTitle>House rules</SettingTitle>
 				<Text variant="bodySmall" color={palette.onSurfaceVariant}>
-					Added to the assistant's instructions in every conversation of this
-					workspace. The built-in rules come first.
+					Added to every assistant conversation in this workspace.
 				</Text>
 				<Field
 					label="House rules"
@@ -178,7 +177,7 @@ export function AssistantSettingsSections({
 	const confirmDisconnect = () =>
 		showDialog(
 			"Disconnect the assistant?",
-			"The key is deleted from the server, and nobody in this workspace can use the assistant until an admin connects it again. The conversations stay.",
+			"The key is deleted. Nobody in this workspace can use the assistant until an admin reconnects it. Conversations stay.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -209,7 +208,7 @@ export function AssistantSettingsSections({
 				<EmptyState
 					icon="assistant"
 					title="The assistant is off on this server"
-					message="The administrator of the server switched it off."
+					message="Turned off by the server administrator."
 				/>
 				{settings.configured || settings.keyUnreadable ? (
 					<SettingsSection footer="Removes the stored key from the server.">
@@ -229,7 +228,7 @@ export function AssistantSettingsSections({
 			<>
 				{settings.keyUnreadable ? (
 					<Inset>
-						<ErrorBanner message="The stored key can no longer be read. Paste it again. Every conversation stays." />
+						<ErrorBanner message="The stored key cannot be read. Paste it again." />
 					</Inset>
 				) : null}
 				<ConnectForm
@@ -249,7 +248,7 @@ export function AssistantSettingsSections({
 					icon="assistant"
 					tint="purple"
 					title="Assistant on"
-					subtitle={settings.enabled ? undefined : "Paused for everybody here"}
+					subtitle={settings.enabled ? undefined : "Paused for everyone"}
 					value={settings.enabled}
 					disabled={update.isPending}
 					onValueChange={(enabled) => update.mutate({ enabled })}

@@ -125,7 +125,7 @@ function WorkspaceIntegrationsPage() {
 							title="OpenRouter"
 							description={
 								<>
-									The Assistant's key, model and house rules are under{" "}
+									The assistant's key, model and house rules are under{" "}
 									<MenuPath steps={["Settings", "AI"]} />.
 								</>
 							}
@@ -232,9 +232,9 @@ function SlackSection() {
 				description={
 					needsReconnect
 						? status?.reason === "rejected"
-							? `Slack refused the stored credential${status.teamName ? ` for ${status.teamName}` : ""}. The app was removed or its token was revoked. No reminder goes out until Slack is added again.`
-							: `The stored Slack credential${status?.teamName ? ` for ${status.teamName}` : ""} can no longer be read, because the server's secret changed after it was saved. No reminder goes out until Slack is added again.`
-						: "Sends reminder DMs on Tuesday and Friday, plus a push at the end of the month."
+							? `Slack refused the stored credential${status.teamName ? ` for ${status.teamName}` : ""}. Add Slack again to send reminders.`
+							: `The stored Slack credential${status?.teamName ? ` for ${status.teamName}` : ""} cannot be read. Add Slack again to send reminders.`
+						: "Sends reminders in Slack."
 				}
 				action={
 					connected ? (
@@ -254,10 +254,8 @@ function SlackSection() {
 								<AlertDialogHeader>
 									<AlertDialogTitle>Disconnect Slack</AlertDialogTitle>
 									<AlertDialogDescription>
-										Nobody in the workspace will receive reminder DMs any more.
-										This also forgets which Slack account each person maps to.
-										It does not remove the app in Slack — do that from Slack if
-										you want to fully revoke access.
+										Stops reminders in Slack and clears the Slack account
+										matches. The app stays installed in Slack.
 									</AlertDialogDescription>
 								</AlertDialogHeader>
 								<AlertDialogFooter>
@@ -283,7 +281,7 @@ function SlackSection() {
 				<SettingList className="mt-1">
 					<SettingRow
 						title="Send a test message"
-						description="DMs you through the same path the reminders use. If it arrives, they will too."
+						description="Sends a test Slack message."
 						action={
 							<Button
 								variant="outline"
@@ -296,7 +294,7 @@ function SlackSection() {
 					/>
 					<SettingRow
 						title="Matched people"
-						description="People are matched to Slack by email when they join. Anyone without a matching email gets no reminders. Re-match if someone joined Slack later."
+						description="Matched by email. Match again if someone joined Slack later."
 						badge={
 							<Badge variant="outline">
 								{status?.connected ? status.mappedPeople : 0} matched
@@ -391,7 +389,7 @@ function OrgInstallationsSection({
 			<SettingRow
 				icon={<BuildingsIcon className="size-5 text-muted-foreground" />}
 				title="Organization GitHub accounts"
-				description="Install the app on the GitHub personal or organization accounts whose repositories your team should be able to link to projects."
+				description="Install the app on GitHub accounts whose repositories projects can link."
 				action={
 					<Button
 						variant="outline"
@@ -409,7 +407,7 @@ function OrgInstallationsSection({
 				<SettingRow
 					icon={<GithubLogoIcon className="size-5 text-muted-foreground" />}
 					title="Connect this GitHub installation?"
-					description={`GitHub sent you back after the app was installed or changed on GitHub (installation ${pendingInstallationId}). Nothing is connected to ${organization.name} until you confirm. Connect it only if you made that change on GitHub yourself.`}
+					description={`Installation ${pendingInstallationId} is not connected to ${organization.name} yet. Connect only if you made this change on GitHub.`}
 					action={
 						<div className="flex items-center gap-2">
 							<Button
@@ -482,7 +480,7 @@ const uninstallNotes = {
 	"not-configured":
 		"The app was left installed on GitHub: this deployment holds no GitHub App credentials.",
 	failed:
-		"The app was left installed on GitHub — GitHub refused the request. Remove it from GitHub settings.",
+		"The app stays installed. GitHub refused the request. Remove it in GitHub settings.",
 } satisfies Record<UninstallOutcome, string | null>;
 
 // One row, and its own dialog, because the "also uninstall" switch is per row:
@@ -533,9 +531,8 @@ function InstallationRow({
 					<AlertDialogHeader>
 						<AlertDialogTitle>Disconnect {accountLogin}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Projects linked to repositories from this account will stop
-							suggesting commits. The app stays installed on GitHub unless you
-							also remove it below.
+							Linked projects stop suggesting commits. The app stays installed
+							on GitHub unless you remove it below.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<div className="flex items-start justify-between gap-4 rounded-lg border border-line2 p-3">

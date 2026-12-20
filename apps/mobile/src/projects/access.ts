@@ -20,7 +20,7 @@ export const PROJECT_ROLES: {
 	{
 		value: "team_lead",
 		label: "Team Lead",
-		hint: "Holds the project as a PM does",
+		hint: "Same access as a PM",
 	},
 	{ value: "pm", label: "PM", hint: "Manages the project and its team" },
 ];

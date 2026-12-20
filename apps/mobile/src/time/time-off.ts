@@ -12,7 +12,7 @@ export const MAX_SPAN_DAYS = 62;
 
 export const spanError = (from: string, to: string) => {
 	const span = daysBetween(from, to);
-	if (span < 0) return "The last day is before the first day.";
+	if (span < 0) return "End is before start.";
 	if (span > MAX_SPAN_DAYS) {
 		return `The range is longer than ${MAX_SPAN_DAYS} days. Book it in two parts.`;
 	}

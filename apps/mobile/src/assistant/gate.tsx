@@ -48,7 +48,7 @@ export function AssistantGate({ children }: { children: ReactNode }) {
 			<EmptyState
 				icon="assistant"
 				title="The assistant is off on this server"
-				message="The administrator of the server switched it off."
+				message="Turned off by the server administrator."
 			/>
 		);
 	}
@@ -57,7 +57,7 @@ export function AssistantGate({ children }: { children: ReactNode }) {
 			<EmptyState
 				icon="assistant"
 				title="The assistant needs to be connected again"
-				message="The stored OpenRouter key can no longer be read. An admin can paste it again in Assistant settings. Every conversation stays."
+				message="The stored OpenRouter key cannot be read. An admin can paste it again."
 			/>
 		);
 	}
@@ -66,7 +66,7 @@ export function AssistantGate({ children }: { children: ReactNode }) {
 			<EmptyState
 				icon="assistant"
 				title="The assistant is not connected"
-				message="An admin can connect this workspace's OpenRouter account in Assistant settings."
+				message="An admin can connect OpenRouter."
 			/>
 		);
 	}
@@ -75,7 +75,7 @@ export function AssistantGate({ children }: { children: ReactNode }) {
 			<EmptyState
 				icon="assistant"
 				title="The assistant is paused"
-				message="An admin paused the assistant for this workspace."
+				message="Paused by an admin."
 			/>
 		);
 	}

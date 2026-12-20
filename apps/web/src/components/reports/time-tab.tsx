@@ -525,8 +525,7 @@ function TimeSummaryRows({
 			{data.unfiledSeconds > 0 && (
 				<p className="mt-4 text-sm text-muted-foreground">
 					<span className="mono">{formatReportHours(data.unfiledSeconds)}</span>{" "}
-					hours in this period aren't filed against any project and are not
-					included above.
+					h have no project and are not in the total.
 				</p>
 			)}
 
@@ -728,7 +727,7 @@ function TimeSummaryRows({
 						</TableBody>
 					</Table>
 					<p className="mt-3 text-sm text-muted-foreground">
-						Time-off is counted in Team only — it belongs to nobody's client.
+						Time off counts in Team only.
 					</p>
 				</>
 			)}
