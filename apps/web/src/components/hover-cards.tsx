@@ -1,9 +1,15 @@
+import { formatReportHours } from "@farmer/core/lib/report-format";
 import { formatDayKey } from "@farmer/core/lib/time";
-import type { PersonCard } from "@farmer/core/services";
+import type {
+	BudgetUsage,
+	PersonCard,
+	ProjectCard,
+} from "@farmer/core/services";
 import { SlackLogoIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import type * as React from "react";
 
+import { BudgetBar, TEXT, TONE_WORD } from "#/components/budget-meter.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
 import {
@@ -13,20 +19,25 @@ import {
 } from "#/components/ui/hover-card.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
+import {
+	budgetHours,
+	budgetLeftLine,
+	budgetTone,
+	budgetWindowLabel,
+} from "#/lib/budget.ts";
 import { cn } from "#/lib/utils.ts";
-import { personCardQuery } from "#/queries/members.ts";
+import { directoryQuery, personCardQuery } from "#/queries/members.ts";
+import { projectCardQuery } from "#/queries/projects.ts";
 
-export type CardFact = { label: string; value: React.ReactNode };
+type CardFact = { label: string; value: React.ReactNode };
 
 /**
  * The trigger is the reference itself (`render`, usually a `<Link>`), so the
- * card adds no element to a table cell. `facts` are figures the page already
- * holds.
+ * card adds no element to a table cell.
  */
 type CardProps = {
 	render: React.ReactElement;
 	children: React.ReactNode;
-	facts?: CardFact[];
 };
 
 export function PersonHoverCard({
@@ -34,7 +45,7 @@ export function PersonHoverCard({
 	name,
 	render,
 	children,
-}: Omit<CardProps, "facts"> & { userId: string; name: string }) {
+}: CardProps & { userId: string; name: string }) {
 	return (
 		<HoverCard>
 			<HoverCardTrigger render={render}>{children}</HoverCardTrigger>
@@ -150,36 +161,132 @@ const rangeLabel = (from: string, to: string) =>
 		? formatDayKey(from, { year: false })
 		: `${formatDayKey(from, { year: false })} to ${formatDayKey(to, { year: false })}`;
 
+type ProjectHead = {
+	id: string;
+	name: string;
+	icon: string | null;
+	code: string | null;
+	clientName: string | null;
+};
+
 export function ProjectHoverCard({
 	project,
 	render,
 	children,
-	facts = [],
-}: CardProps & {
-	project: {
-		name: string;
-		icon: string | null;
-		code: string | null;
-		clientName: string | null;
-	};
-}) {
+}: CardProps & { project: ProjectHead }) {
 	return (
 		<HoverCard>
 			<HoverCardTrigger render={render}>{children}</HoverCardTrigger>
-			<HoverCardContent className="p-0">
-				<CardHead>
-					<ProjectIcon icon={project.icon} name={project.name} />
-					<CardTitle
-						title={project.name}
-						subtitle={
-							[project.code, project.clientName].filter(Boolean).join(" · ") ||
-							undefined
-						}
-					/>
-				</CardHead>
-				<Facts facts={facts} />
+			<HoverCardContent className="w-80 p-0">
+				<ProjectCardBody project={project} />
 			</HoverCardContent>
 		</HoverCard>
+	);
+}
+
+// Mounted only while the card is open, so the query runs on hover.
+function ProjectCardBody({ project }: { project: ProjectHead }) {
+	const orgSlug = useOrgSlug();
+	const { data } = useQuery(projectCardQuery(orgSlug, project.id));
+	return (
+		<>
+			<CardHead>
+				<ProjectIcon icon={project.icon} name={project.name} />
+				<CardTitle
+					title={project.name}
+					subtitle={
+						[project.code, project.clientName].filter(Boolean).join(" · ") ||
+						undefined
+					}
+				/>
+			</CardHead>
+			{data?.budget && <BudgetSection usage={data.budget} />}
+			{data && (
+				<Facts
+					facts={[
+						{
+							label: "You this month",
+							value: `${formatReportHours(data.yourMonthSeconds)} h`,
+						},
+						{
+							label: "Your last entry",
+							value: data.yourLastEntry
+								? formatDayKey(data.yourLastEntry, { year: false })
+								: "None yet",
+						},
+					]}
+				/>
+			)}
+			{data?.team && data.team.length > 0 && <TeamSection team={data.team} />}
+		</>
+	);
+}
+
+function BudgetSection({ usage }: { usage: BudgetUsage }) {
+	const tone = budgetTone(usage);
+	return (
+		<div className="space-y-2 border-t border-line2 px-4 py-3 text-sm">
+			<div className="flex items-center justify-between gap-4">
+				<span className="eyebrow truncate text-muted-foreground">
+					Budget · {budgetWindowLabel(usage)}
+				</span>
+				<span className={cn("shrink-0 text-xs", TEXT[tone])}>
+					{TONE_WORD[tone]}
+				</span>
+			</div>
+			<BudgetBar usage={usage} />
+			<div className="flex justify-between gap-4">
+				<span className="mono">
+					{budgetHours(usage.usedSeconds)}
+					<span className="text-muted-foreground">
+						{" "}
+						/ {budgetHours(usage.budgetSeconds)} h
+					</span>
+				</span>
+				<span className={TEXT[tone]}>{budgetLeftLine(usage)}</span>
+			</div>
+			{usage.pace && (
+				<div className="text-muted-foreground">
+					{usage.pace.usedPct}% of the hours, {usage.pace.timePct}% of the time
+				</div>
+			)}
+		</div>
+	);
+}
+
+const TEAM_FACES = 6;
+
+function TeamSection({ team }: { team: NonNullable<ProjectCard["team"]> }) {
+	const { data: names } = useQuery({
+		...directoryQuery(useOrgSlug()),
+		select: (rows) => new Map(rows.map((r) => [r.userId, r.name])),
+	});
+	const nameOf = (userId: string) => names?.get(userId) ?? "";
+	const pms = team.filter((m) => m.role === "pm");
+	return (
+		<CardSection label={`Team · ${team.length}`}>
+			<div className="flex items-center">
+				{team.slice(0, TEAM_FACES).map((m) => (
+					<PersonAvatar
+						key={m.userId}
+						userId={m.userId}
+						name={nameOf(m.userId)}
+						size="sm"
+						className="-mr-1.5 ring-2 ring-popover"
+					/>
+				))}
+				{team.length > TEAM_FACES && (
+					<span className="ml-3 text-xs text-muted-foreground">
+						+{team.length - TEAM_FACES}
+					</span>
+				)}
+			</div>
+			{pms.length > 0 && (
+				<div className="text-muted-foreground">
+					PM: {pms.map((m) => nameOf(m.userId)).join(", ")}
+				</div>
+			)}
+		</CardSection>
 	);
 }
 

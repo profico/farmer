@@ -966,7 +966,6 @@ function RowName({
 			</PersonHoverCard>
 		);
 	}
-	const hours = formatReportHours(row.secondsTotal);
 	const label = (
 		<>
 			{row.code && (
@@ -988,14 +987,7 @@ function RowName({
 	return (
 		<span className="flex min-w-0 items-center gap-2.5">
 			<ProjectIcon icon={row.icon} name={row.name} size="sm" />
-			<ProjectHoverCard
-				project={row}
-				render={link}
-				facts={[
-					{ label: "Hours", value: hours },
-					{ label: "People", value: row.count },
-				]}
-			>
+			<ProjectHoverCard project={row} render={link}>
 				{label}
 			</ProjectHoverCard>
 		</span>
