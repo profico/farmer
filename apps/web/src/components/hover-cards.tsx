@@ -281,7 +281,7 @@ function TeamSection({ team }: { team: NonNullable<ProjectCard["team"]> }) {
 					</span>
 				)}
 			</div>
-			{pms.length > 0 && (
+			{names && pms.length > 0 && (
 				<div className="text-muted-foreground">
 					PM: {pms.map((m) => nameOf(m.userId)).join(", ")}
 				</div>

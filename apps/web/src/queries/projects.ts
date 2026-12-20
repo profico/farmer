@@ -79,7 +79,6 @@ export const projectTasksQuery = (org: string, projectId: string) =>
 		queryFn: () => listProjectTasks({ data: projectId }),
 	});
 
-// Under the time-entries root, so every time-entry write refreshes the meters.
 // Under the time-entries root, like the budget, so a new entry refreshes it.
 export const projectCardQuery = (org: string, projectId: string) =>
 	queryOptions({
@@ -88,6 +87,7 @@ export const projectCardQuery = (org: string, projectId: string) =>
 		staleTime: 60_000,
 	});
 
+// Under the time-entries root, so every time-entry write refreshes the meters.
 export const projectBudgetQuery = (org: string, projectId: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "budget", projectId],
