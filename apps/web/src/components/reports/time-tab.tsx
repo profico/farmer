@@ -956,7 +956,13 @@ function RowName({
 	if (group === "teammates") {
 		return (
 			<PersonHoverCard userId={row.id} name={row.name} render={link}>
-				<PersonCell userId={row.id} name={row.name} />
+				{/* inline-flex: the link, its focus ring and the card's anchor hug
+				    the name instead of the whole column. */}
+				<PersonCell
+					userId={row.id}
+					name={row.name}
+					className="inline-flex max-w-full align-middle"
+				/>
 			</PersonHoverCard>
 		);
 	}
