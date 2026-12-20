@@ -400,7 +400,7 @@ describe("access", () => {
 				sharePct: 50,
 				flexible: false,
 			}),
-		).rejects.toThrow("no budget for each person");
+		).rejects.toThrow("Turn on allocation by share");
 	});
 });
 
@@ -610,7 +610,7 @@ describe("the budget of a project with a budget for each person", () => {
 	});
 
 	test("typed hours are refused while the setting is on", async () => {
-		const message = "Turn off the budget for each person to set budget hours";
+		const message = "Turn off allocation by share to set budget hours";
 		await expect(
 			projectsService.create(ctx(ADMIN), {
 				name: "Project I2",

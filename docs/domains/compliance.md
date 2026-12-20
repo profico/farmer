@@ -14,11 +14,11 @@
 
 # Project type is a preset
 
-`project.type` only fills starting values (`PROJECT_TYPE_PRESETS` in `lib/project-presets.ts`: budget cadence and budget for each person). Create and the Harvest import read the table for the fields that the input omits. The web and mobile forms apply it to the fields that the person did not touch. No code branches on `project.type` elsewhere. `budgetAmount` and `hourlyPrice` are valid on every type (a PM or admin sees them). `deliveryDate` is used only by a total budget, so the forms hide it for another cadence and keep a stored value.
+`project.type` only fills starting values (`PROJECT_TYPE_PRESETS` in `lib/project-presets.ts`: budget cadence and allocation by share). Create and the Harvest import read the table for the fields that the input omits. The web and mobile forms apply it to the fields that the person did not touch. No code branches on `project.type` elsewhere. `budgetAmount` and `hourlyPrice` are valid on every type (a PM or admin sees them). `deliveryDate` is used only by a total budget, so the forms hide it for another cadence and keep a stored value.
 
-# Budget lines for each person
+# Allocation by share
 
-A project can have a budget for each person (`project.budgetByPerson`). This is a project setting. The project type is only a preset: a new product team starts with it on, and nobody reads the type later.
+A project can use allocation by share (`project.budgetByPerson`): each person has a share of their month, and the monthly budget is the sum of the agreed hours. It is not a budget for each person, and it is separate from the price of a person. This is a project setting. The project type is only a preset: a new product team starts with it on, and nobody reads the type later.
 
 - **A share** is a row in `project_share`: a person, a month (`yyyy-MM-01`), a percent from 0 to 100, and a `flexible` flag. The row with the greatest month up to the asked month applies. A fixed share carries forward to later months. A flexible share does not: a flexible person needs a row for each month, and a month with no row has no share (`sharePct` is null, shown as "Share not set").
 - **Agreed hours** = the share x Expected of the person for the month. Expected is `expectedSecondsByUser` (`compliance.service.ts`): the month figure of the person (the hour fund, or an override) minus the absence logged in the month. A 168 h month with 2 sick days gives Expected 152 h, and 50% gives 76 h agreed. With no hour fund, agreed hours are null.

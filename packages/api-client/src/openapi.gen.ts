@@ -1825,8 +1825,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the budget lines of a project for each person
-         * @description One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when the project has no lines for each person. There is no money.
+         * Get the share lines of a project
+         * @description One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when allocation by share is off. There is no money.
          *
          *     **Who:** An admin or a PM sees every line. Any other person who may log time on the project sees their own line.
          */
@@ -4057,7 +4057,7 @@ export interface components {
              * @enum {string}
              */
             budgetCadence?: "total" | "monthly" | "yearly";
-            /** @description The project has budget lines for each person. */
+            /** @description Allocation by share: the monthly budget is the sum of the people's shares. */
             budgetByPerson?: boolean;
             startDate?: string | null;
             deliveryDate?: string | null;

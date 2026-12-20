@@ -1731,7 +1731,9 @@ const apiProjectDetail = named(
 			budgetByPerson: z
 				.boolean()
 				.optional()
-				.describe("The project has budget lines for each person."),
+				.describe(
+					"Allocation by share: the monthly budget is the sum of the people's shares.",
+				),
 			startDate: dayKey.nullable().optional(),
 			deliveryDate: dayKey.nullable().optional(),
 			budgetAmount: z
@@ -3788,9 +3790,9 @@ export const OPERATIONS: Operation[] = [
 		method: "get",
 		path: "/orgs/{orgSlug}/projects/{id}/budget/people",
 		operationId: "getProjectBudgetPeople",
-		summary: "Get the budget lines of a project for each person",
+		summary: "Get the share lines of a project",
 		description:
-			"One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when the project has no lines for each person. There is no money.",
+			"One line for each person with a share, for one month (default: this month). A line has the share, the agreed hours (the share of the person's Expected) and the hours tracked on the project. The answer is null when allocation by share is off. There is no money.",
 		tag: "Projects",
 		query: { schema: budgetPeopleQueryInput, optional: true },
 		response: named("BudgetPeopleOrNull", apiBudgetPeople.nullable()),

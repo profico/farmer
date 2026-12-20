@@ -120,14 +120,14 @@ export function BudgetFields() {
 				render={({ field }) => (
 					<FormItem className="flex items-start justify-between gap-4">
 						<div className="grid gap-0.5">
-							<FormLabel>Budget for each person</FormLabel>
+							<FormLabel>Allocation by share</FormLabel>
 							<p className="text-sm text-muted-foreground">
 								Set the shares on the Team tab.
 							</p>
 						</div>
 						<FormControl>
 							<Switch
-								aria-label="Budget for each person"
+								aria-label="Allocation by share"
 								checked={field.value}
 								onCheckedChange={field.onChange}
 							/>

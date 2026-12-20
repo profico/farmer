@@ -74,7 +74,7 @@ const assertNoTypedHours = (
 	budgetHours: number | null | undefined,
 ) => {
 	if (byPerson && budgetHours != null) {
-		throw new Error("Turn off the budget for each person to set budget hours");
+		throw new Error("Turn off allocation by share to set budget hours");
 	}
 };
 
