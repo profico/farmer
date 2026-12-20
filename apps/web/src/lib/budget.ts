@@ -52,6 +52,25 @@ export const budgetVerdict = (
 	return u.pace.usedPct > u.pace.timePct + FAST_MARGIN_PCT ? "fast" : "on-pace";
 };
 
+/** What a verdict means for this budget, for the badge's tooltip.
+ *  `peopleShort`: the people with a share gap, for `behind`. */
+export const budgetVerdictLine = (
+	verdict: BudgetVerdict,
+	u: BudgetLike,
+	peopleShort: number,
+): string => {
+	if (verdict === "over") {
+		return `${budgetHours(-u.remainingSeconds)} h over the budget`;
+	}
+	if (verdict === "behind") {
+		const who = peopleShort === 1 ? "1 person" : `${peopleShort} people`;
+		return `${who} tracked less than their share so far`;
+	}
+	const used = `${u.pace?.usedPct ?? 0}% of the hours used`;
+	const time = `${u.pace?.timePct ?? 0}% of the time passed`;
+	return verdict === "fast" ? `${used}, only ${time}` : `${used}, ${time}`;
+};
+
 /** Share of the budget used, 0 to 100, for a bar. */
 export const budgetPercent = (u: BudgetLike): number =>
 	Math.min(100, Math.round((u.usedSeconds / u.budgetSeconds) * 100));

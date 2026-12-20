@@ -256,7 +256,7 @@ function ProjectsPage() {
 				<TableCell>
 					<BudgetCell
 						usage={budgets.get(project.id)}
-						hasShareGap={gaps.has(project.id)}
+						peopleShort={gaps.get(project.id)?.people ?? 0}
 					/>
 				</TableCell>
 				<TableCell className="text-right">

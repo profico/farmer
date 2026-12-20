@@ -5,6 +5,7 @@ import {
 	budgetLeftLine,
 	budgetTone,
 	budgetVerdict,
+	budgetVerdictLine,
 	budgetWindowLabel,
 } from "./budget.ts";
 
@@ -33,6 +34,17 @@ describe("budgetVerdict", () => {
 	test("fast only past the margin", () => {
 		expect(budgetVerdict(usage({ pace: pace(61, 50) }), false)).toBe("fast");
 		expect(budgetVerdict(usage({ pace: pace(60, 50) }), false)).toBe("on-pace");
+	});
+
+	test("the tooltip line names the numbers behind each verdict", () => {
+		const u = usage({ remainingSeconds: -4 * 3600, pace: pace(73, 55) });
+		expect(budgetVerdictLine("over", u, 0)).toBe("4,00 h over the budget");
+		expect(budgetVerdictLine("behind", u, 2)).toBe(
+			"2 people tracked less than their share so far",
+		);
+		expect(budgetVerdictLine("fast", u, 0)).toBe(
+			"73% of the hours used, only 55% of the time passed",
+		);
 	});
 
 	test("no pace and not over has no verdict", () => {

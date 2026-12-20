@@ -3,6 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { BurnUpGraph, RateGraph } from "#/components/budget-graphs.tsx";
 import { StatusPill } from "#/components/status-pill.tsx";
 import { Of, StatTile, StatTiles } from "#/components/ui/stat-tile.tsx";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { type BudgetSeriesLike, forecastCaption } from "#/lib/budget-graph.ts";
 import {
@@ -15,6 +20,7 @@ import {
 	budgetTone,
 	type BudgetVerdict,
 	budgetVerdict,
+	budgetVerdictLine,
 	budgetWindowLabel,
 } from "#/lib/budget.ts";
 import { cn } from "#/lib/utils.ts";
@@ -82,13 +88,14 @@ const VERDICT = {
  *  "31,00 / 184,00". Empty for a project with no hours budget. */
 export function BudgetCell({
 	usage,
-	hasShareGap,
+	peopleShort,
 }: {
 	usage: BudgetLike | undefined;
-	hasShareGap: boolean;
+	/** The people with a share gap this month; 0 for none. */
+	peopleShort: number;
 }) {
 	if (!usage) return null;
-	const verdict = budgetVerdict(usage, hasShareGap);
+	const verdict = budgetVerdict(usage, peopleShort > 0);
 	const shown = verdict ? VERDICT[verdict] : null;
 	return (
 		<div className="flex items-center gap-3">
@@ -112,7 +119,19 @@ export function BudgetCell({
 				/>
 			</div>
 			<span className="w-16 shrink-0">
-				{shown && <StatusPill tone={shown.tone}>{shown.word}</StatusPill>}
+				{verdict && shown && (
+					<Tooltip>
+						<TooltipTrigger render={<span />}>
+							<StatusPill tone={shown.tone}>{shown.word}</StatusPill>
+							<span className="sr-only">
+								: {budgetVerdictLine(verdict, usage, peopleShort)}
+							</span>
+						</TooltipTrigger>
+						<TooltipContent>
+							{budgetVerdictLine(verdict, usage, peopleShort)}
+						</TooltipContent>
+					</Tooltip>
+				)}
 			</span>
 			<span className="mono whitespace-nowrap">
 				{budgetHours(usage.usedSeconds)}
