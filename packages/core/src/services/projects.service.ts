@@ -14,7 +14,6 @@ import {
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { client, project, projectMember, timeEntry } from "../db/schema/domain";
-import { projectBudgetAlert } from "../db/schema/notifications";
 import { memberProfile } from "../db/schema/people";
 import { orgTimezone } from "../lib/org-time";
 import { PROJECT_TYPE_PRESETS } from "../lib/project-presets";
@@ -36,6 +35,7 @@ import {
 	PROJECT_NOT_FOUND_MESSAGE,
 } from "./guards";
 import { membersService } from "./members.service";
+import { resetBudgetAlerts } from "./project-budget-alerts";
 import { tasksService } from "./tasks.service";
 import type { Ctx } from "./types";
 import { assertOwnUpload } from "./uploads.service";
@@ -64,6 +64,17 @@ const assertDeliveryAfterStart = (
 ) => {
 	if (startDate && deliveryDate && deliveryDate < startDate) {
 		throw new Error("The delivery date cannot be before the start date");
+	}
+};
+
+/** The shares set the hours of a budget for each person. Typed hours would
+ *  be dropped without a word. */
+const assertNoTypedHours = (
+	byPerson: boolean,
+	budgetHours: number | null | undefined,
+) => {
+	if (byPerson && budgetHours != null) {
+		throw new Error("Turn off the budget for each person to set budget hours");
 	}
 };
 
@@ -681,6 +692,7 @@ export const projectsService = {
 		const preset = PROJECT_TYPE_PRESETS[input.type];
 		// The shares set the hours of a budget for each person, by the month.
 		const byPerson = input.budgetByPerson ?? preset.budgetByPerson;
+		assertNoTypedHours(byPerson, input.budgetHours);
 		const cadence = byPerson
 			? "monthly"
 			: (input.budgetCadence ?? preset.budgetCadence);
@@ -789,6 +801,10 @@ export const projectsService = {
 			if (input.icon !== undefined) patch.icon = input.icon;
 			if (input.openToOrg !== undefined) patch.openToOrg = input.openToOrg;
 			// The hours budget, its cadence and the dates do not depend on the type.
+			assertNoTypedHours(
+				input.budgetByPerson ?? before?.budgetByPerson ?? false,
+				input.budgetHours,
+			);
 			if (input.budgetHours !== undefined) {
 				patch.budgetSeconds = input.budgetHours
 					? Math.round(input.budgetHours * 3600)
@@ -847,9 +863,7 @@ export const projectsService = {
 				(before.budgetSeconds !== after.budgetSeconds ||
 					before.budgetCadence !== after.budgetCadence)
 			) {
-				await tx
-					.delete(projectBudgetAlert)
-					.where(eq(projectBudgetAlert.projectId, input.projectId));
+				await resetBudgetAlerts(tx, input.projectId);
 			}
 			return {
 				name: after?.name ?? before?.name ?? "",

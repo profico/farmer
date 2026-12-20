@@ -15,6 +15,7 @@ import { expectedSecondsByUser } from "./compliance.service";
 import { ctxAccess } from "./context";
 import { assertProjectInOrg, PROJECT_NOT_FOUND_MESSAGE } from "./guards";
 import { ledgerByUser } from "./ledger";
+import { resetBudgetAlerts } from "./project-budget-alerts";
 import type { Ctx } from "./types";
 
 type ShareValue = { month: string; sharePct: number | null; flexible: boolean };
@@ -49,11 +50,12 @@ export const agreedSecondsOf = (
 /** The agreed seconds of every active person on each project in `month`,
  *  summed. A person with no share, or no hour fund, counts 0. No access
  *  check: the caller decides who may see the sum. One round of queries for
- *  all projects. */
+ *  all projects. `onlyUserId` sums the line of that one person. */
 export const agreedSecondsByProject = async (
 	ctx: Ctx,
 	projectIds: string[],
 	month: string,
+	onlyUserId?: string,
 ): Promise<Map<string, number>> => {
 	const sums = new Map<string, number>();
 	if (projectIds.length === 0) return sums;
@@ -69,6 +71,7 @@ export const agreedSecondsByProject = async (
 					eq(projectMember.organizationId, ctx.organizationId),
 					inArray(projectMember.projectId, projectIds),
 					eq(projectMember.active, true),
+					onlyUserId ? eq(projectMember.userId, onlyUserId) : undefined,
 				),
 			),
 		db
@@ -175,6 +178,15 @@ const shareWhere = (
 		eq(projectShare.month, input.month),
 	);
 
+/** A share of this month or earlier changes the budget of the current
+ *  month, so its thresholds start over. */
+const resetAlertsFor = async (ctx: Ctx, projectId: string, month: string) => {
+	const tz = await orgTimezone(ctx.organizationId);
+	if (month <= startOfMonthKey(dayKeyInTz(new Date(), tz))) {
+		await resetBudgetAlerts(db, projectId);
+	}
+};
+
 const auditValues = (
 	row: { sharePct: number | null; flexible: boolean } | undefined | null,
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
@@ -213,6 +225,7 @@ export const projectSharesService = {
 				],
 				set: { ...values, updatedAt: new Date() },
 			});
+		await resetAlertsFor(ctx, input.projectId, input.month);
 
 		const changes = diffFields(auditValues(before), values, [
 			"sharePct",
@@ -242,6 +255,7 @@ export const projectSharesService = {
 				flexible: projectShare.flexible,
 			});
 		if (!removed) return;
+		await resetAlertsFor(ctx, input.projectId, input.month);
 		await recordAudit(ctx, {
 			kind: "project.share_cleared",
 			target: shareTarget(row),

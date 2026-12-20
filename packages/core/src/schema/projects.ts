@@ -70,12 +70,15 @@ const typeConfigRefinement = <
 		startDate?: string | null;
 		deliveryDate?: string | null;
 		budgetCadence?: string;
+		budgetByPerson?: boolean;
 	},
 >(
 	data: T,
 	ctx: z.RefinementCtx,
 ) => {
+	// A budget for each person is monthly and has no delivery date.
 	if (
+		data.budgetByPerson !== true &&
 		data.budgetCadence === "total" &&
 		data.startDate != null &&
 		data.deliveryDate != null &&

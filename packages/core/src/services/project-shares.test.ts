@@ -585,7 +585,6 @@ describe("the budget of a project with a budget for each person", () => {
 			name: "Project I",
 			clientId,
 			type: "product_team",
-			budgetHours: 400,
 			budgetCadence: "yearly",
 		});
 		expect(created.budgetByPerson).toBe(true);
@@ -608,5 +607,120 @@ describe("the budget of a project with a budget for each person", () => {
 		});
 		expect(updated.budgetCadence).toBe("monthly");
 		expect(updated.budgetSeconds).toBeNull();
+	});
+
+	test("typed hours are refused while the setting is on", async () => {
+		const message = "Turn off the budget for each person to set budget hours";
+		await expect(
+			projectsService.create(ctx(ADMIN), {
+				name: "Project I2",
+				clientId,
+				type: "product_team",
+				budgetHours: 400,
+			}),
+		).rejects.toThrow(message);
+		await expect(
+			projectsService.update(ctx(PM), { projectId: lines, budgetHours: 10 }),
+		).rejects.toThrow(message);
+		await expect(
+			projectsService.update(ctx(ADMIN), {
+				projectId: plain,
+				budgetByPerson: true,
+				budgetHours: 10,
+			}),
+		).rejects.toThrow(message);
+		// Turned off in the same patch, the hours are fine.
+		const off = await projectsService.update(ctx(ADMIN), {
+			projectId: plain,
+			budgetByPerson: false,
+			budgetHours: 10,
+		});
+		expect(off.budgetSeconds).toBe(10 * HOUR);
+	});
+
+	test("a member sees their own line as the budget, never the sum", async () => {
+		const a = present(
+			await projectBudgetsService.usage(ctx(PERSON_A), lines, { now: NOW }),
+			"usage of A",
+		);
+		expect([a.budgetSeconds, a.usedSeconds]).toEqual([152 * HOUR, 100 * HOUR]);
+		const b = present(
+			await projectBudgetsService.usage(ctx(PERSON_B), lines, { now: NOW }),
+			"usage of B",
+		);
+		expect([b.budgetSeconds, b.usedSeconds]).toEqual([84 * HOUR, 90 * HOUR]);
+		expect(b.pace?.timePct).toBe(a.pace?.timePct);
+		const many = await projectBudgetsService.usageMany(ctx(PERSON_A), [lines], {
+			now: NOW,
+		});
+		expect(many.map((u) => u.budgetSeconds)).toEqual([152 * HOUR]);
+		const series = present(
+			await projectBudgetsService.series(ctx(PERSON_A), lines, { now: NOW }),
+			"series of A",
+		);
+		expect(series.periods.reduce((sum, p) => sum + p.seconds, 0)).toBe(
+			100 * HOUR,
+		);
+	});
+
+	test("a member with no line has no meter", async () => {
+		const bare = await addProject("Project L", { budgetByPerson: true }, [
+			[PM, "pm"],
+			[PERSON_A, "member"],
+		]);
+		expect(
+			await projectBudgetsService.usage(ctx(PERSON_A), bare, { now: NOW }),
+		).toBeNull();
+		expect(
+			await projectBudgetsService.usageMany(ctx(PERSON_A), [bare], {
+				now: NOW,
+			}),
+		).toEqual([]);
+		expect(
+			await projectBudgetsService.series(ctx(PERSON_A), bare, { now: NOW }),
+		).toBeNull();
+	});
+
+	test("a share write starts the thresholds over", async () => {
+		const rearm = await addProject("Project K", { budgetByPerson: true }, [
+			[PM, "pm"],
+			[PERSON_A, "member"],
+			[PERSON_B, "member"],
+		]);
+		const share = (userId: string, sharePct: number) =>
+			projectSharesService.set(ctx(PM), {
+				projectId: rearm,
+				userId,
+				month: AUG,
+				sharePct,
+				flexible: false,
+			});
+		const thresholds = async () =>
+			(
+				await db
+					.select()
+					.from(projectBudgetAlert)
+					.where(eq(projectBudgetAlert.projectId, rearm))
+			)
+				.map((c) => c.threshold)
+				.sort((x, y) => x - y);
+		await share(PERSON_A, 100);
+		await track(PERSON_A, rearm, "2026-08-10", 160, workId);
+		await runBudgetAlertsOnce({ now: NOW });
+		expect(await thresholds()).toEqual([80, 100]);
+
+		// The sum rises to 236 h, then 250 h are tracked.
+		await share(PERSON_B, 50);
+		expect(await thresholds()).toEqual([]);
+		await track(PERSON_B, rearm, "2026-08-11", 90, workId);
+		await runBudgetAlertsOnce({ now: NOW });
+		expect(await thresholds()).toEqual([80, 100]);
+
+		await projectSharesService.clear(ctx(PM), {
+			projectId: rearm,
+			userId: PERSON_B,
+			month: AUG,
+		});
+		expect(await thresholds()).toEqual([]);
 	});
 });

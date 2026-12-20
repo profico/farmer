@@ -95,18 +95,33 @@ const moneyUsedOf = (
 
 /** A project with a budget for each person has a monthly budget: the sum of
  *  the agreed hours of its lines this month. A sum of 0 leaves it no budget.
- *  Other rows pass through. */
+ *  Other rows pass through. For a project in `ownOnly` the budget is the
+ *  agreed hours of the caller's own line, not the sum, so a person cannot
+ *  work out the lines of the others. */
 const withAgreedBudget = async <T extends BudgetProjectRow>(
 	ctx: Ctx,
 	rows: T[],
 	today: string,
+	ownOnly: (projectId: string) => boolean = () => false,
 ): Promise<T[]> => {
 	const ids = rows.filter((r) => r.budgetByPerson).map((r) => r.id);
 	if (ids.length === 0) return rows;
-	const sums = await agreedSecondsByProject(ctx, ids, startOfMonthKey(today));
+	const month = startOfMonthKey(today);
+	const [sums, own] = await Promise.all([
+		agreedSecondsByProject(
+			ctx,
+			ids.filter((id) => !ownOnly(id)),
+			month,
+		),
+		agreedSecondsByProject(ctx, ids.filter(ownOnly), month, ctx.userId),
+	]);
 	return rows.map((r) =>
 		r.budgetByPerson
-			? { ...r, budgetCadence: "monthly", budgetSeconds: sums.get(r.id) ?? 0 }
+			? {
+					...r,
+					budgetCadence: "monthly",
+					budgetSeconds: (ownOnly(r.id) ? own : sums).get(r.id) ?? 0,
+				}
 			: r,
 	);
 };
@@ -117,19 +132,27 @@ const withAgreedBudget = async <T extends BudgetProjectRow>(
 export const computeBudgetUsage = async (
 	ctx: Ctx,
 	rows: BudgetProjectRow[],
-	opts: { now: Date; showMoney: (projectId: string) => boolean },
+	opts: {
+		now: Date;
+		showMoney: (projectId: string) => boolean;
+		/** A project with a budget for each person where the caller sees only
+		 *  their own line: own agreed hours, own tracked time. */
+		ownOnly?: (projectId: string) => boolean;
+	},
 ): Promise<BudgetUsage[]> => {
 	if (!rows.some((r) => r.budgetByPerson || (r.budgetSeconds ?? 0) > 0)) {
 		return [];
 	}
 	const tz = await orgTimezone(ctx.organizationId);
 	const today = dayKeyInTz(opts.now, tz);
-	const budgeted = (await withAgreedBudget(ctx, rows, today)).filter(
+	const ownOnly = (id: string) => opts.ownOnly?.(id) ?? false;
+	const budgeted = (await withAgreedBudget(ctx, rows, today, ownOnly)).filter(
 		(r) => (r.budgetSeconds ?? 0) > 0,
 	);
 
 	const placed = budgeted.map((row) => ({
 		row,
+		own: row.budgetByPerson && ownOnly(row.id),
 		window: budgetWindow(
 			row.budgetCadence,
 			today,
@@ -138,7 +161,7 @@ export const computeBudgetUsage = async (
 	}));
 	const byWindow = new Map<string, typeof placed>();
 	for (const entry of placed) {
-		const key = `${entry.window.from}|${entry.window.to}`;
+		const key = `${entry.own}|${entry.window.from}|${entry.window.to}`;
 		byWindow.set(key, [...(byWindow.get(key) ?? []), entry]);
 	}
 	const used = new Map<string, number>();
@@ -148,6 +171,7 @@ export const computeBudgetUsage = async (
 			if (!first) return;
 			const totals = await ledgerByProject(ctx, first.window, "project", {
 				projectIds: group.map((g) => g.row.id),
+				userId: first.own ? ctx.userId : undefined,
 			});
 			for (const [id, seconds] of totals) used.set(id, seconds);
 		}),
@@ -252,7 +276,8 @@ const seriesSpan = (
 export const projectBudgetsService = {
 	/** The budget meter of one project. Null when it has no hours budget. Any
 	 *  caller who may track on the project, as `projectsService.get` asks. It
-	 *  sums the whole project's hours, so a Member sees the project's usage. */
+	 *  sums the whole project's hours. On a project with a budget for each
+	 *  person, a caller who cannot manage it sees their own line only. */
 	usage: async (
 		ctx: Ctx,
 		projectId: string,
@@ -270,6 +295,7 @@ export const projectBudgetsService = {
 		const [usage] = await computeBudgetUsage(ctx, [row], {
 			now: opts.now ?? new Date(),
 			showMoney: (id) => access.canViewProjectMoney(id),
+			ownOnly: (id) => !access.canManageProject(id),
 		});
 		return usage ?? null;
 	},
@@ -292,7 +318,8 @@ export const projectBudgetsService = {
 		if (!found) throw new Error(PROJECT_NOT_FOUND_MESSAGE);
 		const tz = await orgTimezone(ctx.organizationId);
 		const today = dayKeyInTz(opts.now ?? new Date(), tz);
-		const [row] = await withAgreedBudget(ctx, [found], today);
+		const own = found.budgetByPerson && !access.canManageProject(projectId);
+		const [row] = await withAgreedBudget(ctx, [found], today, () => own);
 		if (!row || (row.budgetSeconds ?? 0) <= 0) return null;
 		const window = budgetWindow(
 			row.budgetCadence,
@@ -301,6 +328,7 @@ export const projectBudgetsService = {
 		);
 		const byDay = await ledgerByDay(ctx, window, "project", {
 			projectIds: [projectId],
+			userId: own ? ctx.userId : undefined,
 		});
 		const { unit, from, to } = seriesSpan(row, window, today, byDay);
 		const periods = periodStarts(unit, from, to).map((start) => ({
@@ -343,6 +371,7 @@ export const projectBudgetsService = {
 		return computeBudgetUsage(ctx, rows, {
 			now: opts.now ?? new Date(),
 			showMoney: (id) => access.canViewProjectMoney(id),
+			ownOnly: (id) => !access.canManageProject(id),
 		});
 	},
 };
