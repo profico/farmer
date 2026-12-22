@@ -19,7 +19,12 @@ import { shownEmail, shownName } from "./claim-name";
 import { ctxAccess, ctxTimezone, ctxWeekStartsOn } from "./context";
 import { holidaysService } from "./holidays.service";
 import { hourFundService, WORKING_DAY_SECONDS } from "./hour-fund.service";
-import { ledgerByDay, ledgerByProject, ledgerByUser } from "./ledger";
+import {
+	ledgerByDay,
+	ledgerByProject,
+	ledgerByUser,
+	ledgerTotal,
+} from "./ledger";
 import { membersService, type ResolvedMemberType } from "./members.service";
 import { orgSettingsService } from "./org-settings.service";
 import type { Ctx } from "./types";
@@ -300,6 +305,24 @@ export const expectedFiguresByUser = async (
 			firstDaysByUser(ctx, userIds),
 		]);
 	const days = workingDaysOf(today, from, to, holidays);
+	const through = monthProgress(today, to).elapsedThrough;
+	// A day before the person started is not owed, so its absence takes nothing off.
+	const lateStarters = userIds.filter(
+		(id) => (firstDays.get(id) ?? from) > from,
+	);
+	const sinceStart = new Map(
+		await Promise.all(
+			lateStarters.map(async (userId): Promise<[string, number]> => [
+				userId,
+				await ledgerTotal(
+					ctx,
+					{ from: firstDays.get(userId) ?? from, to: through },
+					"absence",
+					{ userId },
+				),
+			]),
+		),
+	);
 	return new Map(
 		userIds.map((userId): [string, ExpectedFigures] => {
 			const fund = personFund(
@@ -311,17 +334,17 @@ export const expectedFiguresByUser = async (
 			const elapsed =
 				firstDay <= from
 					? days.elapsed
-					: workingDaysIn(
-							firstDay,
-							monthProgress(today, to).elapsedThrough,
-							holidays,
-						);
+					: workingDaysIn(firstDay, through, holidays);
 			const prorated = prorateFund(fund, elapsed, days.inMonth);
 			return [
 				userId,
 				{
 					month: Math.max(0, fund - (absence.get(userId) ?? 0)),
-					soFar: Math.max(0, prorated - (absenceSoFar.get(userId) ?? 0)),
+					soFar: Math.max(
+						0,
+						prorated -
+							(sinceStart.get(userId) ?? absenceSoFar.get(userId) ?? 0),
+					),
 				},
 			];
 		}),
@@ -584,12 +607,17 @@ export const firstDayOf = async (ctx: Ctx): Promise<string | undefined> =>
 
 export const complianceService = {
 	/** What a working day of each `yyyy-MM` is worth for the caller, by the type
-	 *  and the figure they had in that month. Null: no day is owed. */
+	 *  and the figure they had in that month. Null: no day is owed, as for an
+	 *  archived person. */
 	myDaySeconds: async (
 		ctx: Ctx,
 		months: readonly string[],
-	): Promise<Map<string, number | null>> =>
-		new Map(
+	): Promise<Map<string, number | null>> => {
+		const archived = await membersService.archivedUserIds(ctx);
+		if (archived.has(ctx.userId)) {
+			return new Map(months.map((key) => [key, null]));
+		}
+		return new Map(
 			await Promise.all(
 				months.map(async (key): Promise<[string, number | null]> => {
 					const [year = 1970, month = 1] = key.split("-").map(Number);
@@ -610,7 +638,8 @@ export const complianceService = {
 					];
 				}),
 			),
-		),
+		);
+	},
 
 	/**
 	 * The caller's own week and month against the rule — for the home page and
