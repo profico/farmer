@@ -27,12 +27,25 @@ export function WeekGraph({
 	days,
 	today,
 	daySeconds,
+	tolerancePct,
+	firstDay,
+	daySecondsByMonth,
 }: {
 	days: DayRow[];
 	today: string;
 	daySeconds: number;
+	tolerancePct: number;
+	firstDay?: string;
+	daySecondsByMonth: ReadonlyMap<string, number | null>;
 }) {
-	const drawing = weekDrawing(days, today, daySeconds);
+	const drawing = weekDrawing(
+		days,
+		today,
+		daySeconds,
+		tolerancePct,
+		firstDay,
+		daySecondsByMonth,
+	);
 	if (!drawing) return null;
 	return (
 		<GraphFrame

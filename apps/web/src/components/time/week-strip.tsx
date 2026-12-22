@@ -1,6 +1,7 @@
-import { weekDayMarks } from "@farmer/core/lib/day-marks";
+import { dayWorth, weekDayMarks } from "@farmer/core/lib/day-marks";
 import { Link } from "@tanstack/react-router";
 
+import type { DayRule } from "#/hooks/use-day-rule.ts";
 import { formatClock } from "#/lib/format-hours.ts";
 import { dateSearch, EXACT_LINK } from "#/lib/time-search.ts";
 import { cn } from "#/lib/utils.ts";
@@ -18,35 +19,27 @@ export function WeekStrip({
 	secondsByDay,
 	holidays,
 	today,
-	dayTargetSeconds,
+	rule,
 }: {
 	orgSlug: string;
 	dates: string[];
 	activeDate: string;
 	secondsByDay: Map<string, number>;
 	holidays: Map<string, string>;
-	/** The day the page treats as today. With `dayTargetSeconds`,
+	/** The day the page treats as today. With `rule`,
 	 *  it says how far a past or present working day is from a
 	 *  day's worth, unless the rest of its week has made up for it
 	 *  (`@farmer/core/lib/day-marks`). */
 	today: string;
-	/** Omitted for people the day's worth does not apply to. */
-	dayTargetSeconds?: number | null;
+	/** Null while it loads. */
+	rule: DayRule | null;
 }) {
 	const weekTotal = dates.reduce(
 		(sum, date) => sum + (secondsByDay.get(date) ?? 0),
 		0,
 	);
 	const marks =
-		dayTargetSeconds == null
-			? null
-			: weekDayMarks({
-					dates,
-					secondsByDay,
-					holidays,
-					today,
-					daySeconds: dayTargetSeconds,
-				});
+		rule && weekDayMarks({ ...rule, dates, secondsByDay, holidays, today });
 
 	return (
 		// `overflow-y-clip` is load-bearing, not tidying. Tailwind's
@@ -118,9 +111,9 @@ export function WeekStrip({
 						{mark === "done" && (
 							<span className="mt-1 block text-2xs text-ok">done</span>
 						)}
-						{mark === "short" && dayTargetSeconds != null && (
+						{mark === "short" && rule && (
 							<span className="mt-1 block text-2xs text-bad">
-								{formatClock(dayTargetSeconds - seconds)} short
+								{formatClock((dayWorth(rule, date) ?? 0) - seconds)} short
 							</span>
 						)}
 					</Link>

@@ -18,7 +18,7 @@ import {
 } from "./compliance.service";
 import { ctxAccess } from "./context";
 import { assertProjectInOrg, PROJECT_NOT_FOUND_MESSAGE } from "./guards";
-import { ledgerByUser } from "./ledger";
+import { ledgerByProjectUser } from "./ledger";
 import { resetBudgetAlerts } from "./project-budget-alerts";
 import type { Ctx } from "./types";
 
@@ -199,16 +199,73 @@ const auditValues = (
 	row: { sharePct: number | null; flexible: boolean } | undefined | null,
 ) => (row ? { sharePct: row.sharePct, flexible: row.flexible } : null);
 
+type LinesInput = {
+	projectIds: string[];
+	/** yyyy-MM-01 */
+	month: string;
+	today: string;
+	onlyUserId?: string;
+};
+
+/** The active people of the projects who have a share in the month. */
+const loadSharedPeople = async (
+	ctx: Ctx,
+	{ projectIds, month, onlyUserId }: LinesInput,
+) => {
+	const [people, rows] = await Promise.all([
+		db
+			.select({
+				projectId: projectMember.projectId,
+				userId: projectMember.userId,
+				name: shownName(ctx.organizationId),
+			})
+			.from(projectMember)
+			.innerJoin(user, eq(projectMember.userId, user.id))
+			.where(
+				and(
+					eq(projectMember.organizationId, ctx.organizationId),
+					inArray(projectMember.projectId, projectIds),
+					eq(projectMember.active, true),
+					onlyUserId ? eq(projectMember.userId, onlyUserId) : undefined,
+				),
+			),
+		db
+			.select({
+				projectId: projectShare.projectId,
+				userId: projectShare.userId,
+				month: projectShare.month,
+				sharePct: projectShare.sharePct,
+				flexible: projectShare.flexible,
+			})
+			.from(projectShare)
+			.where(
+				and(
+					eq(projectShare.organizationId, ctx.organizationId),
+					inArray(projectShare.projectId, projectIds),
+					onlyUserId ? eq(projectShare.userId, onlyUserId) : undefined,
+					lte(projectShare.month, month),
+				),
+			),
+	]);
+	return people.flatMap((p) => {
+		const share = resolveShare(
+			rows.filter((r) => r.projectId === p.projectId && r.userId === p.userId),
+			month,
+		);
+		return share ? [{ ...p, ...share }] : [];
+	});
+};
+
 /** Expected hours and tracked project time for the month and so far. */
 const loadFigures = async (
 	ctx: Ctx,
-	input: { projectId: string; userIds: string[]; month: string; today: string },
+	input: LinesInput & { userIds: string[] },
 ) => {
-	const { projectId, userIds, month, today } = input;
+	const { projectIds, userIds, month, today } = input;
 	const [year, monthNumber] = month.split("-").map(Number);
 	const monthEnd = endOfMonthKey(month);
 	const trackedIn = (to: string) =>
-		ledgerByUser(ctx, { from: month, to }, "project", { projectId, userIds });
+		ledgerByProjectUser(ctx, { from: month, to }, { projectIds, userIds });
 	// Through today only: a recurring block for next week must not close the gap.
 	const [expected, tracked, trackedToday] = await Promise.all([
 		expectedFiguresByUser(
@@ -221,6 +278,102 @@ const loadFigures = async (
 		today < monthEnd ? trackedIn(today) : null,
 	]);
 	return { expected, tracked, trackedSoFar: trackedToday ?? tracked };
+};
+
+/** The share lines of many projects in one round of queries, keyed by
+ *  projectId. No access check: the caller decides who may see which line. */
+const loadShareLines = async (
+	ctx: Ctx,
+	input: LinesInput,
+): Promise<Map<string, ProjectShareLine[]>> => {
+	const lines = new Map<string, ProjectShareLine[]>();
+	if (input.projectIds.length === 0) return lines;
+	const people = await loadSharedPeople(ctx, input);
+	if (people.length === 0) return lines;
+	const { expected, tracked, trackedSoFar } = await loadFigures(ctx, {
+		...input,
+		userIds: [...new Set(people.map((p) => p.userId))],
+	});
+	for (const { projectId, ...p } of people.sort((a, b) =>
+		a.name.localeCompare(b.name),
+	)) {
+		const figures = expected.get(p.userId);
+		const expectedSeconds = figures?.month ?? null;
+		const line = {
+			...p,
+			expectedSeconds,
+			agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
+			trackedSeconds: tracked.get(projectId)?.get(p.userId) ?? 0,
+			agreedSoFarSeconds: agreedSecondsOf(figures?.soFar ?? null, p.sharePct),
+			trackedSoFarSeconds: trackedSoFar.get(projectId)?.get(p.userId) ?? 0,
+		};
+		lines.set(projectId, [...(lines.get(projectId) ?? []), line]);
+	}
+	return lines;
+};
+
+const activeShareProjects = (ctx: Ctx) =>
+	db
+		.select({
+			id: project.id,
+			name: project.name,
+			code: project.code,
+			icon: project.icon,
+		})
+		.from(project)
+		.where(
+			and(
+				eq(project.organizationId, ctx.organizationId),
+				eq(project.budgetByPerson, true),
+				eq(project.status, "active"),
+			),
+		);
+
+const thisMonth = async (ctx: Ctx, now: Date | undefined) => {
+	const tz = await orgTimezone(ctx.organizationId);
+	const today = dayKeyInTz(now ?? new Date(), tz);
+	return { today, month: startOfMonthKey(today) };
+};
+
+export type PersonShareGap = {
+	projectId: string;
+	name: string;
+	code: string | null;
+	icon: string | null;
+	sharePct: number | null;
+	agreedSoFarSeconds: number;
+	gapSeconds: number;
+};
+
+/** The share gaps of this month by person, the largest first. No access
+ *  check. `onlyUserId` reads one person. */
+export const shareGapsByUser = async (
+	ctx: Ctx,
+	opts: { now?: Date; onlyUserId?: string } = {},
+): Promise<Map<string, PersonShareGap[]>> => {
+	const [projects, period] = await Promise.all([
+		activeShareProjects(ctx),
+		thisMonth(ctx, opts.now),
+	]);
+	const lines = await loadShareLines(ctx, {
+		...period,
+		projectIds: projects.map((p) => p.id),
+		onlyUserId: opts.onlyUserId,
+	});
+	const gaps = new Map<string, PersonShareGap[]>();
+	for (const { id: projectId, ...p } of projects) {
+		for (const line of lines.get(projectId) ?? []) {
+			const { agreedSoFarSeconds, sharePct } = line;
+			const gapSeconds = shareGapSeconds(line);
+			if (gapSeconds == null || agreedSoFarSeconds == null) continue;
+			const gap = { projectId, ...p, sharePct, agreedSoFarSeconds, gapSeconds };
+			gaps.set(line.userId, [...(gaps.get(line.userId) ?? []), gap]);
+		}
+	}
+	for (const own of gaps.values()) {
+		own.sort((a, b) => b.gapSeconds - a.gapSeconds);
+	}
+	return gaps;
 };
 
 export const projectSharesService = {
@@ -308,82 +461,16 @@ export const projectSharesService = {
 		const row = await loadProject(ctx, projectId);
 		if (!row.budgetByPerson) return null;
 
-		const tz = await orgTimezone(ctx.organizationId);
-		const month =
-			opts.month ?? startOfMonthKey(dayKeyInTz(opts.now ?? new Date(), tz));
+		const period = await thisMonth(ctx, opts.now);
+		const month = opts.month ?? period.month;
 		const everyone = !opts.ownOnly && access.canManageProject(projectId);
-
-		const people = await db
-			.select({
-				userId: projectMember.userId,
-				name: shownName(ctx.organizationId),
-			})
-			.from(projectMember)
-			.innerJoin(user, eq(projectMember.userId, user.id))
-			.where(
-				and(
-					eq(projectMember.organizationId, ctx.organizationId),
-					eq(projectMember.projectId, projectId),
-					eq(projectMember.active, true),
-					everyone ? undefined : eq(projectMember.userId, ctx.userId),
-				),
-			);
-		if (people.length === 0) return { month, lines: [] };
-
-		const rows = await db
-			.select({
-				userId: projectShare.userId,
-				month: projectShare.month,
-				sharePct: projectShare.sharePct,
-				flexible: projectShare.flexible,
-			})
-			.from(projectShare)
-			.where(
-				and(
-					eq(projectShare.organizationId, ctx.organizationId),
-					eq(projectShare.projectId, projectId),
-					lte(projectShare.month, month),
-				),
-			);
-		const resolved = people.flatMap((p) => {
-			const share = resolveShare(
-				rows.filter((r) => r.userId === p.userId),
-				month,
-			);
-			return share ? [{ ...p, ...share }] : [];
-		});
-		if (resolved.length === 0) return { month, lines: [] };
-
-		const { expected, tracked, trackedSoFar } = await loadFigures(ctx, {
-			projectId,
-			userIds: resolved.map((p) => p.userId),
+		const lines = await loadShareLines(ctx, {
+			projectIds: [projectId],
 			month,
-			today: dayKeyInTz(opts.now ?? new Date(), tz),
+			today: period.today,
+			onlyUserId: everyone ? undefined : ctx.userId,
 		});
-
-		return {
-			month,
-			lines: resolved
-				.map((p) => {
-					const figures = expected.get(p.userId);
-					const expectedSeconds = figures?.month ?? null;
-					return {
-						userId: p.userId,
-						name: p.name,
-						sharePct: p.sharePct,
-						flexible: p.flexible,
-						expectedSeconds,
-						agreedSeconds: agreedSecondsOf(expectedSeconds, p.sharePct),
-						trackedSeconds: tracked.get(p.userId) ?? 0,
-						agreedSoFarSeconds: agreedSecondsOf(
-							figures?.soFar ?? null,
-							p.sharePct,
-						),
-						trackedSoFarSeconds: trackedSoFar.get(p.userId) ?? 0,
-					};
-				})
-				.sort((a, b) => a.name.localeCompare(b.name)),
-		};
+		return { month, lines: lines.get(projectId) ?? [] };
 	},
 
 	/** The caller's own lines with a gap this month, on every project with
@@ -391,108 +478,49 @@ export const projectSharesService = {
 	myGaps: async (
 		ctx: Ctx,
 		opts: { now?: Date } = {},
-	): Promise<
-		{
-			projectId: string;
-			name: string;
-			code: string | null;
-			icon: string | null;
-			sharePct: number | null;
-			agreedSoFarSeconds: number;
-			gapSeconds: number;
-		}[]
-	> => {
-		const projects = await db
-			.select({
-				id: project.id,
-				name: project.name,
-				code: project.code,
-				icon: project.icon,
-			})
-			.from(project)
-			.innerJoin(projectMember, eq(projectMember.projectId, project.id))
-			.where(
-				and(
-					eq(project.organizationId, ctx.organizationId),
-					eq(project.budgetByPerson, true),
-					eq(project.status, "active"),
-					eq(projectMember.userId, ctx.userId),
-					eq(projectMember.active, true),
-				),
-			);
-		// shortcut: one round of queries for each project; a person has few
-		// projects with shares. Batch it if Home gets slow.
-		const gaps = await Promise.all(
-			projects.map(async (p) => {
-				const result = await projectSharesService.lines(ctx, p.id, {
-					now: opts.now,
-					ownOnly: true,
-				});
-				const own = result?.lines[0];
-				const gapSeconds = own ? shareGapSeconds(own) : null;
-				return own?.agreedSoFarSeconds == null || gapSeconds == null
-					? []
-					: [
-							{
-								projectId: p.id,
-								name: p.name,
-								code: p.code,
-								icon: p.icon,
-								sharePct: own.sharePct,
-								agreedSoFarSeconds: own.agreedSoFarSeconds,
-								gapSeconds,
-							},
-						];
-			}),
-		);
-		return gaps.flat().sort((a, b) => b.gapSeconds - a.gapSeconds);
+	): Promise<PersonShareGap[]> => {
+		const gaps = await shareGapsByUser(ctx, {
+			now: opts.now,
+			onlyUserId: ctx.userId,
+		});
+		return gaps.get(ctx.userId) ?? [];
 	},
 
 	/** The gap of each active project with shares, this month: the whole team
-	 *  for a PM, the caller's own line for anyone else. Feeds the Projects list. */
+	 *  for a PM, the caller's own line for anyone else. Feeds the Projects list.
+	 *  `othersOnly` leaves the caller out. */
 	gapsByProject: async (
 		ctx: Ctx,
-		opts: { now?: Date } = {},
+		opts: { now?: Date; othersOnly?: boolean } = {},
 	): Promise<
 		{ projectId: string; people: number; gapSeconds: number; own: boolean }[]
 	> => {
 		const access = await ctxAccess(ctx);
-		const projects = await db
-			.select({ id: project.id })
-			.from(project)
-			.where(
-				and(
-					eq(project.organizationId, ctx.organizationId),
-					eq(project.budgetByPerson, true),
-					eq(project.status, "active"),
-				),
-			);
-		// shortcut: one round of queries for each project with shares; an
-		// organization has few. Batch it if the Projects list gets slow.
-		const gaps = await Promise.all(
-			projects
-				.filter((p) => access.canTrackOn(p.id))
-				.map(async (p) => {
-					const result = await projectSharesService.lines(ctx, p.id, {
-						now: opts.now,
-					});
-					const short = (result?.lines ?? []).flatMap((line) => {
-						const gap = shareGapSeconds(line);
-						return gap == null ? [] : [gap];
-					});
-					return short.length === 0
-						? []
-						: [
-								{
-									projectId: p.id,
-									people: short.length,
-									gapSeconds: short.reduce((sum, gap) => sum + gap, 0),
-									own: !access.canManageProject(p.id),
-								},
-							];
-				}),
-		);
-		return gaps.flat();
+		const [projects, period] = await Promise.all([
+			activeShareProjects(ctx),
+			thisMonth(ctx, opts.now),
+		]);
+		const ids = projects.map((p) => p.id).filter((id) => access.canTrackOn(id));
+		const lines = await loadShareLines(ctx, { ...period, projectIds: ids });
+		return ids.flatMap((projectId) => {
+			const own = !access.canManageProject(projectId);
+			const short = (lines.get(projectId) ?? []).flatMap((line) => {
+				if (own && line.userId !== ctx.userId) return [];
+				if (opts.othersOnly && line.userId === ctx.userId) return [];
+				const gap = shareGapSeconds(line);
+				return gap == null ? [] : [gap];
+			});
+			return short.length === 0
+				? []
+				: [
+						{
+							projectId,
+							people: short.length,
+							gapSeconds: short.reduce((sum, gap) => sum + gap, 0),
+							own,
+						},
+					];
+		});
 	},
 
 	/** The rows up to `month`, for the share control. Same access as `set`. */

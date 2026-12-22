@@ -83,6 +83,32 @@ export const homeSchema = z.object({
 			mark: z.string().nullable(),
 		}),
 	),
+	/** What the person must do next. An older server does not send it. */
+	todo: z
+		.array(
+			z.object({
+				id: z.string(),
+				/** An open set: skip a kind that this client does not know. */
+				kind: z.string(),
+				/** `high`, `medium` or `low`, the highest first. */
+				priority: z.string(),
+				/** A day, yyyy-MM-dd. */
+				date: z.string().nullable(),
+				project: z
+					.object({
+						id: z.string(),
+						name: z.string(),
+						code: z.string().nullable(),
+						icon: z.string().nullable(),
+					})
+					.nullable(),
+				/** The missing time. For a `budget`, the time left. */
+				seconds: z.number(),
+				people: z.number().nullable(),
+				usedPct: z.number().nullable(),
+			}),
+		)
+		.optional(),
 });
 export type Home = z.output<typeof homeSchema>;
 

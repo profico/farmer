@@ -6,12 +6,7 @@ import {
 	SparkleIcon,
 	UmbrellaSimpleIcon,
 } from "@phosphor-icons/react";
-import {
-	keepPreviousData,
-	useMutation,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 // `useNavigate` for the toolbar's jump-to-date; no AnimatePresence — the list
 // stopped using it (see the note over the rows below).
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -34,11 +29,11 @@ import { StartTimerButton } from "#/components/time/timer-row.tsx";
 import { WeekStrip } from "#/components/time/week-strip.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { GhostRow } from "#/components/ui/ghost-row.tsx";
+import { useDayRule } from "#/hooks/use-day-rule.ts";
 import { useTimedEntryId } from "#/hooks/use-timer.ts";
 import { formatDateKeyLong } from "#/lib/format-date.ts";
 import { formatClock } from "#/lib/format-hours.ts";
 import { dateSearch, EXACT_LINK } from "#/lib/time-search.ts";
-import { myTargetsQuery } from "#/queries/compliance.ts";
 import { queryKeys } from "#/queries/keys.ts";
 import { copyTimeEntriesDay } from "#/server/time-entries.ts";
 
@@ -77,10 +72,7 @@ export function DayView({
 	const pressedEmpty = useRef(false);
 	// Read without suspending: the strip's "short" marks are a courtesy, and the
 	// day must never wait on them.
-	const { data: targets } = useQuery({
-		...myTargetsQuery(orgSlug, today),
-		placeholderData: keepPreviousData,
-	});
+	const rule = useDayRule({ orgSlug, today, dates: weekDates });
 	const total = entries.reduce((sum, e) => sum + e.durationSeconds, 0);
 	// A fill ("rest of day") block is a catch-all, so it always sorts last; the
 	// stable sort otherwise preserves the server's insertion ordering.
@@ -238,9 +230,7 @@ export function DayView({
 					activeDate={date}
 					secondsByDay={secondsByDay}
 					today={today}
-					dayTargetSeconds={
-						targets?.week.targetSeconds == null ? null : targets.daySeconds
-					}
+					rule={rule}
 					holidays={holidays}
 				/>
 			</div>

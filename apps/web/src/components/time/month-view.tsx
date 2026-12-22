@@ -13,16 +13,19 @@ import { Link, useNavigate } from "@tanstack/react-router";
 
 import { BookTimeOffDialog } from "#/components/time/book-time-off-dialog.tsx";
 import type { EntryBlockRowEntry } from "#/components/time/entry-block-row.tsx";
+import { ShortMark } from "#/components/time/short-mark.tsx";
 import {
 	returnLinkClass,
 	stepperClass,
 	TimeToolbar,
 } from "#/components/time/time-toolbar.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useShortDays } from "#/hooks/use-short-days.ts";
 import { useWeekStartsOn } from "#/hooks/use-week-starts-on.ts";
 import { formatMonthKey } from "#/lib/format-date.ts";
 import { formatClock } from "#/lib/format-hours.ts";
 import { groupByDay } from "#/lib/group-by-day.ts";
+import { monthGridRange } from "#/lib/month-grid.ts";
 import { dateSearch, monthSearch, EXACT_LINK } from "#/lib/time-search.ts";
 import { cn } from "#/lib/utils.ts";
 import { orderedWeekdays } from "#/lib/weekdays.ts";
@@ -50,6 +53,8 @@ export function MonthView({
 	timezone: string;
 	/** The day the page treats as today: the route's deferred day. */
 	today: string;
+	/** The entries and the holidays of `monthGridRange`: whole weeks, so a week
+	 *  that crosses the month is judged as the week strip judges it. */
 	entries: EntryBlockRowEntry[];
 	holidays: Map<string, string>;
 }) {
@@ -62,6 +67,14 @@ export function MonthView({
 	const weekStartsOn = useWeekStartsOn();
 	const leadingBlanks =
 		(weekdayInTz(monthStart, timezone) - weekStartsOn + 7) % 7;
+	const grid = monthGridRange(month, weekStartsOn);
+	const shortDays = useShortDays({
+		orgSlug,
+		today,
+		dates: datesBetween(grid.from, grid.to),
+		entries,
+		holidays,
+	});
 	const byDay = new Map(groupByDay(entries));
 	const weekRows = Math.ceil((leadingBlanks + days.length) / 7);
 
@@ -216,6 +229,7 @@ export function MonthView({
 										</span>
 									)}
 								</div>
+								<ShortMark seconds={shortDays.get(date)} />
 								{holidayName && (
 									<div className="mt-0.5 truncate text-2xs text-warn">
 										{holidayName}

@@ -5,8 +5,8 @@ import { apiRoute, NO_INPUT } from "#/server/api-route.ts";
 
 /**
  * `GET /api/v1/orgs/$orgSlug/home` — the week chart of the home page: what the
- * caller logged on each day of this week, the public holidays, and the mark of
- * each working day.
+ * caller logged on each day of this week, the public holidays, the mark of
+ * each working day, and what the caller must do next.
  *
  * The marks come from `weekDayMarks`, the function the web page runs in the
  * browser, so the two cannot disagree. The figures of the week and the month
@@ -28,8 +28,10 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 							complianceService,
 							ctxTimezone,
 							ctxWeekStartsOn,
+							firstDayOf,
 							holidaysService,
 							timeEntriesService,
+							todoService,
 						},
 						{ addDaysToKey, dayKeyInTz, startOfWeekKey },
 						{ weekDayMarks },
@@ -49,10 +51,22 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 						addDaysToKey(from, day),
 					);
 
-					const [entries, holidays, targets] = await Promise.all([
+					const [
+						entries,
+						holidays,
+						targets,
+						firstDay,
+						daySecondsByMonth,
+						todo,
+					] = await Promise.all([
 						timeEntriesService.listRange(ctx, { from, to }, { persist: false }),
 						holidaysService.holidaySetForRange(ctx, from, to),
 						complianceService.myTargets(ctx),
+						firstDayOf(ctx),
+						complianceService.myDaySeconds(ctx, [
+							...new Set(dates.map((date) => date.slice(0, 7))),
+						]),
+						todoService.mine(ctx),
 					]);
 					const secondsByDay = new Map<string, number>();
 					for (const entry of entries) {
@@ -67,6 +81,9 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 						holidays,
 						today,
 						daySeconds: targets.daySeconds,
+						daySecondsByMonth,
+						tolerancePct: targets.tolerancePct,
+						firstDay,
 					});
 
 					return {
@@ -80,6 +97,7 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 							holiday: holidays.get(date) ?? null,
 							mark: marks.get(date) ?? null,
 						})),
+						todo,
 					};
 				},
 			}),

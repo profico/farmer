@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { project } from "../db/schema/domain";
+import { memberProfile } from "../db/schema/people";
 import {
 	addDaysToKey,
 	datesBetween,
@@ -18,7 +19,12 @@ import { shownEmail, shownName } from "./claim-name";
 import { ctxAccess, ctxTimezone, ctxWeekStartsOn } from "./context";
 import { holidaysService } from "./holidays.service";
 import { hourFundService, WORKING_DAY_SECONDS } from "./hour-fund.service";
-import { ledgerByDay, ledgerByProject, ledgerByUser } from "./ledger";
+import {
+	ledgerByDay,
+	ledgerByProject,
+	ledgerByUser,
+	ledgerTotal,
+} from "./ledger";
 import { membersService, type ResolvedMemberType } from "./members.service";
 import { orgSettingsService } from "./org-settings.service";
 import type { Ctx } from "./types";
@@ -137,6 +143,13 @@ const prorateFund = (fund: number, days: number, daysInMonth: number) =>
 		? 0
 		: Math.round((fund * (days / daysInMonth)) / QUARTER_HOUR_SECONDS) *
 			QUARTER_HOUR_SECONDS;
+
+/** What one working day of the month is worth. 8 h with no month figure. */
+const daySecondsOf = (monthSeconds: number | null, daysInMonth: number) =>
+	monthSeconds != null && daysInMonth > 0
+		? Math.round(monthSeconds / daysInMonth / QUARTER_HOUR_SECONDS) *
+			QUARTER_HOUR_SECONDS
+		: WORKING_DAY_SECONDS;
 
 /** The three-way verdict. Pure, so the report and the reminders share it. */
 export const trackingStatusFor = (
@@ -261,7 +274,8 @@ export const expectedSecondsByUser = async (
 export type ExpectedFigures = {
 	/** `expectedSecondsByUser` for the whole month. */
 	month: number | null;
-	/** The month figure prorated by the working days elapsed, minus the
+	/** The month figure prorated by the working days elapsed since the
+	 *  person started, minus the
 	 *  absence in the same days. A vacation booked for later never lowers it. */
 	soFar: number | null;
 };
@@ -276,7 +290,7 @@ export const expectedFiguresByUser = async (
 ): Promise<Map<string, ExpectedFigures>> => {
 	if (userIds.length === 0) return new Map();
 	const { from, to } = monthBounds(year, month);
-	const [holidays, fundSeconds, types, absence, absenceSoFar] =
+	const [holidays, fundSeconds, types, absence, absenceSoFar, firstDays] =
 		await Promise.all([
 			holidaysService.holidaySetForRange(ctx, from, to),
 			hourFundService.get(ctx, year, month),
@@ -288,8 +302,28 @@ export const expectedFiguresByUser = async (
 				"absence",
 				{ userIds },
 			),
+			firstDaysByUser(ctx, userIds),
 		]);
 	const days = workingDaysOf(today, from, to, holidays);
+	const through = monthProgress(today, to).elapsedThrough;
+	// A day before the person started is not owed, so its absence takes nothing off.
+	const lateStarters = userIds.filter((id) => {
+		const firstDay = firstDays.get(id) ?? from;
+		return firstDay > from && firstDay <= through;
+	});
+	const sinceStart = new Map(
+		await Promise.all(
+			lateStarters.map(async (userId): Promise<[string, number]> => [
+				userId,
+				await ledgerTotal(
+					ctx,
+					{ from: firstDays.get(userId) ?? from, to: through },
+					"absence",
+					{ userId },
+				),
+			]),
+		),
+	);
 	return new Map(
 		userIds.map((userId): [string, ExpectedFigures] => {
 			const fund = personFund(
@@ -297,12 +331,21 @@ export const expectedFiguresByUser = async (
 				fundSeconds,
 			);
 			if (fund == null) return [userId, { month: null, soFar: null }];
-			const prorated = prorateFund(fund, days.elapsed, days.inMonth);
+			const firstDay = firstDays.get(userId) ?? from;
+			const elapsed =
+				firstDay <= from
+					? days.elapsed
+					: workingDaysIn(firstDay, through, holidays);
+			const prorated = prorateFund(fund, elapsed, days.inMonth);
 			return [
 				userId,
 				{
 					month: Math.max(0, fund - (absence.get(userId) ?? 0)),
-					soFar: Math.max(0, prorated - (absenceSoFar.get(userId) ?? 0)),
+					soFar: Math.max(
+						0,
+						prorated -
+							(sinceStart.get(userId) ?? absenceSoFar.get(userId) ?? 0),
+					),
 				},
 			];
 		}),
@@ -471,7 +514,13 @@ export type MyDays = {
 	}[];
 };
 
-export type MyTargetsWithDays = MyTargets & { dayRows: MyDays["days"] };
+export type MyTargetsWithDays = MyTargets & {
+	dayRows: MyDays["days"];
+	/** No day before this one is short: the person had not started. */
+	firstDay?: string;
+	/** `myDaySeconds` for the months of this week. */
+	daySecondsByMonth: Map<string, number | null>;
+};
 
 type MyOpts = Pick<ComplianceOpts, "now"> & { report?: TrackingReport };
 
@@ -519,7 +568,80 @@ const projectNames = async (ctx: Ctx, byProject: Map<string, number>) => {
 const sumOf = (map: Map<string, number>, userId: string) =>
 	map.get(userId) ?? 0;
 
+/** The first day each person can owe time for: their start date, else the day
+ *  they joined. No access check. */
+const firstDaysByUser = async (
+	ctx: Ctx,
+	userIds: string[],
+): Promise<Map<string, string>> => {
+	const [rows, tz] = await Promise.all([
+		db
+			.select({
+				userId: member.userId,
+				createdAt: member.createdAt,
+				startDate: memberProfile.startDate,
+			})
+			.from(member)
+			.leftJoin(
+				memberProfile,
+				and(
+					eq(memberProfile.organizationId, member.organizationId),
+					eq(memberProfile.userId, member.userId),
+				),
+			)
+			.where(
+				and(
+					eq(member.organizationId, ctx.organizationId),
+					inArray(member.userId, userIds),
+				),
+			),
+		ctxTimezone(ctx),
+	]);
+	return new Map(
+		rows.map((r) => [r.userId, r.startDate ?? dayKeyInTz(r.createdAt, tz)]),
+	);
+};
+
+/** `firstDaysByUser` for the caller. Undefined for a person who is not a member. */
+export const firstDayOf = async (ctx: Ctx): Promise<string | undefined> =>
+	(await firstDaysByUser(ctx, [ctx.userId])).get(ctx.userId);
+
 export const complianceService = {
+	/** What a working day of each `yyyy-MM` is worth for the caller, by the type
+	 *  and the figure they had in that month. Null: no day is owed, as for an
+	 *  archived person. */
+	myDaySeconds: async (
+		ctx: Ctx,
+		months: readonly string[],
+	): Promise<Map<string, number | null>> => {
+		const archived = await membersService.archivedUserIds(ctx);
+		if (archived.has(ctx.userId)) {
+			return new Map(months.map((key) => [key, null]));
+		}
+		return new Map(
+			await Promise.all(
+				months.map(async (key): Promise<[string, number | null]> => {
+					const [year = 1970, month = 1] = key.split("-").map(Number);
+					const { from, to } = monthBounds(year, month);
+					const [holidays, fundSeconds, types] = await Promise.all([
+						holidaysService.holidaySetForRange(ctx, from, to),
+						hourFundService.get(ctx, year, month),
+						membersService.typesForMonth(ctx, year, month, [ctx.userId]),
+					]);
+					const type = types.get(ctx.userId) ?? DEFAULT_MEMBER_TYPE;
+					const fund = personFund(type, fundSeconds);
+					const owes =
+						type.type !== "employee_overhead" &&
+						(!isHourlyMemberType(type.type) || fund != null);
+					return [
+						key,
+						owes ? daySecondsOf(fund, workingDaysIn(from, to, holidays)) : null,
+					];
+				}),
+			),
+		);
+	},
+
 	/**
 	 * The caller's own week and month against the rule — for the home page and
 	 * the strip on the timesheet, so how much is missing is never more than one
@@ -553,14 +675,10 @@ export const complianceService = {
 				{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
 			));
 		const me = report.rows[0] ?? null;
-		const daySeconds =
-			me?.monthTargetSeconds != null && report.workingDaysInMonth > 0
-				? Math.round(
-						me.monthTargetSeconds /
-							report.workingDaysInMonth /
-							QUARTER_HOUR_SECONDS,
-					) * QUARTER_HOUR_SECONDS
-				: WORKING_DAY_SECONDS;
+		const daySeconds = daySecondsOf(
+			me?.monthTargetSeconds ?? null,
+			report.workingDaysInMonth,
+		);
 
 		const weekFrom = startOfWeekKey(today, weekStartsOn);
 		const weekTo = addDaysToKey(weekFrom, 6);
@@ -709,11 +827,16 @@ export const complianceService = {
 			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
 		);
 		const shared = { now: opts.now, report };
-		const [targets, days] = await Promise.all([
+		const [targets, days, firstDay] = await Promise.all([
 			complianceService.myTargets(ctx, shared),
 			complianceService.myDays(ctx, shared),
+			firstDayOf(ctx),
 		]);
-		return { ...targets, dayRows: days.days };
+		const { from, to } = targets.week;
+		const daySecondsByMonth = await complianceService.myDaySeconds(ctx, [
+			...new Set([from.slice(0, 7), to.slice(0, 7)]),
+		]);
+		return { ...targets, dayRows: days.days, firstDay, daySecondsByMonth };
 	},
 
 	/** The caller's week and month day by day, for the graphs under the

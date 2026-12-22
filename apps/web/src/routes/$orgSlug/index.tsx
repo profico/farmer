@@ -17,6 +17,7 @@ import { SelectedDayEntries } from "#/components/org-home/day-entries.tsx";
 import { MonthProjects } from "#/components/org-home/month-projects.tsx";
 import { OrgHomeStatBand } from "#/components/org-home/stat-band.tsx";
 import { WeekTrack } from "#/components/org-home/stat-visuals.tsx";
+import { TodoList } from "#/components/org-home/todo-list.tsx";
 import { DashboardLoadingSkeleton } from "#/components/states/loading-skeleton.tsx";
 import { AddBlockDialog } from "#/components/time/add-block-dialog.tsx";
 import { AssembleDayDialog } from "#/components/time/assemble-day-dialog.tsx";
@@ -40,6 +41,7 @@ import {
 	timeEntriesRangeQuery,
 	WARM_RANGE_GC_MS,
 } from "#/queries/time-entries.ts";
+import { myTodoQuery } from "#/queries/todo.ts";
 
 export const Route = createFileRoute("/$orgSlug/")({
 	loader: async ({ context, params }) => {
@@ -55,6 +57,7 @@ export const Route = createFileRoute("/$orgSlug/")({
 			context.queryClient.ensureQueryData(myTargetsQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(myMonthPaceQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(myShareGapsQuery(orgSlug, today)),
+			context.queryClient.ensureQueryData(myTodoQuery(orgSlug, today)),
 			context.queryClient.ensureQueryData(
 				holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 			),
@@ -106,6 +109,7 @@ function OrgHome() {
 	const { data: holidayEntries } = useSuspenseQuery(
 		holidaysForRangeQuery(orgSlug, { from: weekStart, to: weekEnd }),
 	);
+	const { data: todo } = useSuspenseQuery(myTodoQuery(orgSlug, today));
 	const holidays = new Map(holidayEntries);
 	const timedEntryId = useTimedEntryId(orgSlug);
 
@@ -132,6 +136,9 @@ function OrgHome() {
 		weekStartsOn: organization.weekStartsOn,
 		today,
 		daySeconds: targets.daySeconds,
+		daySecondsByMonth: targets.daySecondsByMonth,
+		tolerancePct: targets.tolerancePct,
+		firstDay: targets.firstDay,
 		holidays,
 	});
 
@@ -222,6 +229,7 @@ function OrgHome() {
 			    The negative margins stretch the divider over the island height. */}
 			<div className="mt-7 grid gap-x-[calc(2*var(--island-px))] gap-y-8 @4xl/page:flex-1 @4xl/page:grid-cols-3">
 				<div className="min-w-0 @4xl/page:col-span-2 @4xl/page:-mt-7 @4xl/page:-mr-(--island-px) @4xl/page:-mb-(--island-py) @4xl/page:border-r @4xl/page:border-line2 @4xl/page:pt-7 @4xl/page:pr-(--island-px) @4xl/page:pb-(--island-py)">
+					<TodoList items={todo} orgSlug={orgSlug} today={today} />
 					<SelectedDayEntries
 						entries={selectedEntries}
 						total={selectedTotal}

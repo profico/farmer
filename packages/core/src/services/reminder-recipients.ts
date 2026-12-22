@@ -46,6 +46,7 @@ import {
 import { ctxTimezone } from "./context";
 import { holidaysService } from "./holidays.service";
 import type { NotifyEvent } from "./notify";
+import { type PersonShareGap, shareGapsByUser } from "./project-shares.service";
 import { slackService } from "./slack.service";
 import type { Ctx } from "./types";
 import { workingHoursService } from "./working-hours.service";
@@ -354,47 +355,95 @@ const logReminders = async (
 	return recipients;
 };
 
-const nudges = (
+/** The share gaps over the tracking tolerance, by person: the same margin that
+ *  decides who is behind for the month. */
+const largeShareGaps = async (
+	ctx: Ctx,
+	moment: ReminderMoment,
+	report: ComplianceDashboard,
+): Promise<Map<string, PersonShareGap[]>> => {
+	const large = new Map<string, PersonShareGap[]>();
+	for (const [userId, gaps] of await shareGapsByUser(ctx, {
+		now: moment.now,
+	})) {
+		const over = gaps.filter(
+			(g) => g.gapSeconds * 100 > g.agreedSoFarSeconds * report.tolerancePct,
+		);
+		if (over.length > 0) large.set(userId, over);
+	}
+	return large;
+};
+
+const gapSentences = (gaps: readonly PersonShareGap[]): string =>
+	gaps
+		.map((g) => `${g.name} is ${short(g.gapSeconds)} short of your share.`)
+		.join(" ");
+
+type NudgeText = { reason: string; title: string; body: string };
+
+const behindText = (row: TrackingRow, target: number): NudgeText =>
+	row.totalSeconds === 0
+		? {
+				reason: "Nothing logged this month",
+				title: "No time logged yet this month",
+				body: `${short(target)} expected by today. Worth starting now — rebuilding a month from memory is the part everyone hates.`,
+			}
+		: {
+				reason: `Behind: ${short(row.totalSeconds)} of ${short(target)}`,
+				title: "You're behind on your hours this month",
+				body: `You've logged ${short(row.totalSeconds)} of the ${short(
+					target,
+				)} expected by today, ${short(target - row.totalSeconds)} short.`,
+			};
+
+const nudgeText = (
+	row: TrackingRow,
+	gaps: readonly PersonShareGap[],
+): NudgeText | null => {
+	if (row.status === "behind" && row.targetSeconds != null) {
+		const text = behindText(row, row.targetSeconds);
+		return gaps.length === 0
+			? text
+			: { ...text, body: `${text.body} ${gapSentences(gaps)}` };
+	}
+	if (gaps.length === 0) return null;
+	return {
+		reason: `Short on ${gaps.map((g) => g.name).join(", ")}`,
+		title: "You're short on a project this month",
+		body: gapSentences(gaps),
+	};
+};
+
+const nudges = async (
+	ctx: Ctx,
 	settings: ReminderSettings,
 	moment: ReminderMoment,
 	report: ComplianceDashboard,
-): ReminderRecipient[] => {
+): Promise<ReminderRecipient[]> => {
 	const types = new Set<string>(settings.nudgeMemberTypes);
-	// The Tracking rule's verdict, and nothing else: a person is nudged when
-	// they are behind — below the target so far by more than the tolerance —
-	// and the numbers in the message are the report's own.
-	const recipients: ReminderRecipient[] = [];
-	for (const row of behindRows(report)) {
-		if (!types.has(row.memberType)) continue;
-		if (row.targetSeconds == null) continue;
-		const shortBy = row.targetSeconds - row.totalSeconds;
-		const nothingYet = row.totalSeconds === 0;
-		recipients.push({
-			userId: row.userId,
-			name: row.name,
-			email: row.email,
-			reason: nothingYet
-				? "Nothing logged this month"
-				: `Behind: ${short(row.totalSeconds)} of ${short(row.targetSeconds)}`,
-			event: {
-				kind: "compliance-nudge",
-				...(nothingYet
-					? {
-							title: "No time logged yet this month",
-							body: `${short(row.targetSeconds)} expected by today. Worth starting now — rebuilding a month from memory is the part everyone hates.`,
-						}
-					: {
-							title: "You're behind on your hours this month",
-							body: `You've logged ${short(row.totalSeconds)} of the ${short(
-								row.targetSeconds,
-							)} expected by today, ${short(shortBy)} short.`,
-						}),
-				url: `/${moment.slug}/time/month`,
-				linkLabel: "Open this month",
+	const gaps = await largeShareGaps(ctx, moment, report);
+	// Two reasons, and nothing else: the Tracking rule calls the person behind,
+	// or they are short of their share of a project.
+	return report.rows.flatMap((row): ReminderRecipient[] => {
+		if (!types.has(row.memberType)) return [];
+		const text = nudgeText(row, gaps.get(row.userId) ?? []);
+		if (!text) return [];
+		return [
+			{
+				userId: row.userId,
+				name: row.name,
+				email: row.email,
+				reason: text.reason,
+				event: {
+					kind: "compliance-nudge",
+					title: text.title,
+					body: text.body,
+					url: `/${moment.slug}/time/month`,
+					linkLabel: "Open this month",
+				},
 			},
-		});
-	}
-	return recipients;
+		];
+	});
 };
 
 const monthEndTitle = (daysBefore: number) =>
@@ -429,6 +478,7 @@ const monthEnd = async (
 	]);
 	const types = new Set<string>(settings.monthEndMemberTypes);
 	const byUser = new Map(report.rows.map((r) => [r.userId, r]));
+	const gaps = await largeShareGaps(ctx, moment, report);
 
 	const title = monthEndTitle(settings.monthEndDaysBefore);
 	const ask = monthEndAsk(settings.monthEndDaysBefore);
@@ -461,7 +511,9 @@ const monthEnd = async (
 			event: {
 				kind: "month-end",
 				title,
-				body: own ? `${own} ${ask}` : ask,
+				body: [own, gapSentences(gaps.get(person.userId) ?? []), ask]
+					.filter(Boolean)
+					.join(" "),
 				url: `/${moment.slug}/time/month`,
 				linkLabel: "Open this month",
 			},
@@ -622,7 +674,7 @@ export const reminderRecipients = async (
 		case "log-reminder":
 			return logReminders(ctx, settings, moment, onlyUserIds);
 		case "compliance-nudge": {
-			const picked = nudges(settings, moment, await dashboard());
+			const picked = await nudges(ctx, settings, moment, await dashboard());
 			// On a day the month-end reminder goes out, it carries the same
 			// numbers, so the nudge stands down for everyone it reaches. Two DMs
 			// about one timesheet within the hour is the nag this avoids. Asked
