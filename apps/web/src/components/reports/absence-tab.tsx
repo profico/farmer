@@ -43,8 +43,8 @@ import {
 } from "./shared.tsx";
 
 // The Absence report (PRD 6.3), as the COO signed it off: the same period
-// control as the Time report, then five views — All time-off · Vacation ·
-// Sick Leave · Paid Leave · Non-vacation leave — over one table of people
+// control as the Time report, then five views — All time-off, Vacation,
+// Sick Leave, Paid Leave, Non-vacation leave — over one table of people
 // with days (for reading) and hours (the unit). A row opens into the entries
 // behind it: date, kind, note, hours. Time-off has no project, so there is no
 // "Active projects only" here.
@@ -186,7 +186,7 @@ function AbsenceFigure({
 			<span className="eyebrow">Total hours</span>
 			<span className="mono text-lg">{formatReportHours(total)}</span>
 			<span className="text-xs text-muted-foreground">
-				{formatReportDays(total, workingDaySeconds)} days · {rows.length}{" "}
+				{formatReportDays(total, workingDaySeconds)} days, {rows.length}{" "}
 				{rows.length === 1 ? "person" : "people"}
 			</span>
 		</span>
@@ -353,8 +353,7 @@ function AbsenceRows({
 														<TableCell className="pl-7 whitespace-normal">
 															{formatDateHeading(e.date)}
 															<span className="text-muted-foreground">
-																{" "}
-																· {e.taskName}
+																, {e.taskName}
 															</span>
 															{e.description && (
 																<span className="block text-xs text-muted-foreground">

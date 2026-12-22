@@ -496,7 +496,7 @@ export function RewindStory({
 				</div>
 				<div className="mt-3 flex items-center justify-between">
 					<span className="text-sm font-medium opacity-80">
-						Farmer Rewind · {rewind.year}
+						Farmer Rewind {rewind.year}
 					</span>
 					<div className="-mr-2 flex items-center">
 						{ms !== null && (

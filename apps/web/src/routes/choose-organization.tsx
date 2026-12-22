@@ -148,7 +148,7 @@ function ChooseOrganizationPage() {
 										<span className="fm-auth-ws-text">
 											<span className="fm-auth-ws-name">{org.name}</span>
 											<span className="fm-auth-ws-meta">
-												{org.slug} · {org.role}
+												{org.slug} ({org.role})
 											</span>
 										</span>
 										<CaretRightIcon

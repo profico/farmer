@@ -159,7 +159,7 @@ export type AssistantEvent =
 			toolCallId: string;
 			name: string;
 			/** The call's raw arguments, so the trace can name the SUBJECT of the
-			 *  step and not only the step: "Read time entries · 1–16 Sep", not a
+			 *  step and not only the step: "Read time entries, 1–16 Sep", not a
 			 *  column of identical "Read time entries". Read by the client, which
 			 *  owns the wording — see `toolDetail` in components/assistant. */
 			arguments: string;

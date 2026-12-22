@@ -151,7 +151,7 @@ function activityLabel(
 }
 
 // Distinct activity labels in first-seen order, joined into one line — a PR
-// opened and then reviewed twice reads as "Opened · Reviewed (approved)", not
+// opened and then reviewed twice reads as "Opened, Reviewed (approved)", not
 // three repeated words.
 export function activitySummary(
 	events: Array<{ kind: ActivityKind; reviewState: ReviewState | null }>,
@@ -161,7 +161,7 @@ export function activitySummary(
 		const label = activityLabel(event.kind, event.reviewState);
 		if (!labels.includes(label)) labels.push(label);
 	}
-	return labels.join(" · ");
+	return labels.join(", ");
 }
 
 /** An entry with no project that is still worked time. */

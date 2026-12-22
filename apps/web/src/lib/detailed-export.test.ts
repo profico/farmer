@@ -125,7 +125,7 @@ describe("detailedPdfGroups", () => {
 		]);
 		expect(groups.map((g) => g.heading)).toEqual(["[APP] App", "Site"]);
 		expect(groups.map((g) => g.hours)).toEqual(["1,00", "2,50"]);
-		expect(groups[0]?.rows[0]?.note).toBe("Fix, then ship · Overtime");
+		expect(groups[0]?.rows[0]?.note).toBe("Fix, then ship (overtime)");
 		expect(groups[0]?.rows[0]?.cells[0]).toBe("01/08/2026");
 	});
 });

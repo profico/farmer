@@ -201,7 +201,7 @@ function OvertimeRows({ input }: { input: OvertimeReportInput }) {
 					</span>
 					<span className="text-xs text-muted-foreground">
 						{data.totalEntries.toLocaleString("hr-HR")} flagged{" "}
-						{data.totalEntries === 1 ? "entry" : "entries"} · {data.rows.length}{" "}
+						{data.totalEntries === 1 ? "entry" : "entries"}, {data.rows.length}{" "}
 						{data.rows.length === 1 ? "person" : "people"}
 					</span>
 				</span>
@@ -269,14 +269,13 @@ function OvertimeRows({ input }: { input: OvertimeReportInput }) {
 													<TableCell className="pl-7 whitespace-normal">
 														{formatDateHeading(e.date)}
 														<span className="text-muted-foreground">
-															{" "}
-															·{" "}
+															,{" "}
 															{e.projectCode && (
 																<span className="mono text-xs">
 																	[{e.projectCode}]{" "}
 																</span>
 															)}
-															{e.projectName} · {e.taskName}
+															{e.projectName}, {e.taskName}
 														</span>
 														<span
 															className={cn(

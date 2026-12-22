@@ -465,13 +465,13 @@ function Developers() {
 							<span className="fp-ink-acc">WDJB-MJHT</span>
 							{"\n"}
 							<span className="fp-ink-ok">
-								{"  "}✓ Signed in as person@example.com · Profico
+								{"  "}✓ Signed in as person@example.com, Profico
 							</span>
 							{"\n"}
 							<span className="fp-ink-mut">$</span> farmer start "Code review"
 							-p harbor-app{"\n"}
 							<span className="fp-ink-acc">{"  "}● Timer running</span>
-							<span className="fp-ink-mut"> · Harbor App › Development</span>
+							<span className="fp-ink-mut"> Harbor App › Development</span>
 							{"\n"}
 							<span className="fp-ink-mut">$</span> farmer today{"\n"}
 							<span className="fp-ink-mut">
@@ -522,7 +522,7 @@ function Developers() {
 								</span>
 								{"\n"}
 								<span className="fp-ink-ok">
-									{"  "}Logged 2:00 · Tue, Jul 8
+									{"  "}Logged 2:00 on Tue, Jul 8
 								</span>
 							</pre>
 						</div>

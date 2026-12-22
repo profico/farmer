@@ -62,7 +62,7 @@ function NotificationsOffHint({ ink }: { ink: ColorValue }) {
 }
 
 const whatItMeasures = (timer: Timer) =>
-	[timer.project?.name ?? "No project", timer.task.name].join(" · ");
+	[timer.project?.name ?? "No project", timer.task.name].join(", ");
 
 /**
  * The stopwatch (ADR 0003). One timer per person, across workspaces: a

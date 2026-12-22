@@ -102,7 +102,7 @@ export function RateGraph({
 				return (
 					<Tip
 						title={title}
-						line={`${budgetHours(p.seconds)} h · even pace ${budgetHours(evenPace(usage, series, i))} h`}
+						line={`${budgetHours(p.seconds)} h, even pace ${budgetHours(evenPace(usage, series, i))} h`}
 					/>
 				);
 			}}

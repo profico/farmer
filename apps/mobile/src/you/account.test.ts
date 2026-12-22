@@ -112,7 +112,7 @@ describe("tokenNameProblem", () => {
 describe("tokenSubtitle", () => {
 	test("gives the hint, the access and the workspace, then the use and the end", () => {
 		expect(tokenSubtitle(token, format)).toBe(
-			"…AbCd · Read only · Acme\nNever used\nExpires 2026-12-30",
+			"…AbCd, Read only, Acme\nNever used\nExpires 2026-12-30",
 		);
 	});
 
@@ -129,7 +129,7 @@ describe("tokenSubtitle", () => {
 				format,
 			),
 		).toBe(
-			"…AbCd · Read and write · All workspaces\nLast used 2026-10-02\nExpired 2026-12-30",
+			"…AbCd, Read and write, All workspaces\nLast used 2026-10-02\nExpired 2026-12-30",
 		);
 		expect(tokenSubtitle({ ...token, expiresAt: null }, format)).toContain(
 			"Never expires",

@@ -53,7 +53,7 @@ export function calendarMarkTitle(
 	timeLabel: string | null,
 ): string {
 	return timeLabel
-		? `From Google Calendar · ${dateLabel} at ${timeLabel}`
+		? `From Google Calendar, ${dateLabel} at ${timeLabel}`
 		: "From Google Calendar";
 }
 

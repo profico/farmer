@@ -274,7 +274,7 @@ function ProjectsPage() {
 	return (
 		<PageFull>
 			<PageHeader
-				eyebrow={`${counts.active} active · ${counts.archived} archived`}
+				eyebrow={`${counts.active} active, ${counts.archived} archived`}
 				title="Projects"
 				action={
 					<div className="flex items-center gap-2">

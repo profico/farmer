@@ -12,7 +12,7 @@ import "#/components/site/early-access.css";
 import { CONTACT_EMAIL, EARLY_ACCESS_FORM_URL } from "#/lib/links.ts";
 
 export const Route = createFileRoute("/early-access")({
-	head: () => ({ meta: [{ title: "Early access · Farmer" }] }),
+	head: () => ({ meta: [{ title: "Early access | Farmer" }] }),
 	component: Page,
 });
 

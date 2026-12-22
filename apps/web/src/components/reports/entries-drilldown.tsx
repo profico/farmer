@@ -191,7 +191,7 @@ export function EntriesFigure({
 			</span>
 			<span className="text-xs text-muted-foreground">
 				{detail.totalRows.toLocaleString("hr-HR")}{" "}
-				{detail.totalRows === 1 ? "entry" : "entries"} · {people}{" "}
+				{detail.totalRows === 1 ? "entry" : "entries"}, {people}{" "}
 				{people === 1 ? "person" : "people"}
 			</span>
 		</span>
@@ -285,9 +285,9 @@ export function EntriesExport({
 										formatReportHours(r.durationSeconds),
 									],
 									note:
-										[r.description, r.overtime ? "Overtime" : ""]
+										[r.description, r.overtime ? "(overtime)" : ""]
 											.filter(Boolean)
-											.join(" · ") || undefined,
+											.join(" ") || undefined,
 								})),
 						})),
 				};
@@ -545,7 +545,7 @@ function EntriesTable({
 													{group.rows.length}{" "}
 													{group.rows.length === 1 ? "entry" : "entries"}
 													{by !== "teammate" &&
-														` · ${group.people.size} ${group.people.size === 1 ? "person" : "people"}`}
+														`, ${group.people.size} ${group.people.size === 1 ? "person" : "people"}`}
 												</span>
 											</RowDisclosure>
 										</TableCell>

@@ -72,17 +72,14 @@ export function ProjectHub({
 						</span>
 					</h1>
 					<p className="lede mt-2 max-w-[62ch]">
-						<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+						<span className="flex flex-wrap items-center gap-x-4 gap-y-1">
 							<span>{project.client?.name ?? "—"}</span>
-							<span aria-hidden>·</span>
 							<span>{TYPE_LABEL[project.type]}</span>
-							<span aria-hidden>·</span>
 							<StatusPill tone={archived ? "neutral" : "positive"}>
 								{archived ? "Archived" : "Active"}
 							</StatusPill>
 							{access.canView && (
 								<>
-									<span aria-hidden>·</span>
 									<span>
 										{project.contributorCount}{" "}
 										{project.contributorCount === 1 ? "person" : "people"}

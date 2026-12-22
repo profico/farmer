@@ -91,7 +91,7 @@ export function EntryRow({
 	const project = entry.project;
 	const detail = [project?.client.name, entry.task.name]
 		.filter(Boolean)
-		.join(" · ");
+		.join(", ");
 	const title =
 		project?.name ?? (entry.task.isAbsence ? "Time off" : "No project");
 	// A long press opens Edit and Delete, the actions of the edit sheet.
@@ -157,9 +157,9 @@ export function EntryRow({
 					numberOfLines={1}
 				>
 					{detail}
-					{entry.fillsDay ? " · Rest of the day" : ""}
-					{entry.synced ? " · Calendar" : ""}
-					{changed ? " · Updated automatically" : ""}
+					{entry.fillsDay ? ", rest of the day" : ""}
+					{entry.synced ? ", calendar" : ""}
+					{changed ? ", updated automatically" : ""}
 				</Text>
 				{entry.description ? (
 					<Text

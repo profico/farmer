@@ -308,7 +308,7 @@ export function EntryGithubSection({ github }: { github: EntryGithub }) {
 										color={palette.onSurfaceVariant}
 										numberOfLines={1}
 									>
-										{commit.repoFullName} · {shortSha(commit.sha)}
+										{commit.repoFullName}@{shortSha(commit.sha)}
 									</Text>
 								</CheckRow>
 							</Row>
@@ -351,7 +351,7 @@ export function EntryGithubSection({ github }: { github: EntryGithub }) {
 										color={palette.onSurfaceVariant}
 										numberOfLines={1}
 									>
-										{pr.repoFullName} #{pr.number} ·{" "}
+										{pr.repoFullName} #{pr.number}:{" "}
 										{activitySummary(pr.activity)}
 									</Text>
 								</CheckRow>
@@ -463,7 +463,7 @@ function AttachedRow({
 					{title}
 				</Text>
 				<Text variant="bodySmall" color={palette.primary} numberOfLines={1}>
-					{detail ? `${linkLabel} · ${detail}` : linkLabel}
+					{detail ? `${linkLabel}, ${detail}` : linkLabel}
 				</Text>
 			</Pressable>
 			<IconButton

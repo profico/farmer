@@ -26,7 +26,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/changelog")({
 	validateSearch: searchSchema,
-	head: () => ({ meta: [{ title: "Changelog · Farmer" }] }),
+	head: () => ({ meta: [{ title: "Changelog | Farmer" }] }),
 	component: Page,
 });
 

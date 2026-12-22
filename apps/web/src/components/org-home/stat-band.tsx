@@ -119,7 +119,7 @@ function MonthTile({
 			}
 			caption={
 				<>
-					<TargetGap period={month} /> · {month.workingDaysElapsed} of{" "}
+					<TargetGap period={month} />, {month.workingDaysElapsed} of{" "}
 					{month.workingDays} working days done
 				</>
 			}

@@ -52,7 +52,7 @@ describe("the target gap on a Monday", () => {
 				.replace(/\s+/g, " ")
 				.trim();
 		expect(overtimeOf(period({ overtimeSoFarSeconds: 2 * H }))).toBe(
-			"· incl. 2,00 overtime",
+			"incl. 2,00 overtime",
 		);
 		expect(overtimeOf(period({}))).toBe("");
 	});

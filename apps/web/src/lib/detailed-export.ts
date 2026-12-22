@@ -134,9 +134,9 @@ export function detailedPdfGroups(
 					formatReportHours(r.durationSeconds),
 				],
 				note:
-					[r.description, r.overtime ? "Overtime" : ""]
+					[r.description, r.overtime ? "(overtime)" : ""]
 						.filter(Boolean)
-						.join(" · ") || undefined,
+						.join(" ") || undefined,
 			})),
 		})),
 	};

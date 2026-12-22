@@ -93,10 +93,10 @@ const MEMBER_TYPES = [
 ] as const;
 const MEMBER_TYPE_ITEMS = [
 	{ id: "employee_billable", label: "Employees" },
-	{ id: "student_full_time", label: "Students · full-time" },
-	{ id: "student_hourly", label: "Students · hourly" },
-	{ id: "contractor_full_time", label: "Contractors · full-time" },
-	{ id: "contractor_hourly", label: "Contractors · hourly" },
+	{ id: "student_full_time", label: "Students (full-time)" },
+	{ id: "student_hourly", label: "Students (hourly)" },
+	{ id: "contractor_full_time", label: "Contractors (full-time)" },
+	{ id: "contractor_hourly", label: "Contractors (hourly)" },
 ];
 
 const TIME_HINT = `${REMINDER_EARLIEST_TIME}–${REMINDER_LATEST_TIME}, on the quarter hour. Workspace time.`;

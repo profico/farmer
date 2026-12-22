@@ -214,7 +214,7 @@ export function BookTimeOffDialog({
 								? "Nothing was booked."
 								: `Booked ${result.booked.length} ${
 										result.booked.length === 1 ? "day" : "days"
-									} · ${formatHoursShort(bookedSeconds)}`}
+									} (${formatHoursShort(bookedSeconds)})`}
 						</p>
 						<div>
 							<p className="text-sm text-muted-foreground">

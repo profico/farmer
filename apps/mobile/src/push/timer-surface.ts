@@ -68,7 +68,7 @@ export const surfaceOfPush = (
 };
 
 const titleOf = (surface: TimerSurface) =>
-	[surface.project ?? "No project", surface.task].join(" · ");
+	[surface.project ?? "No project", surface.task].join(", ");
 
 /** The content state of the Live Activity for a surface: the same shape as
  *  the Server's pushes, so the widget reads one format. */

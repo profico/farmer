@@ -17,7 +17,7 @@ const HASHED_FILE = /-[A-Za-z0-9_-]{8}\.(?:js|css)$/;
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const SHORT_CACHE = "public, max-age=3600";
 
-const NOT_FOUND_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Not found · Farmer</title></head><body><h1>Not found</h1><p><a href="/">Farmer front page</a></p></body></html>`;
+const NOT_FOUND_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Not found | Farmer</title></head><body><h1>Not found</h1><p><a href="/">Farmer front page</a></p></body></html>`;
 
 const reply = (body: BodyInit | null, init: ResponseInit): Response =>
 	new Response(body, {

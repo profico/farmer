@@ -94,13 +94,13 @@ const projectPickables = (
 	projects
 		.map((project) => {
 			const hint = project.code
-				? `${project.code} · ${project.client.name}`
+				? `${project.code}, ${project.client.name}`
 				: project.client.name;
 			return {
 				id: project.id,
 				label: project.name,
 				hint: suggested.has(project.id)
-					? `matches the git remote · ${hint}`
+					? `${hint} (matches the git remote)`
 					: hint,
 				exact: project.code ? [project.name, project.code] : [project.name],
 			};

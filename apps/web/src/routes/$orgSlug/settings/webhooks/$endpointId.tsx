@@ -283,7 +283,7 @@ function WebhookEndpointPage() {
 										</TableCell>
 										<TableCell className="tnum text-right text-muted-foreground">
 											{delivery.attempt}
-											{delivery.manual && " · by hand"}
+											{delivery.manual && " (by hand)"}
 										</TableCell>
 										<TableCell>
 											<StatusPill tone={outcome.tone}>

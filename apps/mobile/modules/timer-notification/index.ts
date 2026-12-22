@@ -5,7 +5,7 @@ type Subscription = { remove(): void };
 /** What the ongoing notification shows. The figure is `elapsedSeconds` at
  *  `anchorMs` (the phone's clock, Unix milliseconds). */
 export type TimerNotificationState = {
-	/** "Project · Task". */
+	/** "Project, Task". */
 	title: string;
 	/** The second line: the workspace name. */
 	text: string;

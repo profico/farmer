@@ -101,7 +101,7 @@ export function TargetGap({ period }: { period: PeriodTarget }) {
 export function OvertimeOf({ period }: { period: PeriodTarget }) {
 	if (period.overtimeSoFarSeconds <= 0) return null;
 	return (
-		<Of>· incl. {formatReportHours(period.overtimeSoFarSeconds)} overtime</Of>
+		<Of>incl. {formatReportHours(period.overtimeSoFarSeconds)} overtime</Of>
 	);
 }
 

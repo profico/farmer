@@ -58,12 +58,12 @@ export const isHourlyMemberType = (type: MemberTypeValue): boolean =>
 	type === "student_hourly" || type === "contractor_hourly";
 
 export const MEMBER_TYPE_LABELS = {
-	employee_billable: "Employee · Billable",
-	employee_overhead: "Employee · Overhead",
-	student_full_time: "Student · Full-time",
-	student_hourly: "Student · Hourly",
-	contractor_full_time: "Contractor · Full-time",
-	contractor_hourly: "Contractor · Hourly",
+	employee_billable: "Employee (billable)",
+	employee_overhead: "Employee (overhead)",
+	student_full_time: "Student (full-time)",
+	student_hourly: "Student (hourly)",
+	contractor_full_time: "Contractor (full-time)",
+	contractor_hourly: "Contractor (hourly)",
 } satisfies Record<MemberTypeValue, string>;
 
 // Type changes are effective-dated so past months keep reporting the type the

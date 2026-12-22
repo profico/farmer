@@ -348,7 +348,7 @@ function HomeMetrics({ today, quarters }: { today: number; quarters: number }) {
 				label="This month"
 				value={(62.25 + quarters / 4).toFixed(2)}
 				of="184.00"
-				sub={`${dueText(short, "64.00")} · 7 of 23 working days done`}
+				sub={`${dueText(short, "64.00")}, 7 of 23 working days done`}
 				percent={((62.25 + quarters / 4) / 184) * 100}
 			/>
 		</div>
@@ -417,7 +417,7 @@ const proposed: MockEntry[] = [
 	{
 		...ACME,
 		task: "Meetings",
-		note: "Weekly sync · filed by rule",
+		note: "Weekly sync, filed by rule",
 		time: "1:00",
 		source: { kind: "calendar" },
 	},
@@ -544,7 +544,7 @@ export function AssembleMock() {
 					<div style={{ flex: 1 }}>
 						<div className="fp-mock-title">Assemble my day</div>
 						<div className="fp-small" style={{ fontSize: 12 }}>
-							Fri, Jul 10 · proposed from 3 sources
+							From 3 sources on Fri, Jul 10
 						</div>
 					</div>
 					<span
@@ -649,7 +649,7 @@ const sheet: SheetRow[] = [
 	},
 	{
 		...INTERNAL,
-		task: "Meetings · daily stand-up",
+		task: "Meetings, daily stand-up",
 		hours: ["0:15", "0:15", "0:15", "0:15", "0:15", "", ""],
 		auto: true,
 	},

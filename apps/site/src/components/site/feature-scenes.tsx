@@ -155,7 +155,7 @@ function AuditScene() {
 			<div>
 				{rows.map(([key, time, event, via]) => (
 					<span key={key}>
-						<i>{time}</i> {event} <i>· {via}</i>
+						<i>{time}</i> {event} <i>({via})</i>
 					</span>
 				))}
 			</div>

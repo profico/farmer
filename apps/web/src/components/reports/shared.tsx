@@ -177,7 +177,7 @@ type PeriodLink = ReactElement<{
  * The period, as one control: ‹ August 2026 › with the preset — Week, Month,
  * Quarter, Year, Custom — in a select beside it. It used to be the stepper
  * AND a five-segment pill strip, which under the report tabs and over the
- * Clients · Projects · Team tabs made four rows of tabs on one screen.
+ * Clients, Projects, Team tabs made four rows of tabs on one screen.
  *
  * Route-agnostic: Reports and a project's page both use it, so the caller
  * renders the links (`link`, given the search a step leads to) and does the

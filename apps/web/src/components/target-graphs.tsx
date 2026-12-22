@@ -62,7 +62,7 @@ export function WeekGraph({
 				return (
 					<Tip
 						title={title}
-						line={`${formatReportHours(d.loggedSeconds)} h logged · ${target}`}
+						line={`${formatReportHours(d.loggedSeconds)} h logged, ${target}`}
 					/>
 				);
 			}}
@@ -125,7 +125,7 @@ export function MonthGraph({
 				return (
 					<Tip
 						title={title}
-						line={`${formatReportHours(drawing.logged[i] ?? 0)} h logged · ${formatReportHours(d.monthDueSeconds ?? 0)} h due`}
+						line={`${formatReportHours(drawing.logged[i] ?? 0)} h logged, ${formatReportHours(d.monthDueSeconds ?? 0)} h due`}
 					/>
 				);
 			}}
