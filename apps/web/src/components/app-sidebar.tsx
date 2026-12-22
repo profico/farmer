@@ -34,6 +34,7 @@ import {
 	FeedbackDialog,
 	useFeedbackSurvey,
 } from "#/components/feedback-dialog.tsx";
+import { SidebarNotices } from "#/components/notice-stack.tsx";
 import { OrgSwitcher } from "#/components/org-switcher.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import {
@@ -64,6 +65,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { useNotices } from "#/hooks/use-notices.ts";
 import { useToday } from "#/hooks/use-today.ts";
 import { useUnfiledCount } from "#/hooks/use-unfiled-count.ts";
 import { stopImpersonating } from "#/lib/impersonation.ts";
@@ -272,6 +274,7 @@ export function AppSidebar({
 	// Everything the sync engines write lands project-less, so this is the one
 	// number in the app that grows while nobody is looking at it.
 	const unfiledCount = useUnfiledCount(orgSlug, timezone);
+	const notices = useNotices(orgSlug, timezone);
 
 	// Navigate on mouse *press* rather than the full click (press + release) so
 	// the nav feels instant, then swallow the trailing click so the navigation
@@ -534,6 +537,12 @@ export function AppSidebar({
 							{impersonating !== null && (
 								<ImpersonationRow name={impersonating} collapsed={collapsed} />
 							)}
+							<SidebarNotices
+								notices={notices}
+								orgSlug={orgSlug}
+								collapsed={collapsed}
+								rowClassName={navRowClass}
+							/>
 							<RewindRow
 								orgSlug={orgSlug}
 								timezone={timezone}

@@ -10,8 +10,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 
-import { AutoTrackNag } from "#/components/auto-track-nag.tsx";
-import { GithubReconnectBanner } from "#/components/github-reconnect-banner.tsx";
 import { AutoTrackedList } from "#/components/org-home/auto-tracked.tsx";
 import { SelectedDayEntries } from "#/components/org-home/day-entries.tsx";
 import { MonthProjects } from "#/components/org-home/month-projects.tsx";
@@ -161,8 +159,6 @@ function OrgHome() {
 	// under the last entry.
 	return (
 		<Page className="flex flex-col">
-			<GithubReconnectBanner orgSlug={organization.slug} />
-			<AutoTrackNag orgSlug={organization.slug} />
 			<PageHeader
 				eyebrow={formatDayKey(today)}
 				title={`${greetingForHour(hour)}, ${firstName}`}

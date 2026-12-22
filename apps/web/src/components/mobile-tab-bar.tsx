@@ -16,6 +16,7 @@ import {
 	FeedbackDialog,
 	useFeedbackSurvey,
 } from "#/components/feedback-dialog.tsx";
+import { NoticeStack } from "#/components/notice-stack.tsx";
 import { PersonAvatar } from "#/components/person-avatar.tsx";
 import { settingsNavGroups } from "#/components/settings-nav.tsx";
 import { ThemeToggle } from "#/components/theme-toggle.tsx";
@@ -27,6 +28,7 @@ import {
 	DrawerTitle,
 } from "#/components/ui/drawer.tsx";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
+import { useNotices } from "#/hooks/use-notices.ts";
 import { useToday } from "#/hooks/use-today.ts";
 import { useUnfiledCount } from "#/hooks/use-unfiled-count.ts";
 import { springExpressive } from "#/lib/motion.ts";
@@ -129,6 +131,7 @@ export function MobileTabBar({
 	// Unattributed time, on the tab that leads to the screen that files it —
 	// the same count and the same fetch as the sidebar's.
 	const unfiledCount = useUnfiledCount(orgSlug, timezone);
+	const notices = useNotices(orgSlug, timezone);
 	const rewindYear = featuredRewindYear(useToday(timezone));
 	const rewindSeen = useRewindSeen(rewindYear);
 
@@ -217,14 +220,19 @@ export function MobileTabBar({
 						)}
 						<span className="relative">
 							<DotsThreeIcon weight="regular" className="size-[21px]" />
-							{!rewindSeen && (
+							{(!rewindSeen || notices.length > 0) && (
 								<span
 									aria-hidden
 									className="absolute -top-0.5 -right-1 size-2 rounded-full bg-[#cf553f]"
 								/>
 							)}
 						</span>
-						<span className="text-[10px] leading-none">More</span>
+						<span className="text-[10px] leading-none">
+							More
+							{notices.length > 0 && (
+								<span className="sr-only">, notices: {notices.length}</span>
+							)}
+						</span>
 					</button>
 				</div>
 			</nav>
@@ -241,6 +249,12 @@ export function MobileTabBar({
 						</DrawerDescription>
 					</DrawerHeader>
 					<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1">
+						<NoticeStack
+							notices={notices}
+							orgSlug={orgSlug}
+							onNavigate={() => setMoreOpen(false)}
+							className="mx-1 my-1"
+						/>
 						<button
 							type="button"
 							onClick={() => {

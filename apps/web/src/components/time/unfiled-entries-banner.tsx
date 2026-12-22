@@ -39,8 +39,8 @@ import { deleteTimeEntry, fileTimeEntries } from "#/server/time-entries.ts";
 // suggestions. That time is real and counts toward the day, but it is invisible
 // to every project report, so it needs a surface. This is it.
 //
-// Deliberately NOT dismissible, unlike AutoTrackNag: that one nudges you toward
-// an optional feature, this one is a worklist of your own unattributed hours.
+// Deliberately NOT dismissible, unlike a sidebar notice (`use-notices.ts`): this is a
+// worklist of your own unattributed hours, for the range on screen.
 
 // Scoped to the week or month on screen (the layout route hands it the range).
 // The Time nav badge keeps the wider `unfiledWindow`, so the count of everything
