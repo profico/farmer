@@ -91,6 +91,10 @@ describe("toApiTrackingReport", () => {
 			totalSeconds: 3600,
 			targetSeconds: 7200,
 			monthTargetSeconds: 576_000,
+			fundSeconds: 576_000,
+			owedFrom: null,
+			workingDaysInMonth: 22,
+			workingDaysElapsed: 9,
 			deltaSeconds: -3600,
 			status: "behind" as const,
 			expectedSecondsOverride: null,
@@ -107,7 +111,14 @@ describe("toApiTrackingReport", () => {
 			tolerancePct: 5,
 			rows: [row],
 		};
-		const { expectedSecondsOverride: _left, ...kept } = row;
+		const {
+			expectedSecondsOverride: _override,
+			fundSeconds: _fund,
+			owedFrom: _owedFrom,
+			workingDaysInMonth: _inMonth,
+			workingDaysElapsed: _elapsed,
+			...kept
+		} = row;
 		expect(toApiTrackingReport(report)).toStrictEqual({
 			...report,
 			rows: [kept],

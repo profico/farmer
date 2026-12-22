@@ -14,8 +14,8 @@ export const daysIn = (days: DayRow[], from: string, to: string): DayRow[] =>
 const dayX = (i: number, n: number) =>
 	n < 2 ? GRAPH_W / 2 : (i / (n - 1)) * GRAPH_W;
 
-/** Bars for the logged hours of each day, a dashed target on each working day,
- *  and the today line. A past day is `short` only as the week strip marks it. */
+/** Bars for the logged hours of each day, a dashed target on each working day
+ *  from `firstDay`, and the today line. A past day is `short` only as the week strip marks it. */
 export const weekDrawing = (
 	days: DayRow[],
 	today: string,
@@ -55,7 +55,7 @@ export const weekDrawing = (
 			return { h, future, short };
 		}),
 		targets: days.flatMap((d, i) =>
-			d.workingDay
+			d.workingDay && (!firstDay || d.date >= firstDay)
 				? [{ x1: i * slot, x2: (i + 1) * slot, y: y(daySeconds) }]
 				: [],
 		),

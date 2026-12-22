@@ -39,6 +39,18 @@ describe("weekDrawing", () => {
 		expect(d?.todayX).toBeCloseTo((3 / 7) * 400);
 	});
 
+	test("a day before the first day has no target", () => {
+		const d = weekDrawing(
+			week([0, 0, 8, 0, 0, 0, 0]),
+			"2026-04-16",
+			8 * H,
+			undefined,
+			"2026-04-15",
+		);
+		expect(d?.targets).toHaveLength(3);
+		expect(d?.bars.some((b) => b.short)).toBe(false);
+	});
+
 	test("a day the week made up for is not short", () => {
 		const d = weekDrawing(week([4, 12, 0, 0, 0, 0, 0]), "2026-04-15", 8 * H);
 		expect(d?.bars.some((b) => b.short)).toBe(false);
