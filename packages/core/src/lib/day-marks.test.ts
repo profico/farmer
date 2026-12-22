@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { weekDayMarks } from "./day-marks";
+import { shortSecondsByDay, weekDayMarks } from "./day-marks";
 
 const H = 3600;
 const MON = "2026-09-07";
@@ -138,5 +138,30 @@ describe("weekDayMarks", () => {
 			null,
 			null,
 		]);
+	});
+});
+
+describe("shortSecondsByDay", () => {
+	const shortFor = (hours: number[], daySeconds: number, firstDay?: string) =>
+		Object.fromEntries(
+			shortSecondsByDay({
+				dates: WEEK,
+				secondsByDay: new Map(
+					WEEK.map((date, i) => [date, (hours[i] ?? 0) * H]),
+				),
+				holidays: new Set(),
+				today: NEXT_MONDAY,
+				daySeconds,
+				tolerancePct: 5,
+				firstDay,
+			}),
+		);
+
+	test("a full day is not short of a fund that does not divide", () => {
+		expect(shortFor([8, 8, 8, 8, 5], 8.25 * H)).toEqual({ [FRI]: 3.25 * H });
+	});
+
+	test("the days before the first day do not count", () => {
+		expect(shortFor([0, 0, 8, 6, 8], 8 * H, WED)).toEqual({ [THU]: 2 * H });
 	});
 });

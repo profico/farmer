@@ -13,6 +13,7 @@ import {
 import { useDeferredValue } from "react";
 
 import { TargetsStrip } from "#/components/targets.tsx";
+import { ShareGapLine } from "#/components/time/share-gap-line.tsx";
 import { UnfiledEntriesBanner } from "#/components/time/unfiled-entries-banner.tsx";
 import { PageFull } from "#/components/ui/page-header.tsx";
 import {
@@ -90,6 +91,7 @@ function TimeLayout() {
 			{/* This week and this month against the rule, on every view — the
 			    figure a person is filling the timesheet towards. */}
 			<TargetsStrip orgSlug={organization.slug} today={todayKey} />
+			<ShareGapLine orgSlug={organization.slug} today={todayKey} />
 			{/* Above the tabs' content, scoped to the week or month on screen: it is
 			    about the time you are looking at, and goes away when that range is
 			    clean. The nav badge keeps the wider count, so nothing older is lost

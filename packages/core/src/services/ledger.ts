@@ -297,3 +297,29 @@ export const ledgerByProject = async (
 	}
 	return out;
 };
+
+/** Seconds of each person on each project in a range, keyed by projectId, then
+ *  by userId. Only time with a project counts. */
+export const ledgerByProjectUser = async (
+	ctx: Ctx,
+	range: DateRange,
+	filter: Pick<LedgerFilter, "projectIds" | "userIds">,
+): Promise<Map<string, Map<string, number>>> => {
+	const rows = await db
+		.select({
+			projectId: timeEntry.projectId,
+			userId: timeEntry.userId,
+			seconds: SECONDS,
+		})
+		.from(timeEntry)
+		.where(ledgerWhere(ctx, range, "project", filter))
+		.groupBy(timeEntry.projectId, timeEntry.userId);
+	const out = new Map<string, Map<string, number>>();
+	for (const r of rows) {
+		if (!r.projectId) continue;
+		const people = out.get(r.projectId) ?? new Map<string, number>();
+		people.set(r.userId, Number(r.seconds));
+		out.set(r.projectId, people);
+	}
+	return out;
+};

@@ -19,6 +19,8 @@ export function WeekStrip({
 	holidays,
 	today,
 	dayTargetSeconds,
+	tolerancePct,
+	firstDay,
 }: {
 	orgSlug: string;
 	dates: string[];
@@ -32,6 +34,10 @@ export function WeekStrip({
 	today: string;
 	/** Omitted for people the day's worth does not apply to. */
 	dayTargetSeconds?: number | null;
+	/** A day that misses no more than this is not marked short. */
+	tolerancePct?: number;
+	/** A day before this one is not marked. */
+	firstDay?: string;
 }) {
 	const weekTotal = dates.reduce(
 		(sum, date) => sum + (secondsByDay.get(date) ?? 0),
@@ -41,11 +47,12 @@ export function WeekStrip({
 		dayTargetSeconds == null
 			? null
 			: weekDayMarks({
-					dates,
+					dates: dates.filter((date) => !firstDay || date >= firstDay),
 					secondsByDay,
 					holidays,
 					today,
 					daySeconds: dayTargetSeconds,
+					tolerancePct,
 				});
 
 	return (

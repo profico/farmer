@@ -40,6 +40,7 @@ export const weekDayMarks = ({
 	holidays,
 	today,
 	daySeconds,
+	tolerancePct = 0,
 }: {
 	/** The week's day keys, in any order. */
 	dates: readonly string[];
@@ -50,6 +51,9 @@ export const weekDayMarks = ({
 	today: string;
 	/** What one working day is worth (`MyTargets.daySeconds`). */
 	daySeconds: number;
+	/** A day that misses no more than this share is `done`: a fund that does not
+	 *  divide by the working days would else make each 8 h day minutes short. */
+	tolerancePct?: number;
 }): Map<string, DayMark> => {
 	const loggedSoFar = dates
 		.filter((date) => date <= today)
@@ -60,12 +64,14 @@ export const weekDayMarks = ({
 	const pastTarget = judged.filter((date) => date < today).length * daySeconds;
 	const todayTarget = pastTarget + daySeconds;
 
+	const enough = daySeconds * (1 - tolerancePct / 100);
+
 	const marks = new Map<string, DayMark>();
 	for (const date of judged) {
 		const target = date === today ? todayTarget : pastTarget;
 		marks.set(
 			date,
-			(secondsByDay.get(date) ?? 0) >= daySeconds
+			(secondsByDay.get(date) ?? 0) >= enough
 				? "done"
 				: loggedSoFar >= target
 					? "covered"
@@ -73,4 +79,28 @@ export const weekDayMarks = ({
 		);
 	}
 	return marks;
+};
+
+/** The missing seconds of each `short` day, over whole weeks. */
+export const shortSecondsByDay = ({
+	dates,
+	firstDay,
+	...rest
+}: Omit<Parameters<typeof weekDayMarks>[0], "dates"> & {
+	/** Whole weeks, in order. */
+	dates: readonly string[];
+	/** Days before this one are left out, so they do not make a week short. */
+	firstDay?: string;
+}): Map<string, number> => {
+	const short = new Map<string, number>();
+	for (let start = 0; start < dates.length; start += 7) {
+		const week = dates
+			.slice(start, start + 7)
+			.filter((date) => !firstDay || date >= firstDay);
+		for (const [date, mark] of weekDayMarks({ ...rest, dates: week })) {
+			if (mark !== "short") continue;
+			short.set(date, rest.daySeconds - (rest.secondsByDay.get(date) ?? 0));
+		}
+	}
+	return short;
 };

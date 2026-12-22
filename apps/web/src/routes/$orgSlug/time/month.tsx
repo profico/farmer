@@ -7,6 +7,7 @@ import { z } from "zod";
 import { MonthView } from "#/components/time/month-view.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
 import { useToday } from "#/hooks/use-today.ts";
+import { monthGridRange } from "#/lib/month-grid.ts";
 import { holidaysForRangeQuery } from "#/queries/holidays.ts";
 import { myProjectsQuery } from "#/queries/projects.ts";
 import {
@@ -31,15 +32,15 @@ export const Route = createFileRoute("/$orgSlug/time/month")({
 	loader: async ({ context, deps, params }) => {
 		const orgSlug = params.orgSlug;
 		const month = deps.month ?? currentMonthKey(context.organization.timezone);
-		const monthStart = `${month}-01`;
-		const monthEnd = endOfMonthKey(monthStart);
+		const { weekStartsOn } = context.organization;
+		const range = monthGridRange(month, weekStartsOn);
 		await Promise.all([
 			context.queryClient.ensureQueryData(
-				timeEntriesRangeQuery(orgSlug, monthStart, monthEnd),
+				timeEntriesRangeQuery(orgSlug, range.from, range.to),
 			),
 			context.queryClient.ensureQueryData(myProjectsQuery(orgSlug)),
 			context.queryClient.ensureQueryData(
-				holidaysForRangeQuery(orgSlug, { from: monthStart, to: monthEnd }),
+				holidaysForRangeQuery(orgSlug, range),
 			),
 		]);
 
@@ -47,14 +48,14 @@ export const Route = createFileRoute("/$orgSlug/time/month")({
 		// Week routes warm the next week. A prefetch has no observer, so the long
 		// gcTime keeps it for a tab that stays open until the month ends. With the
 		// default 5 minutes it would be gone by then.
-		const nextStart = addDaysToKey(monthEnd, 1);
-		const nextEnd = endOfMonthKey(nextStart);
+		const nextMonth = addDaysToKey(endOfMonthKey(`${month}-01`), 1).slice(0, 7);
+		const next = monthGridRange(nextMonth, weekStartsOn);
 		void context.queryClient.prefetchQuery({
-			...timeEntriesRangeQuery(orgSlug, nextStart, nextEnd),
+			...timeEntriesRangeQuery(orgSlug, next.from, next.to),
 			gcTime: WARM_RANGE_GC_MS,
 		});
 		void context.queryClient.prefetchQuery({
-			...holidaysForRangeQuery(orgSlug, { from: nextStart, to: nextEnd }),
+			...holidaysForRangeQuery(orgSlug, next),
 			gcTime: WARM_RANGE_GC_MS,
 		});
 	},
@@ -70,13 +71,12 @@ function MonthRoute() {
 	// MonthView gets this same day as a prop, so the page uses one day.
 	const today = useDeferredValue(useToday(organization.timezone));
 	const month = search.month ?? today.slice(0, 7);
-	const monthStart = `${month}-01`;
-	const monthEnd = endOfMonthKey(monthStart);
+	const range = monthGridRange(month, organization.weekStartsOn);
 	const { data: entries } = useSuspenseQuery(
-		timeEntriesRangeQuery(orgSlug, monthStart, monthEnd),
+		timeEntriesRangeQuery(orgSlug, range.from, range.to),
 	);
 	const { data: holidayEntries } = useSuspenseQuery(
-		holidaysForRangeQuery(orgSlug, { from: monthStart, to: monthEnd }),
+		holidaysForRangeQuery(orgSlug, range),
 	);
 
 	return (

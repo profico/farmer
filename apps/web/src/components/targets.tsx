@@ -129,7 +129,12 @@ function targetGraph(
 		return <MonthGraph days={days} today={data.today} tone={tone} />;
 	}
 	return (
-		<WeekGraph days={days} today={data.today} daySeconds={data.daySeconds} />
+		<WeekGraph
+			days={days}
+			today={data.today}
+			daySeconds={data.daySeconds}
+			tolerancePct={data.tolerancePct}
+		/>
 	);
 }
 

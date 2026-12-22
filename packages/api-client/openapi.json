@@ -1665,7 +1665,7 @@
 		"/orgs/{orgSlug}/home": {
 			"get": {
 				"operationId": "getHome",
-				"summary": "Get the week chart of the home page",
+				"summary": "Get the week chart and the to-do list of the home page",
 				"description": "The time logged on each day of this week, the public holidays and the mark of each working day. The day totals are read like `GET /time-entries`, which also computes the fill blocks of the week again.",
 				"tags": [
 					"Time entries"
@@ -16437,6 +16437,115 @@
 								"mark"
 							]
 						}
+					},
+					"todo": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"short-day",
+										"share-gap",
+										"team-gap",
+										"budget"
+									],
+									"description": "`short-day`: a past working day with too little time. `share-gap`: less time than your share of a project. `team-gap`: people under their share on a project you manage. `budget`: such a project used 80% or more of its hours. Skip a kind that you do not know."
+								},
+								"date": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "A day, yyyy-MM-dd."
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "The day of a `short-day`, else null."
+								},
+								"project": {
+									"anyOf": [
+										{
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												},
+												"code": {
+													"type": [
+														"string",
+														"null"
+													]
+												},
+												"icon": {
+													"type": [
+														"string",
+														"null"
+													]
+												}
+											},
+											"required": [
+												"id",
+												"name",
+												"code",
+												"icon"
+											]
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"seconds": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991,
+									"description": "The missing time. For a `budget`, the time left, negative when over."
+								},
+								"people": {
+									"anyOf": [
+										{
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"usedPct": {
+									"anyOf": [
+										{
+											"type": "integer",
+											"minimum": -9007199254740991,
+											"maximum": 9007199254740991
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"id",
+								"kind",
+								"date",
+								"project",
+								"seconds",
+								"people",
+								"usedPct"
+							]
+						},
+						"description": "What the caller must do next, their own time first."
 					}
 				},
 				"required": [
@@ -16444,7 +16553,8 @@
 					"from",
 					"to",
 					"daySeconds",
-					"days"
+					"days",
+					"todo"
 				]
 			},
 			"ReminderSettings": {

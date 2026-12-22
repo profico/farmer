@@ -1137,6 +1137,32 @@ const apiRewind = named(
 	),
 );
 
+const apiTodoItem = z.object({
+	id: z.string(),
+	kind: z
+		.enum(["short-day", "share-gap", "team-gap", "budget"])
+		.describe(
+			"`short-day`: a past working day with too little time. `share-gap`: less time than your share of a project. `team-gap`: people under their share on a project you manage. `budget`: such a project used 80% or more of its hours. Skip a kind that you do not know.",
+		),
+	date: dayKey.nullable().describe("The day of a `short-day`, else null."),
+	project: z
+		.object({
+			id: z.string(),
+			name: z.string(),
+			code: z.string().nullable(),
+			icon: z.string().nullable(),
+		})
+		.nullable(),
+	seconds: z
+		.number()
+		.int()
+		.describe(
+			"The missing time. For a `budget`, the time left, negative when over.",
+		),
+	people: z.number().int().nullable(),
+	usedPct: z.number().int().nullable(),
+});
+
 const apiHome = named(
 	"Home",
 	mirror<ApiHome>()(
@@ -1161,6 +1187,9 @@ const apiHome = named(
 						),
 				}),
 			),
+			todo: z
+				.array(apiTodoItem)
+				.describe("What the caller must do next, their own time first."),
 		}),
 	),
 );
@@ -2838,7 +2867,7 @@ export const OPERATIONS: Operation[] = [
 		method: "get",
 		path: "/orgs/{orgSlug}/home",
 		operationId: "getHome",
-		summary: "Get the week chart of the home page",
+		summary: "Get the week chart and the to-do list of the home page",
 		description:
 			"The time logged on each day of this week, the public holidays and the mark of each working day. The day totals are read like `GET /time-entries`, which also computes the fill blocks of the week again.",
 		tag: "Time entries",

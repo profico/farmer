@@ -27,12 +27,14 @@ export function WeekGraph({
 	days,
 	today,
 	daySeconds,
+	tolerancePct,
 }: {
 	days: DayRow[];
 	today: string;
 	daySeconds: number;
+	tolerancePct: number;
 }) {
-	const drawing = weekDrawing(days, today, daySeconds);
+	const drawing = weekDrawing(days, today, daySeconds, tolerancePct);
 	if (!drawing) return null;
 	return (
 		<GraphFrame

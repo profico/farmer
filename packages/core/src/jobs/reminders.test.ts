@@ -14,6 +14,7 @@
 
 import {
 	afterAll,
+	afterEach,
 	beforeAll,
 	beforeEach,
 	describe,
@@ -25,7 +26,14 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { account, member, organization, user } from "../db/schema/auth";
-import { task, timeEntry } from "../db/schema/domain";
+import {
+	client,
+	project,
+	projectMember,
+	projectShare,
+	task,
+	timeEntry,
+} from "../db/schema/domain";
 import { notificationSettings } from "../db/schema/notifications";
 import { memberProfile, memberTypeHistory } from "../db/schema/people";
 import {
@@ -1071,5 +1079,58 @@ describe("the limits", () => {
 					.values({ organizationId: ORG, nudgeTime: "22:00" });
 			}),
 		).toContain("reminder_settings_nudge_time_valid");
+	});
+});
+
+describe("a share gap", () => {
+	/** ADMIN is on track for the month but tracks nothing on the project. */
+	const addShare = async (sharePct: number) => {
+		const [c] = await db
+			.insert(client)
+			.values({ organizationId: ORG, name: "Client One" })
+			.returning();
+		const [p] = await db
+			.insert(project)
+			.values({
+				organizationId: ORG,
+				clientId: present(c, "client").id,
+				name: "Project A",
+				budgetByPerson: true,
+			})
+			.returning();
+		const projectId = present(p, "project").id;
+		await db
+			.insert(projectMember)
+			.values({ organizationId: ORG, projectId, userId: ADMIN });
+		await db.insert(projectShare).values({
+			organizationId: ORG,
+			projectId,
+			userId: ADMIN,
+			month: "2026-04-01",
+			sharePct,
+		});
+	};
+
+	afterEach(async () => {
+		await db.delete(project).where(eq(project.organizationId, ORG));
+		await db.delete(client).where(eq(client.organizationId, ORG));
+	});
+
+	test("nudges a person who is on track for the month", async () => {
+		await addShare(50);
+		await slackAt(TUESDAY, "09:00");
+		expect(reached("compliance-nudge")).toEqual(sorted([ADMIN, SILENT, SLOW]));
+		// 9 working days before the 14th: 72 h, and half of it is 36 h.
+		expect(bodyFor("compliance-nudge", ADMIN)).toBe(
+			`Project A is ${formatDurationShort(36 * H)} short of your share.`,
+		);
+	});
+
+	test("is part of the month-end message", async () => {
+		await addShare(50);
+		await slackAt(MONTH_END, "09:00");
+		expect(bodyFor("month-end", ADMIN)).toContain(
+			"Project A is 84h short of your share.",
+		);
 	});
 });

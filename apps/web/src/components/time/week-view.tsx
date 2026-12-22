@@ -32,6 +32,7 @@ import {
 	entryHeading,
 } from "#/components/time/entry-block-row.tsx";
 import { EntryMark } from "#/components/time/entry-mark.tsx";
+import { ShortMark } from "#/components/time/short-mark.tsx";
 import {
 	returnLinkClass,
 	stepperClass,
@@ -48,6 +49,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
+import { useShortDays } from "#/hooks/use-short-days.ts";
 import { useWeekStartsOn } from "#/hooks/use-week-starts-on.ts";
 import { formatWeekRange } from "#/lib/format-date.ts";
 import { formatClock } from "#/lib/format-hours.ts";
@@ -219,6 +221,7 @@ export function WeekView({
 				.reduce((sum, e) => sum + e.durationSeconds, 0),
 		]),
 	);
+	const shortDays = useShortDays({ orgSlug, today, dates, entries, holidays });
 	const weekTotal = entries.reduce((sum, e) => sum + e.durationSeconds, 0);
 
 	const invalidate = () =>
@@ -668,6 +671,7 @@ export function WeekView({
 							{dates.map((date) => (
 								<td key={date} className="mono px-1 py-3.5 text-center text-sm">
 									{formatClock(dayTotals.get(date) ?? 0)}
+									<ShortMark seconds={shortDays.get(date)} />
 								</td>
 							))}
 							<td className="mono px-3 py-3.5 text-right text-md sm:pr-(--island-px)">

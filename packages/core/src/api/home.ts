@@ -22,6 +22,30 @@ export type ApiHomeDay = {
 	mark: ApiDayMark | null;
 };
 
+/** What waits for the caller. A client skips a kind it does not know. */
+export type ApiTodoItem = {
+	id: string;
+	/** `short-day`: a past working day with too little time. `share-gap`: less
+	 *  time than the caller's share of a project. `team-gap`: people under
+	 *  their share on a project the caller manages. `budget`: such a project
+	 *  used 80% or more of its hours. */
+	kind: "short-day" | "share-gap" | "team-gap" | "budget";
+	/** The day of a `short-day`, else null. */
+	date: string | null;
+	project: {
+		id: string;
+		name: string;
+		code: string | null;
+		icon: string | null;
+	} | null;
+	/** The missing time. For a `budget`, the time left, negative when over. */
+	seconds: number;
+	/** The people who are short, for a `team-gap`. */
+	people: number | null;
+	/** How much of the budget is used, for a `budget`. */
+	usedPct: number | null;
+};
+
 export type ApiHome = {
 	/** Today, in the organization's timezone. */
 	today: string;
@@ -33,4 +57,6 @@ export type ApiHome = {
 	daySeconds: number;
 	/** The seven days, in the order of the organization's week. */
 	days: ApiHomeDay[];
+	/** What the caller must do next, their own time first. */
+	todo: ApiTodoItem[];
 };

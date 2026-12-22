@@ -241,6 +241,8 @@ export function DayView({
 					dayTargetSeconds={
 						targets?.week.targetSeconds == null ? null : targets.daySeconds
 					}
+					tolerancePct={targets?.tolerancePct}
+					firstDay={targets?.firstDay}
 					holidays={holidays}
 				/>
 			</div>

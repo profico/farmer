@@ -383,7 +383,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the week chart of the home page
+         * Get the week chart and the to-do list of the home page
          * @description The time logged on each day of this week, the public holidays and the mark of each working day. The day totals are read like `GET /time-entries`, which also computes the fill blocks of the week again.
          */
         get: operations["getHome"];
@@ -3674,6 +3674,27 @@ export interface components {
                 holiday: string | null;
                 /** @description Null for a weekend, a holiday or a day after today. `covered` is a short day that the rest of the week made up for. */
                 mark: ("done" | "covered" | "short") | null;
+            }[];
+            /** @description What the caller must do next, their own time first. */
+            todo: {
+                id: string;
+                /**
+                 * @description `short-day`: a past working day with too little time. `share-gap`: less time than your share of a project. `team-gap`: people under their share on a project you manage. `budget`: such a project used 80% or more of its hours. Skip a kind that you do not know.
+                 * @enum {string}
+                 */
+                kind: "short-day" | "share-gap" | "team-gap" | "budget";
+                /** @description The day of a `short-day`, else null. */
+                date: string | null;
+                project: {
+                    id: string;
+                    name: string;
+                    code: string | null;
+                    icon: string | null;
+                } | null;
+                /** @description The missing time. For a `budget`, the time left, negative when over. */
+                seconds: number;
+                people: number | null;
+                usedPct: number | null;
             }[];
         };
         ReminderSettings: {

@@ -40,6 +40,7 @@ import { MoreMenu } from "../../../src/time/components/more-menu";
 import { type Notice, Snackbar } from "../../../src/time/components/snackbar";
 import { TargetsStrip } from "../../../src/time/components/targets-strip";
 import { TimeToolbar } from "../../../src/time/components/time-toolbar";
+import { TodoCard } from "../../../src/time/components/todo-card";
 import { UnfiledBanner } from "../../../src/time/components/unfiled-banner";
 import {
 	copyDayBody,
@@ -172,7 +173,7 @@ function Timesheet({
 	const unfiled = useUnfiled(from, to);
 	const tracking = useTracking();
 	const timer = useTimer();
-	const home = useHome(view === "week" && days.includes(today));
+	const home = useHome(true);
 	const copyDay = useCopyDay();
 	const copyWeek = useCopyWeek();
 	const sync = useSyncNow();
@@ -183,7 +184,7 @@ function Timesheet({
 		void unfiled.refetch();
 		void tracking.refetch();
 		void timer.refetch();
-		if (view === "week" && days.includes(today)) void home.refetch();
+		void home.refetch();
 	};
 
 	const copyPreviousDay = () =>
@@ -346,6 +347,14 @@ function Timesheet({
 						/>
 					</View>
 					<TargetsStrip />
+					<TodoCard
+						items={home.data?.todo}
+						today={today}
+						onOpenDay={(day) => {
+							setSelected(day);
+							setView("day");
+						}}
+					/>
 					<UnfiledBanner
 						from={from}
 						to={to}

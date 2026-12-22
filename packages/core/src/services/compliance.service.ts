@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { project } from "../db/schema/domain";
+import { memberProfile } from "../db/schema/people";
 import {
 	addDaysToKey,
 	datesBetween,
@@ -471,7 +472,11 @@ export type MyDays = {
 	}[];
 };
 
-export type MyTargetsWithDays = MyTargets & { dayRows: MyDays["days"] };
+export type MyTargetsWithDays = MyTargets & {
+	dayRows: MyDays["days"];
+	/** No day before this one is short: the person had not started. */
+	firstDay: string;
+};
 
 type MyOpts = Pick<ComplianceOpts, "now"> & { report?: TrackingReport };
 
@@ -518,6 +523,34 @@ const projectNames = async (ctx: Ctx, byProject: Map<string, number>) => {
 
 const sumOf = (map: Map<string, number>, userId: string) =>
 	map.get(userId) ?? 0;
+
+/** The first day the caller can owe time for: their start date, else the day
+ *  they joined. */
+export const firstDayOf = async (ctx: Ctx): Promise<string> => {
+	const [row] = await db
+		.select({
+			createdAt: member.createdAt,
+			startDate: memberProfile.startDate,
+		})
+		.from(member)
+		.leftJoin(
+			memberProfile,
+			and(
+				eq(memberProfile.organizationId, member.organizationId),
+				eq(memberProfile.userId, member.userId),
+			),
+		)
+		.where(
+			and(
+				eq(member.organizationId, ctx.organizationId),
+				eq(member.userId, ctx.userId),
+			),
+		);
+	return (
+		row?.startDate ??
+		dayKeyInTz(row?.createdAt ?? new Date(), await ctxTimezone(ctx))
+	);
+};
 
 export const complianceService = {
 	/**
@@ -709,11 +742,12 @@ export const complianceService = {
 			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
 		);
 		const shared = { now: opts.now, report };
-		const [targets, days] = await Promise.all([
+		const [targets, days, firstDay] = await Promise.all([
 			complianceService.myTargets(ctx, shared),
 			complianceService.myDays(ctx, shared),
+			firstDayOf(ctx),
 		]);
-		return { ...targets, dayRows: days.days };
+		return { ...targets, dayRows: days.days, firstDay };
 	},
 
 	/** The caller's week and month day by day, for the graphs under the
