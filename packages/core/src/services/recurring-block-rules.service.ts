@@ -538,7 +538,11 @@ export const recurringBlockRulesService = {
 				eq(recurringBlockRule.organizationId, ctx.organizationId),
 				eq(recurringBlockRule.userId, ctx.userId),
 			),
-			with: { task: true, project: true },
+			// Not the full project row: its money fields are for a PM only.
+			with: {
+				task: true,
+				project: { columns: { id: true, name: true, code: true } },
+			},
 			orderBy: asc(recurringBlockRule.createdAt),
 		}),
 
