@@ -5,6 +5,7 @@ import { type TodoItem, todoRow } from "./todo";
 const item = (patch: Partial<TodoItem>): TodoItem => ({
 	id: "x",
 	kind: "short-day",
+	priority: "low",
 	date: null,
 	project: { id: "p", name: "Project A", code: null, icon: null },
 	seconds: 3600,
@@ -21,9 +22,9 @@ test("a short day opens the day", () => {
 	});
 });
 
-test("a budget that is over is red, one that is not is a warning", () => {
-	expect(row({ kind: "budget", seconds: -3600 })?.tone).toBe("bad");
-	expect(row({ kind: "budget", seconds: 3600 })?.tone).toBe("warning");
+test("a level of a newer server reads as low", () => {
+	expect(row({ kind: "budget", priority: "high" })?.priority).toBe("high");
+	expect(row({ kind: "budget", priority: "urgent" })?.priority).toBe("low");
 });
 
 test("a kind of a newer server is skipped", () => {

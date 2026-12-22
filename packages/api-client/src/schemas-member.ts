@@ -90,6 +90,8 @@ export const homeSchema = z.object({
 				id: z.string(),
 				/** An open set: skip a kind that this client does not know. */
 				kind: z.string(),
+				/** `high`, `medium` or `low`, the highest first. */
+				priority: z.string(),
 				/** A day, yyyy-MM-dd. */
 				date: z.string().nullable(),
 				project: z

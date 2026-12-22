@@ -16468,6 +16468,15 @@
 									],
 									"description": "`short-day`: a past working day with too little time. `share-gap`: less time than your share of a project. `team-gap`: people under their share on a project you manage. `budget`: such a project used 80% or more of its hours. Skip a kind that you do not know."
 								},
+								"priority": {
+									"type": "string",
+									"enum": [
+										"high",
+										"medium",
+										"low"
+									],
+									"description": "`high`: a full working day or more is missing, a day is empty, or a budget is over. `medium`: 2 hours or more is missing, or a budget is at 90% or more. The list has the highest priority first."
+								},
 								"date": {
 									"anyOf": [
 										{
@@ -16550,6 +16559,7 @@
 							"required": [
 								"id",
 								"kind",
+								"priority",
 								"date",
 								"project",
 								"seconds",

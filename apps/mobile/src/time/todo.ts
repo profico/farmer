@@ -10,14 +10,17 @@ export type TodoRow = {
 	subtitle?: string;
 	/** "5h short", at the end of the row. */
 	figure: string;
-	/** Red, or the warning color for a budget that is not used up. */
-	tone: "bad" | "warning";
+	priority: "high" | "medium" | "low";
 	project: TodoItem["project"];
 	/** Where a press goes. */
 	target:
 		| { to: "day"; date: string }
 		| { to: "project" | "team"; projectId: string };
 };
+
+/** A level of a newer server reads as low. */
+const priorityOf = ({ priority }: TodoItem): TodoRow["priority"] =>
+	priority === "high" || priority === "medium" ? priority : "low";
 
 /** One item as the row shows it. Null for a kind that this version of the app
  *  does not know, from a newer server. */
@@ -26,13 +29,14 @@ export const todoRow = (
 	dayLabel: (date: string) => string,
 ): TodoRow | null => {
 	const { id, project } = item;
+	const priority = priorityOf(item);
 	const missing = `${formatHours(item.seconds)} short`;
 	if (item.kind === "short-day" && item.date) {
 		return {
 			id,
 			title: `Track time for ${dayLabel(item.date)}`,
 			figure: missing,
-			tone: "bad",
+			priority,
 			project: null,
 			target: { to: "day", date: item.date },
 		};
@@ -44,7 +48,7 @@ export const todoRow = (
 				id,
 				title: `Track your share of ${project.name}`,
 				figure: missing,
-				tone: "bad",
+				priority,
 				project,
 				target: { to: "project", projectId: project.id },
 			};
@@ -54,7 +58,7 @@ export const todoRow = (
 				title: project.name,
 				subtitle: `${item.people ?? 0} ${item.people === 1 ? "person" : "people"} under their share`,
 				figure: missing,
-				tone: "bad",
+				priority,
 				project,
 				target: { to: "team", projectId: project.id },
 			};
@@ -65,7 +69,7 @@ export const todoRow = (
 				title: project.name,
 				subtitle: `${item.usedPct ?? 0}% of the budget used`,
 				figure: `${formatHours(Math.abs(item.seconds))} ${over ? "over" : "left"}`,
-				tone: over ? "bad" : "warning",
+				priority,
 				project,
 				target: { to: "project", projectId: project.id },
 			};

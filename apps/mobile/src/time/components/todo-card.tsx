@@ -12,7 +12,13 @@ import { type TodoItem, type TodoRow, todoRow } from "../todo";
 
 const SHOWN = 3;
 
-/** What waits for the person, or nothing. A row leaves the list when the work
+const PRIORITY = {
+	high: { label: "High priority", color: "error" },
+	medium: { label: "Medium priority", color: "tertiary" },
+	low: { label: "Low priority", color: "onSurfaceVariant" },
+} as const;
+
+/** What waits for the person, the highest priority first, or nothing. A row leaves the list when the work
  *  is done. */
 export function TodoCard({
 	items,
@@ -81,12 +87,17 @@ export function TodoCard({
 					trailing={
 						<Text
 							variant="labelLarge"
-							color={row.tone === "bad" ? palette.error : palette.tertiary}
+							color={palette[PRIORITY[row.priority].color]}
 						>
 							{row.figure}
 						</Text>
 					}
-					accessibilityLabel={[row.title, row.subtitle, row.figure]
+					accessibilityLabel={[
+						row.title,
+						row.subtitle,
+						row.figure,
+						PRIORITY[row.priority].label,
+					]
 						.filter(Boolean)
 						.join(", ")}
 					onPress={() => open(row)}

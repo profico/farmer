@@ -1,5 +1,5 @@
 import { formatReportHours } from "@farmer/core/lib/report-format";
-import type { TodoItem } from "@farmer/core/services";
+import type { TodoItem, TodoPriority } from "@farmer/core/services";
 import {
 	CalendarBlankIcon,
 	CaretDownIcon,
@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { ProjectIcon } from "#/components/projects/project-icon.tsx";
+import { StatusPill } from "#/components/status-pill.tsx";
 import { GhostRow } from "#/components/ui/ghost-row.tsx";
 import { formatDateKeyShort } from "#/lib/format-date.ts";
 import { dateSearch } from "#/lib/time-search.ts";
@@ -22,8 +23,14 @@ const SHOWN = 3;
 const ROW =
 	"group/todo flex items-center gap-3 px-(--island-px) py-2.5 transition-colors duration-(--dur-fast) hover:bg-muted";
 
-/** What waits for the person, or nothing. Each row opens the screen where the
- *  work is done, and leaves the list when it is. */
+const PRIORITY = {
+	high: { pill: { label: "High", tone: "negative" }, figure: "text-bad" },
+	medium: { pill: { label: "Medium", tone: "warning" }, figure: "text-warn" },
+	low: { pill: null, figure: "text-muted-foreground" },
+} as const;
+
+/** What waits for the person, the highest priority first, or nothing. Each
+ *  row opens the screen where the work is done, and leaves when it is. */
 export function TodoList({
 	items,
 	orgSlug,
@@ -84,6 +91,7 @@ function TodoRow({
 				className={ROW}
 			>
 				<RowBody
+					priority={item.priority}
 					mark={
 						<span className="grid size-7 shrink-0 place-items-center rounded-md border border-line2 bg-secondary text-muted-foreground">
 							<CalendarBlankIcon className="size-4" />
@@ -99,6 +107,7 @@ function TodoRow({
 	}
 	if (!project) return null;
 	const named = {
+		priority: item.priority,
 		mark: <ProjectIcon icon={project.icon} name={project.name} size="sm" />,
 		title: project.name,
 	};
@@ -141,7 +150,6 @@ function TodoRow({
 				detail={`${item.usedPct}% of the budget used`}
 				seconds={Math.abs(item.seconds)}
 				unit={over ? "over" : "left"}
-				tone={over ? "text-bad" : "text-warn"}
 				action="Open project"
 			/>
 		</Link>
@@ -149,22 +157,23 @@ function TodoRow({
 }
 
 function RowBody({
+	priority,
 	mark,
 	title,
 	detail,
 	seconds,
 	unit,
-	tone = "text-bad",
 	action,
 }: {
+	priority: TodoPriority;
 	mark: ReactNode;
 	title: string;
 	detail?: string;
 	seconds: number;
 	unit: string;
-	tone?: string;
 	action: string;
 }) {
+	const { pill, figure } = PRIORITY[priority];
 	return (
 		<>
 			{mark}
@@ -174,8 +183,13 @@ function RowBody({
 					<span className="text-sm text-muted-foreground">{detail}</span>
 				)}
 			</span>
-			<span className="shrink-0 text-sm text-muted-foreground">
-				<span className={cn("mono", tone)}>{formatReportHours(seconds)}</span>{" "}
+			{pill && (
+				<StatusPill tone={pill.tone}>
+					{pill.label} <span className="sr-only">priority</span>
+				</StatusPill>
+			)}
+			<span className="shrink-0 text-right text-sm text-muted-foreground @md/todo:w-24">
+				<span className={cn("mono", figure)}>{formatReportHours(seconds)}</span>{" "}
 				{unit}
 			</span>
 			<span className="hidden w-24 shrink-0 text-right text-sm text-faint transition-colors duration-(--dur-fast) group-hover/todo:text-foreground @md/todo:block">

@@ -208,10 +208,19 @@ describe("the to-do list of a member", () => {
 		expect(gap?.project?.id).toBe(shared);
 	});
 
+	test("the item with the highest priority is first", async () => {
+		// The gap is over 8 h, the short day is under.
+		const items = await itemsOf(PERSON);
+		expect(items.map((i) => [i.kind, i.priority])).toEqual([
+			["share-gap", "high"],
+			["short-day", "medium"],
+		]);
+	});
+
 	test("no items about the team or the budget", async () => {
 		expect(await idsOf(PERSON)).toEqual([
-			"short-day:2026-08-10",
 			`share-gap:${shared}`,
+			"short-day:2026-08-10",
 		]);
 	});
 
@@ -234,6 +243,7 @@ describe("the to-do list of a PM", () => {
 			[-2 * HOUR, null, 120],
 			[8 * HOUR, null, 80],
 		]);
+		expect(items.map((i) => i.priority)).toEqual(["high", "high", "low"]);
 	});
 
 	test("an Admin who manages no project by assignment gets no project items", async () => {
@@ -284,4 +294,18 @@ test("a day of last month is held to the figure of last month", async () => {
 	expect(items.map((i) => [i.date, i.seconds])).toEqual([
 		["2026-07-31", 4 * HOUR],
 	]);
+	// 4 h is the whole day here, so an empty one is high.
+	expect(items[0]?.priority).toBe("high");
+});
+
+test("an archived person owes no day", async () => {
+	const archive = (archivedAt: Date | null) =>
+		db
+			.update(memberProfile)
+			.set({ archivedAt })
+			.where(eq(memberProfile.userId, ADMIN));
+	expect(await idsOf(ADMIN)).not.toEqual([]);
+	await archive(NOW);
+	expect(await idsOf(ADMIN)).toEqual([]);
+	await archive(null);
 });

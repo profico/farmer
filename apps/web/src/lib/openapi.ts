@@ -1145,6 +1145,11 @@ const apiTodoItem = z.object({
 		.describe(
 			"`short-day`: a past working day with too little time. `share-gap`: less time than your share of a project. `team-gap`: people under their share on a project you manage. `budget`: such a project used 80% or more of its hours. Skip a kind that you do not know.",
 		),
+	priority: z
+		.enum(["high", "medium", "low"])
+		.describe(
+			"`high`: a full working day or more is missing, a day is empty, or a budget is over. `medium`: 2 hours or more is missing, or a budget is at 90% or more. The list has the highest priority first.",
+		),
 	date: dayKey.nullable().describe("The day of a `short-day`, else null."),
 	project: z
 		.object({

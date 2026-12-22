@@ -29,6 +29,10 @@ import type { Ctx } from "./types";
  *  of its hours. */
 export type TodoKind = "short-day" | "share-gap" | "team-gap" | "budget";
 
+/** `high`: a full working day or more is missing, a day is empty, or a budget
+ *  is over. `medium`: 2 hours or more, or a budget from 90%. */
+export type TodoPriority = "high" | "medium" | "low";
+
 export type TodoProject = {
 	id: string;
 	name: string;
@@ -40,6 +44,7 @@ export type TodoItem = {
 	/** Stable while the item exists. */
 	id: string;
 	kind: TodoKind;
+	priority: TodoPriority;
 	/** The day of a `short-day`, else null. */
 	date: string | null;
 	/** Null for a `short-day`. */
@@ -55,6 +60,27 @@ export type TodoItem = {
 type Opts = { now?: Date };
 
 const BUDGET_WARN_PCT = 80;
+const BUDGET_MEDIUM_PCT = 90;
+const MEDIUM_GAP_SECONDS = 2 * 60 * 60;
+
+const PRIORITY_ORDER = {
+	high: 0,
+	medium: 1,
+	low: 2,
+} as const satisfies Record<TodoPriority, number>;
+
+const gapPriority = (missingSeconds: number): TodoPriority => {
+	if (missingSeconds >= WORKING_DAY_SECONDS) return "high";
+	return missingSeconds >= MEDIUM_GAP_SECONDS ? "medium" : "low";
+};
+
+const budgetPriority = (
+	remainingSeconds: number,
+	usedPct: number,
+): TodoPriority => {
+	if (remainingSeconds < 0) return "high";
+	return usedPct >= BUDGET_MEDIUM_PCT ? "medium" : "low";
+};
 
 /** The short days go back to the week the month starts in, and at least this
  *  far, so the last days of a month do not disappear on the first. */
@@ -109,6 +135,8 @@ const shortDays = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 		.map(([date, seconds]) => ({
 			id: `short-day:${date}`,
 			kind: "short-day",
+			// An empty day is high for a part-time person too.
+			priority: secondsByDay.get(date) ? gapPriority(seconds) : "high",
 			date,
 			project: null,
 			seconds,
@@ -121,6 +149,7 @@ const shareGaps = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> =>
 	(await projectSharesService.myGaps(ctx, opts)).map((gap) => ({
 		id: `share-gap:${gap.projectId}`,
 		kind: "share-gap",
+		priority: gapPriority(gap.gapSeconds),
 		date: null,
 		project: {
 			id: gap.projectId,
@@ -176,6 +205,7 @@ const managedProjects = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 			{
 				id: `team-gap:${row.id}`,
 				kind: "team-gap",
+				priority: gapPriority(gap.gapSeconds),
 				date: null,
 				project: shown,
 				seconds: gap.gapSeconds,
@@ -193,15 +223,17 @@ const managedProjects = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 			? usage.remainingSeconds < 0
 			: usage.usedSeconds * 100 >= usage.budgetSeconds * BUDGET_WARN_PCT;
 		if (!due) return [];
+		const usedPct = Math.floor((usage.usedSeconds / usage.budgetSeconds) * 100);
 		return [
 			{
 				id: `budget:${row.id}`,
 				kind: "budget",
+				priority: budgetPriority(usage.remainingSeconds, usedPct),
 				date: null,
 				project: shown,
 				seconds: usage.remainingSeconds,
 				people: null,
-				usedPct: Math.floor((usage.usedSeconds / usage.budgetSeconds) * 100),
+				usedPct,
 			},
 		];
 	});
@@ -212,7 +244,8 @@ const managedProjects = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 };
 
 export const todoService = {
-	/** The caller's list: their own time first, then the projects they manage.
+	/** The caller's list, the highest priority first. In one priority, their own
+	 *  time comes before the projects they manage.
 	 *  Hours only, never money. Read-only. */
 	mine: async (ctx: Ctx, opts: Opts = {}): Promise<TodoItem[]> => {
 		const parts = await Promise.all([
@@ -220,6 +253,8 @@ export const todoService = {
 			shareGaps(ctx, opts),
 			managedProjects(ctx, opts),
 		]);
-		return parts.flat();
+		return parts
+			.flat()
+			.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
 	},
 };

@@ -3684,6 +3684,11 @@ export interface components {
                  * @enum {string}
                  */
                 kind: "short-day" | "share-gap" | "team-gap" | "budget";
+                /**
+                 * @description `high`: a full working day or more is missing, a day is empty, or a budget is over. `medium`: 2 hours or more is missing, or a budget is at 90% or more. The list has the highest priority first.
+                 * @enum {string}
+                 */
+                priority: "high" | "medium" | "low";
                 /** @description The day of a `short-day`, else null. */
                 date: string | null;
                 project: {

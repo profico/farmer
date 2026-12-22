@@ -30,6 +30,9 @@ export type ApiTodoItem = {
 	 *  their share on a project the caller manages. `budget`: such a project
 	 *  used 80% or more of its hours. */
 	kind: "short-day" | "share-gap" | "team-gap" | "budget";
+	/** `high`: a full working day or more is missing, a day is empty, or a
+	 *  budget is over. `medium`: 2 hours or more, or a budget from 90%. */
+	priority: "high" | "medium" | "low";
 	/** The day of a `short-day`, else null. */
 	date: string | null;
 	project: {
@@ -57,6 +60,6 @@ export type ApiHome = {
 	daySeconds: number;
 	/** The seven days, in the order of the organization's week. */
 	days: ApiHomeDay[];
-	/** What the caller must do next, their own time first. */
+	/** What the caller must do next, the highest priority first. */
 	todo: ApiTodoItem[];
 };
