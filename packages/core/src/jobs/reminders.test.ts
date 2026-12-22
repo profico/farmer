@@ -739,6 +739,34 @@ describe("the month-end reminder replaces the nudge on its day", () => {
 	});
 });
 
+describe("a person who has not started", () => {
+	afterEach(async () => {
+		await db.delete(memberProfile).where(eq(memberProfile.userId, SILENT));
+	});
+
+	test("gets the log and month-end reminders from their start date", async () => {
+		const reachedWith = async (startDate: string) => {
+			await db
+				.insert(memberProfile)
+				.values({ organizationId: ORG, userId: SILENT, startDate })
+				.onConflictDoUpdate({
+					target: [memberProfile.organizationId, memberProfile.userId],
+					set: { startDate },
+				});
+			await db.delete(slackReminderLog);
+			forgetSlackReminderRunsForTests();
+			sent = [];
+			await slackAt(MONTH_END, "09:00");
+			await logAt(MONTH_END, "17:00");
+			return (["month-end", "log-reminder"] as const).map((kind) =>
+				reached(kind).includes(SILENT),
+			);
+		};
+		expect(await reachedWith("2026-05-04")).toEqual([false, false]);
+		expect(await reachedWith(MONTH_END)).toEqual([true, true]);
+	});
+});
+
 describe("days, time and conditions must all apply", () => {
 	test("the nudge goes out on its own days, from its own time", async () => {
 		await configure({ nudgeWeekdays: [3], nudgeTime: "10:00" });

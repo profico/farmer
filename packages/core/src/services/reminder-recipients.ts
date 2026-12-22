@@ -17,11 +17,12 @@
 // the reminder settings service can import it without a cycle through the
 // jobs barrel.
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import { timeEntry } from "../db/schema/domain";
+import { memberProfile } from "../db/schema/people";
 import { slackEscape } from "../lib/slack-client";
 import {
 	addDaysToKey,
@@ -275,13 +276,23 @@ const logReminders = async (
 		.select({ userId: member.userId, name: user.name, email: shownEmail() })
 		.from(member)
 		.innerJoin(user, eq(user.id, member.userId))
+		.leftJoin(
+			memberProfile,
+			and(
+				eq(memberProfile.organizationId, member.organizationId),
+				eq(memberProfile.userId, member.userId),
+			),
+		)
 		.where(
-			onlyUserIds
-				? and(
-						eq(member.organizationId, ctx.organizationId),
-						inArray(member.userId, onlyUserIds),
-					)
-				: eq(member.organizationId, ctx.organizationId),
+			and(
+				eq(member.organizationId, ctx.organizationId),
+				onlyUserIds ? inArray(member.userId, onlyUserIds) : undefined,
+				// Not before the person starts.
+				or(
+					isNull(memberProfile.startDate),
+					lte(memberProfile.startDate, dayKey),
+				),
+			),
 		);
 	if (people.length === 0) return [];
 	const userIds = people.map((p) => p.userId);
@@ -486,6 +497,8 @@ const monthEnd = async (
 	for (const person of cohort) {
 		if (!types.has(person.memberType.type)) continue;
 		const row = byUser.get(person.userId);
+		// Not before the person starts.
+		if (row?.owedFrom && row.owedFrom > moment.dayKey) continue;
 		const behind = row?.status === "behind";
 		if (settings.monthEndOnlyBehind && !behind) continue;
 		// The person's own numbers when something is missing. On this day the

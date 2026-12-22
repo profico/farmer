@@ -1148,15 +1148,37 @@ describe("a person who starts in the month", () => {
 		});
 	});
 
-	test("a month before the join day is owed only when it holds time", async () => {
+	test("time before the join day moves the first day to it", async () => {
 		await setJoined("2026-05-04");
 		expect((await rowFor(DILIGENT))?.targetSeconds).toBeNull();
 		await logEntry(DILIGENT, "2026-04-14", devTaskId, 8 * H);
 		expect(await rowFor(DILIGENT)).toMatchObject({
-			owedFrom: null,
-			targetSeconds: 88 * H,
+			owedFrom: "2026-04-14",
+			targetSeconds: 16 * H,
 			status: "behind",
 		});
+		// Time in March: they worked all of April.
+		await logEntry(DILIGENT, "2026-03-30", devTaskId, 8 * H);
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			owedFrom: null,
+			targetSeconds: 88 * H,
+		});
+	});
+
+	test("time before the start date does not cover a day after it", async () => {
+		await setStart("2026-04-14");
+		await logEntry(DILIGENT, "2026-04-13", devTaskId, 8 * H);
+		await logEntry(DILIGENT, "2026-04-10", vacationTaskId, 8 * H, false);
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			totalSeconds: 0,
+			targetSeconds: 16 * H,
+			status: "behind",
+		});
+		const mine = await complianceService.myTargets(ctxOf(DILIGENT), AT);
+		expect(mine.week).toMatchObject({ totalSeconds: 0, status: "behind" });
+		expect(mine.month).toMatchObject({ totalSeconds: 0, status: "behind" });
+		const pace = await complianceService.myMonthPace(ctxOf(DILIGENT), AT);
+		expect(pace.points.at(-1)?.deltaSeconds).toBe(-24 * H);
 	});
 
 	test("the tiles, the due curve and the pace count the same days", async () => {
@@ -1194,8 +1216,13 @@ describe("a person who starts in the month", () => {
 
 	test("before the start date nothing is owed today", async () => {
 		await setStart("2026-04-20");
+		await logEntry(DILIGENT, "2026-04-15", devTaskId, 2 * H);
 		const mine = await complianceService.myTargets(ctxOf(DILIGENT), AT);
-		expect(mine.week.targetThroughTodaySeconds).toBe(0);
+		expect(mine.week).toMatchObject({
+			targetSeconds: null,
+			status: null,
+			totalSeconds: 2 * H,
+		});
 		expect(mine.month.targetThroughTodaySeconds).toBe(0);
 	});
 });

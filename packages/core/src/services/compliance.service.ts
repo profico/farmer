@@ -1,8 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, min } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
-import { project } from "../db/schema/domain";
+import { project, timeEntry } from "../db/schema/domain";
 import { memberProfile } from "../db/schema/people";
 import {
 	addDaysToKey,
@@ -259,25 +259,29 @@ const workingDaysOf = (
 const later = (a: string, b: string | null | undefined) =>
 	b != null && b > a ? b : a;
 
-/** Absence of each person in the range, from their own first day when it is in
- *  `since`. A day that is not owed must not take anything off. */
-const absenceSince = async (
+/** The day from which time counts. A person who has not started yet keeps the
+ *  hours they have. */
+const countedFrom = (from: string, today: string, firstDay?: string) =>
+	firstDay && firstDay <= today ? later(from, firstDay) : from;
+
+/** `ledgerByUser`, but each person's time counts from their own day in `since`.
+ *  A day that is not owed must not add to or take from what is. */
+const ledgerSince = async (
 	ctx: Ctx,
 	range: { from: string; to: string },
+	scope: "worked" | "absence",
 	userIds: string[],
 	since: ReadonlyMap<string, string>,
 ): Promise<Map<string, number>> => {
-	const late = [...since].filter(([, day]) => day > range.from);
+	const late = [...since].filter(
+		([, day]) => day > range.from && day <= range.to,
+	);
 	const [all, own] = await Promise.all([
-		ledgerByUser(ctx, range, "absence", { userIds }),
+		ledgerByUser(ctx, range, scope, { userIds }),
 		Promise.all(
 			late.map(async ([userId, from]): Promise<[string, number]> => [
 				userId,
-				from > range.to
-					? 0
-					: await ledgerTotal(ctx, { from, to: range.to }, "absence", {
-							userId,
-						}),
+				await ledgerTotal(ctx, { from, to: range.to }, scope, { userId }),
 			]),
 		),
 	]);
@@ -318,8 +322,8 @@ export const expectedFiguresByUser = async (
 			holidaysService.holidaySetForRange(ctx, from, to),
 			hourFundService.get(ctx, year, month),
 			membersService.typesForMonth(ctx, year, month, userIds),
-			absenceSince(ctx, { from, to }, userIds, entered),
-			absenceSince(ctx, { from, to: through }, userIds, first),
+			ledgerSince(ctx, { from, to }, "absence", userIds, entered),
+			ledgerSince(ctx, { from, to: through }, "absence", userIds, first),
 		]);
 	const inMonth = workingDaysIn(from, to, holidays);
 	return new Map(
@@ -371,20 +375,6 @@ export const expectedSecondsByUser = async (
 	return new Map([...figures].map(([userId, f]) => [userId, f.month]));
 };
 
-/** The first day of the month that the person owes, or null for all of it. A
- *  person who joined after the month but has time in it worked then, so they
- *  owe the whole month. */
-const owedFromIn = (
-	start: Start | undefined,
-	{ from, to }: { from: string; to: string },
-	hasTime: boolean,
-): string | null => {
-	if (!start) return null;
-	if (!start.entered && start.joined > to && hasTime) return null;
-	const day = firstDayFrom(start);
-	return day > from ? day : null;
-};
-
 /** One person's targets in the month, from their own first day. */
 const personTarget = (
 	fundSeconds: number | null,
@@ -404,7 +394,7 @@ const personTarget = (
 	const fund = from > month.to ? null : fundSeconds;
 	return {
 		owedFrom,
-		fundSeconds: fund,
+		fundSeconds,
 		workingDaysInMonth,
 		workingDaysElapsed,
 		monthTargetSeconds:
@@ -462,10 +452,15 @@ const computeTracking = async (
 	}
 
 	const userIds = cohort.map((c) => c.userId);
-	const [worked, timeOff, starts] = await Promise.all([
-		ledgerByUser(ctx, { from, to: asOf }, "worked", { userIds }),
-		ledgerByUser(ctx, { from, to: asOf }, "absence", { userIds }),
-		startsByUser(ctx, userIds),
+	const firstDays = new Map(
+		[...(await startsByUser(ctx, userIds))].map(([userId, start]) => [
+			userId,
+			firstDayFrom(start),
+		]),
+	);
+	const [worked, timeOff] = await Promise.all([
+		ledgerSince(ctx, { from, to: asOf }, "worked", userIds, firstDays),
+		ledgerSince(ctx, { from, to: asOf }, "absence", userIds, firstDays),
 	]);
 	const span = {
 		from,
@@ -481,9 +476,10 @@ const computeTracking = async (
 		const totalSeconds = workSeconds + timeOffSeconds;
 		// An explicit override replaces the fund for this person; an hourly
 		// person has a target only through one.
+		const firstDay = firstDays.get(person.userId);
 		const own = personTarget(
 			personFund(person.memberType, fundSeconds),
-			owedFromIn(starts.get(person.userId), { from, to }, totalSeconds > 0),
+			firstDay && firstDay > from ? firstDay : null,
 			span,
 		);
 		const target = own.targetSeconds;
@@ -647,21 +643,22 @@ const sumOf = (map: Map<string, number>, userId: string) =>
 	map.get(userId) ?? 0;
 
 type Start = {
-	/** The start date an admin entered. */
+	/** The start date in the profile: an admin or the Harvest import set it. */
 	entered: string | null;
-	/** The day the person joined the organization in Farmer. */
-	joined: string;
+	/** The day the person joined the organization in Farmer, or the first day
+	 *  with time when that is earlier: they worked then. */
+	known: string;
 };
 
 /** The first day a person can owe time for. */
-const firstDayFrom = (start: Start) => start.entered ?? start.joined;
+const firstDayFrom = (start: Start) => start.entered ?? start.known;
 
 /** No access check. */
 const startsByUser = async (
 	ctx: Ctx,
 	userIds: string[],
 ): Promise<Map<string, Start>> => {
-	const [rows, tz] = await Promise.all([
+	const [rows, tz, logged] = await Promise.all([
 		db
 			.select({
 				userId: member.userId,
@@ -683,12 +680,30 @@ const startsByUser = async (
 				),
 			),
 		ctxTimezone(ctx),
+		db
+			.select({ userId: timeEntry.userId, first: min(timeEntry.date) })
+			.from(timeEntry)
+			.where(
+				and(
+					eq(timeEntry.organizationId, ctx.organizationId),
+					inArray(timeEntry.userId, userIds),
+				),
+			)
+			.groupBy(timeEntry.userId),
 	]);
+	const firstLogged = new Map(logged.map((r) => [r.userId, r.first]));
 	return new Map(
-		rows.map((r) => [
-			r.userId,
-			{ entered: r.startDate, joined: dayKeyInTz(r.createdAt, tz) },
-		]),
+		rows.map((r) => {
+			const joined = dayKeyInTz(r.createdAt, tz);
+			const first = firstLogged.get(r.userId);
+			return [
+				r.userId,
+				{
+					entered: r.startDate,
+					known: first && first < joined ? first : joined,
+				},
+			];
+		}),
 	);
 };
 
@@ -779,6 +794,9 @@ export const complianceService = {
 		const yesterday = addDaysToKey(today, -1);
 		const monthRange = monthBounds(year, month);
 		const userIds = [ctx.userId];
+		const firstDay = await firstDayOf(ctx);
+		const weekCounts = countedFrom(weekFrom, today, firstDay);
+		const monthCounts = countedFrom(monthRange.from, today, firstDay);
 		const [
 			holidays,
 			weekWork,
@@ -789,46 +807,49 @@ export const complianceService = {
 			monthOff,
 			weekOvertime,
 			monthOvertime,
-			firstDay,
 		] = await Promise.all([
 			holidaysService.holidaySetForRange(ctx, weekFrom, weekTo),
-			ledgerByUser(ctx, { from: weekFrom, to: weekTo }, "worked", {
+			ledgerByUser(ctx, { from: weekCounts, to: weekTo }, "worked", {
 				userIds,
 			}),
-			ledgerByUser(ctx, { from: weekFrom, to: weekTo }, "absence", {
+			ledgerByUser(ctx, { from: weekCounts, to: weekTo }, "absence", {
 				userIds,
 			}),
 			// Through today only — the range the verdict is read from, so a day
 			// booked off later in the same week cannot flatter it.
-			ledgerByUser(ctx, { from: weekFrom, to: today }, "worked", {
+			ledgerByUser(ctx, { from: weekCounts, to: today }, "worked", {
 				userIds,
 			}),
-			ledgerByUser(ctx, { from: weekFrom, to: today }, "absence", {
+			ledgerByUser(ctx, { from: weekCounts, to: today }, "absence", {
 				userIds,
 			}),
 			// The whole month, booked days ahead included — for the top figure
 			// and the "to go" line only. The verdict below reads the Tracking
 			// row's own total instead, which already stops at today.
-			ledgerByUser(ctx, monthRange, "worked", { userIds }),
-			ledgerByUser(ctx, monthRange, "absence", { userIds }),
+			ledgerByUser(ctx, { from: monthCounts, to: monthRange.to }, "worked", {
+				userIds,
+			}),
+			ledgerByUser(ctx, { from: monthCounts, to: monthRange.to }, "absence", {
+				userIds,
+			}),
 			// Overtime through today, to show how much of the total is overtime.
-			ledgerByUser(ctx, { from: weekFrom, to: today }, "worked", {
+			ledgerByUser(ctx, { from: weekCounts, to: today }, "worked", {
 				userIds,
 				overtimeOnly: true,
 			}),
-			ledgerByUser(ctx, { from: monthRange.from, to: today }, "worked", {
+			ledgerByUser(ctx, { from: monthCounts, to: today }, "worked", {
 				userIds,
 				overtimeOnly: true,
 			}),
-			firstDayOf(ctx),
 		]);
 
 		// The week has a yardstick whenever the rule applies to the person —
 		// even without a fund set, at 8h a day; an hourly person without an
-		// override has none.
+		// override has none, and nobody has one before the week they start.
 		const weekApplies =
 			me != null &&
-			(!isHourlyMemberType(me.memberType) || me.monthTargetSeconds != null);
+			(!isHourlyMemberType(me.memberType) || me.fundSeconds != null) &&
+			!(firstDay && firstDay > weekTo);
 		const owedFrom = later(weekFrom, firstDay);
 		const weekDays = workingDaysIn(owedFrom, weekTo, holidays);
 		const weekElapsed = workingDaysIn(owedFrom, yesterday, holidays);
@@ -885,7 +906,7 @@ export const complianceService = {
 				targetSeconds: me?.monthTargetSeconds ?? null,
 				targetSoFarSeconds: me?.targetSeconds ?? null,
 				targetThroughTodaySeconds:
-					me?.fundSeconds == null
+					me?.fundSeconds == null || me.monthTargetSeconds == null
 						? null
 						: prorateFund(
 								me.fundSeconds,
@@ -967,7 +988,7 @@ export const complianceService = {
 			ledgerByDay(ctx, { from, to }, "absence", filter),
 		]);
 		const me = report.rows[0];
-		const fund = me?.fundSeconds ?? null;
+		const fund = me?.monthTargetSeconds == null ? null : me.fundSeconds;
 		const owedFrom = later(monthRange.from, me?.owedFrom);
 		let workingSoFar = 0;
 		const days = datesBetween(from, to).map((date) => {
@@ -1006,14 +1027,18 @@ export const complianceService = {
 			{ now: opts.now, onlyUserIds: new Set([ctx.userId]) },
 		);
 		const me = report.rows[0];
-		const fund = me?.fundSeconds ?? null;
+		const fund = me?.monthTargetSeconds == null ? null : me.fundSeconds;
 		const { from, to } = monthBounds(year, month);
 		const range = { from, to: today };
+		const counted = {
+			from: countedFrom(from, today, me?.owedFrom ?? undefined),
+			to: today,
+		};
 		const filter = { userIds: [ctx.userId] };
 		const [holidays, work, off, byProject] = await Promise.all([
 			holidaysService.holidaySetForRange(ctx, from, to),
-			ledgerByDay(ctx, range, "worked", filter),
-			ledgerByDay(ctx, range, "absence", filter),
+			ledgerByDay(ctx, counted, "worked", filter),
+			ledgerByDay(ctx, counted, "absence", filter),
 			ledgerByProject(ctx, range, "project", filter),
 		]);
 		const due = (through: string) =>

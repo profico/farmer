@@ -380,7 +380,8 @@ describe("the gap so far", () => {
 		await joined("2026-08-10");
 		const line = await lineOf(PM, PERSON_B);
 		await joined("2026-01-01");
-		expect(line?.agreedSoFarSeconds).toBe(10 * HOUR);
+		// Their first time is on the 5th: 8 working days are 64 h, x 25%.
+		expect(line?.agreedSoFarSeconds).toBe(16 * HOUR);
 		expect(line?.agreedSeconds).toBe(42 * HOUR);
 	});
 

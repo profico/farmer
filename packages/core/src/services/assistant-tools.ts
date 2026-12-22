@@ -1150,7 +1150,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		kind: "read",
 		readsThirdPartyText: false,
 		description:
-			'The caller\'s own week and month against their target: the target for the period, what they have logged, how much of it is time off, and the verdict (on_track, slightly_behind or behind). targetSoFarHours is the target for the working days BEFORE today, and the verdict compares against it. targetThroughTodayHours is the goal including today, which is what the person should have logged by the end of today. On the first working day of a period targetSoFarHours is 0 and targetThroughTodayHours is one day, so never tell a person that they owe nothing from targetSoFarHours alone. Use this for "am I behind", "how many hours do I still owe" and anything about a full day being short — never work a target out from hours alone, because the target is the month hour fund prorated over working days, minus public holidays and days off. A null target means the person has no target at all (an hourly student or contractor without an override, or an overhead employee), which is not the same as a target of zero.',
+			'The caller\'s own week and month against their target: the target for the period, what they have logged, how much of it is time off, and the verdict (on_track, slightly_behind or behind). targetSoFarHours is the target for the working days BEFORE today, and the verdict compares against it. targetThroughTodayHours is the goal including today, which is what the person should have logged by the end of today. On the first working day of a period targetSoFarHours is 0 and targetThroughTodayHours is one day, so never tell a person that they owe nothing from targetSoFarHours alone. Use this for "am I behind", "how many hours do I still owe" and anything about a full day being short — never work a target out from hours alone, because the target is the month hour fund prorated over working days, minus public holidays and days off, counted from the day the person started. A null target means the person has no target at all (an hourly student or contractor without an override, or an overhead employee), which is not the same as a target of zero.',
 		schema: z.object({}),
 		available: anyone,
 		run: async (ctx) => {
@@ -1190,7 +1190,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "tracking_report",
 		kind: "read",
 		description:
-			"The Tracking report for one month: every person the caller may see, with hours worked, time off, the month target so far, how far ahead or behind they are, and the verdict. Worst first. This is the report a lead acts on, and the same rule the reminders use, so a person it calls behind is a person the system nudges. Leaving out no filter — it always covers exactly the caller's own people: everyone for an Admin, and otherwise themselves, the people on their list and everyone on the projects they manage.",
+			"The Tracking report for one month: every person the caller may see, with hours worked, time off, the month target so far, how far ahead or behind they are, and the verdict. Worst first. This is the report a lead acts on, and the same rule the reminders use, so a person it calls behind is a person the system nudges. Leaving out no filter — it always covers exactly the caller's own people: everyone for an Admin, and otherwise themselves, the people on their list and everyone on the projects they manage. owedFrom is set for a person who started during the month: their hours and targets count from that day.",
 		schema: monthReportInput,
 		available: leadsSomething,
 		run: async (ctx, args) => {
@@ -1213,6 +1213,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 					workedHours: row.workSeconds / 3600,
 					timeOffHours: row.timeOffSeconds / 3600,
 					totalHours: row.totalSeconds / 3600,
+					owedFrom: row.owedFrom,
 					targetSoFarHours: nullableHours(row.targetSeconds),
 					monthTargetHours: nullableHours(row.monthTargetSeconds),
 					deltaHours: nullableHours(row.deltaSeconds),
