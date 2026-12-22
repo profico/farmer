@@ -21,7 +21,7 @@ import "#/components/site/self-hosting.css";
 import { githubLinks, LICENSE_NAME, REPOSITORY } from "#/lib/links.ts";
 
 export const Route = createFileRoute("/self-hosting")({
-	head: () => ({ meta: [{ title: "Self-hosting · Farmer" }] }),
+	head: () => ({ meta: [{ title: "Self-hosting | Farmer" }] }),
 	component: Page,
 });
 

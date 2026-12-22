@@ -47,7 +47,7 @@ function CalendarEventRow({
 				<span className="text-xs text-muted-foreground">
 					{timeKeyInTz(new Date(event.start), timezone)}–
 					{timeKeyInTz(new Date(event.end), timezone)}
-					{event.meetingUrl ? " · has link" : ""}
+					{event.meetingUrl ? ", has link" : ""}
 				</span>
 			</span>
 			{event.meetingUrl && (
@@ -209,7 +209,7 @@ function CommitPickerList({
 								{commit.message.split("\n")[0]}
 							</span>
 							<span className="block truncate text-xs text-muted-foreground">
-								{commit.repoFullName} · {commit.sha.slice(0, 7)}
+								{commit.repoFullName}@{commit.sha.slice(0, 7)}
 							</span>
 						</span>
 					</label>
@@ -295,7 +295,7 @@ function PullRequestPickerList({
 						<span className="min-w-0 flex-1 text-sm">
 							<span className="block truncate">{pr.title}</span>
 							<span className="block truncate text-xs text-muted-foreground">
-								{pr.repoFullName} #{pr.number} · {activitySummary(pr.activity)}
+								{pr.repoFullName} #{pr.number}: {activitySummary(pr.activity)}
 							</span>
 						</span>
 					</label>

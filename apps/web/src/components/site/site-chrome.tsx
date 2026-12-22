@@ -318,7 +318,7 @@ export function SiteFooter({ visitor }: { visitor: SiteVisitor }) {
 				</div>
 			</div>
 			<div className="fm-container fm-footer-base">
-				<span className="fm-mono">© 2026 Profico · {LICENSE_NAME}</span>
+				<span className="fm-mono">© 2026 Profico, {LICENSE_NAME}</span>
 				<span>
 					Free to use, change and self-host. Read{" "}
 					<a

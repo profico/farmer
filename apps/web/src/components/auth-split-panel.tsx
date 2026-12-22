@@ -122,7 +122,7 @@ function DayCard() {
 		<div className="fm-auth-day">
 			<div className="fm-auth-day-head">
 				<MagicWandIcon size={14} weight="duotone" />
-				Wed, Jul 9 · assembled
+				Assembled for Wed, Jul 9
 			</div>
 			{DAY.map((row) => (
 				<div key={row.time} className="fm-auth-day-row">
@@ -130,7 +130,7 @@ function DayCard() {
 					<span className="fm-auth-grow">
 						{row.what}
 						{row.note ? (
-							<span className="fm-auth-ink-mut"> · {row.note}</span>
+							<span className="fm-auth-ink-mut"> ({row.note})</span>
 						) : null}
 					</span>
 					<span className="fm-auth-num">{row.hours}</span>

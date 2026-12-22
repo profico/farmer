@@ -157,7 +157,7 @@ function ApiTokenRowView({ token }: { token: ApiTokenRow }) {
 			}
 			description={
 				<>
-					<span className="font-mono">…{token.hint}</span> ·{" "}
+					<span className="font-mono">…{token.hint}</span>,{" "}
 					{token.organization ? token.organization.name : "All workspaces"}.
 					Made <When date={token.createdAt} />.{" "}
 					{token.lastUsedAt ? (

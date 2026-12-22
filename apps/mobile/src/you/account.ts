@@ -100,7 +100,7 @@ export const scopeLabel = (scope: string): string =>
  *  when it was last used, and when it ends. */
 export const tokenSubtitle = (token: PersonalToken, format: Format): string =>
 	[
-		`…${token.hint} · ${scopeLabel(token.scope)} · ${token.workspace ? token.workspace.name : "All workspaces"}`,
+		`…${token.hint}, ${scopeLabel(token.scope)}, ${token.workspace ? token.workspace.name : "All workspaces"}`,
 		token.lastUsedAt ? `Last used ${format(token.lastUsedAt)}` : "Never used",
 		token.expiresAt
 			? `${token.expired ? "Expired" : "Expires"} ${format(token.expiresAt)}`

@@ -210,7 +210,7 @@ function OverviewStrip({
 				caption={
 					<>
 						{data.entryCount.toLocaleString("hr-HR")}{" "}
-						{data.entryCount === 1 ? "entry" : "entries"} · {data.peopleCount}{" "}
+						{data.entryCount === 1 ? "entry" : "entries"}, {data.peopleCount}{" "}
 						{data.peopleCount === 1 ? "person" : "people"} ever
 					</>
 				}

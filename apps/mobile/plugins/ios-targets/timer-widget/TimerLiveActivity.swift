@@ -30,11 +30,11 @@ private extension TimerAttributes.ContentState {
 }
 
 private extension TimerAttributes {
-  /// "Project · Task", or a plain title for an activity that a
+  /// "Project, Task", or a plain title for an activity that a
   /// push-to-start opened: its labels are sealed, and only the app has them.
   var title: String {
     guard let task else { return "Timer" }
-    return [project ?? "No project", task].joined(separator: " · ")
+    return [project ?? "No project", task].joined(separator: ", ")
   }
 }
 

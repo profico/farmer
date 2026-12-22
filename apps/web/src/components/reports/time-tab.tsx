@@ -73,7 +73,7 @@ import {
 //
 //   row 1  the period — one stepper with the preset inside it — and, at the
 //          right, "Active projects only" and the CSV export;
-//   row 2  where you are — on the report, the Clients · Projects · Team tabs
+//   row 2  where you are — on the report, the Clients, Projects, Team tabs
 //          with the total at the right; in a drill-down, "← Projects", the
 //          thing you opened as the title, and any extra narrowing a link
 //          still carries as chips — followed by the table.
@@ -906,7 +906,7 @@ function DrillHeader({
 						{title.label}
 						{title.hint && (
 							<span className="font-normal text-muted-foreground">
-								· {title.hint}
+								{title.hint}
 							</span>
 						)}
 					</>

@@ -465,7 +465,7 @@ function FileEntriesDialog({
 							<span className="text-xs text-muted-foreground">
 								{selectedIds.size === 0
 									? "Nothing selected"
-									: `${selectedIds.size} selected · ${formatHoursShort(selectedSeconds)}`}
+									: `${selectedIds.size} selected, ${formatHoursShort(selectedSeconds)}`}
 							</span>
 							<Button
 								disabled={selectedIds.size === 0 || !projectId || busy}
@@ -554,11 +554,11 @@ function UnfiledGroupRow({
 						</span>
 						<span className="block text-sm text-muted-foreground">
 							{group.taskName}
-							{" · "}
+							{", "}
 							{isRecurring ? (
 								<>
 									{group.entries.length} occurrences
-									{" · "}
+									{", "}
 									<button
 										type="button"
 										className="cursor-pointer underline underline-offset-3 hover:text-foreground"

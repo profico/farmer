@@ -95,7 +95,7 @@ export function MonthProjects({
 	);
 }
 
-/** "42,50 short of the 58,50 due before today · 50% share". Before today:
+/** "42,50 short of the 58,50 due before today, 50% share". Before today:
  *  the gap counts the working days that are over, not today. */
 function ShareGapCaption({ gap }: { gap: MonthProjectGap | undefined }) {
 	if (!gap) return null;
@@ -105,7 +105,7 @@ function ShareGapCaption({ gap }: { gap: MonthProjectGap | undefined }) {
 				{formatReportHours(gap.gapSeconds)} short
 			</span>{" "}
 			of the {formatReportHours(gap.agreedSoFarSeconds)} due before today
-			{gap.sharePct != null && ` · ${gap.sharePct}% share`}
+			{gap.sharePct != null && `, ${gap.sharePct}% share`}
 		</p>
 	);
 }

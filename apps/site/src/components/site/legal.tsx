@@ -753,7 +753,7 @@ export function LegalDocument({ doc }: { doc: LegalDocKey }) {
 				</div>
 				<h1 className="fm-h1">{d.title}</h1>
 				<p className="fm-mono fm-faint" style={{ margin: 0, fontSize: 13 }}>
-					Last updated {d.updated} · Version {d.version}
+					Last updated {d.updated}, version {d.version}
 				</p>
 			</section>
 			<section className="fm-container fm-container-md fm-legal-body">

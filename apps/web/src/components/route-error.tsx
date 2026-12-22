@@ -31,7 +31,7 @@ import {
 const makeErrorRef = () => {
 	const stamp = new Date().toISOString().replace("T", " ").slice(0, 16);
 	const id = Math.random().toString(36).slice(2, 10);
-	return `${id} · ${stamp} UTC`;
+	return `${id}, ${stamp} UTC`;
 };
 
 /**

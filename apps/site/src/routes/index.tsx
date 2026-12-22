@@ -6,7 +6,7 @@ import { webChanges } from "#/lib/releases.ts";
 
 export const Route = createFileRoute("/")({
 	head: () => ({
-		meta: [{ title: "Farmer · Time tracking that fills itself in" }],
+		meta: [{ title: "Farmer | Time tracking that fills itself in" }],
 	}),
 	component: Home,
 });

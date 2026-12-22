@@ -60,7 +60,7 @@ export const activitySummary = (
 	events: readonly { kind: string; reviewState: string | null }[],
 ) =>
 	[...new Set(events.map((e) => activityLabel(e.kind, e.reviewState)))].join(
-		" · ",
+		", ",
 	);
 
 export type PullRequestGroup = {

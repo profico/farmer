@@ -188,7 +188,7 @@ const TAB_WORDING = new Map(
 
 export type ToolDetail = {
 	/** The person the step was about. Rendered as a face and a name, because a
-	 *  column of six "Read the report's entries · 9 Sep – 11 Sep" is six reads
+	 *  column of six "Read the report's entries, 9 Sep – 11 Sep" is six reads
 	 *  of six different people and says so nowhere. */
 	person: { userId: string; name: string } | null;
 	/** Everything else, already worded: a scope, then a range or a day. */
@@ -223,7 +223,7 @@ export const toolDetail = (
 				}
 			: null;
 
-	// Widest scope first, so "Northwind · Atlas Platform" reads the way it is
+	// Widest scope first, so "Northwind, Atlas Platform" reads the way it is
 	// said. At most one of these is set on a real call, but a model may send
 	// several and all of them are then true of the step.
 	const parts = [
@@ -241,7 +241,7 @@ export const toolDetail = (
 	}
 
 	if (!person && parts.length === 0) return EMPTY_DETAIL;
-	return { person, text: parts.length > 0 ? parts.join(" · ") : null };
+	return { person, text: parts.length > 0 ? parts.join(", ") : null };
 };
 
 /** The period a call covers, as one phrase. */

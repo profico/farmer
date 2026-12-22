@@ -235,7 +235,7 @@ function projectEntries(
 			label: p.name,
 			detail: [p.client?.name, archived ? "archived" : null]
 				.filter(Boolean)
-				.join(" · "),
+				.join(", "),
 			hint: p.code,
 			drill: { id: p.id, name: p.name },
 			icon,

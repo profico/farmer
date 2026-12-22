@@ -4,7 +4,7 @@ import { LegalDocument } from "#/components/site/legal.tsx";
 import { SitePage } from "#/components/site/site-chrome.tsx";
 
 export const Route = createFileRoute("/privacy")({
-	head: () => ({ meta: [{ title: "Privacy · Farmer" }] }),
+	head: () => ({ meta: [{ title: "Privacy | Farmer" }] }),
 	component: Page,
 });
 

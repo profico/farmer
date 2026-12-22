@@ -92,7 +92,7 @@ describe("hasCount and linkedCountTitle", () => {
 describe("calendarMarkTitle", () => {
 	test("names the start when it is known", () => {
 		expect(calendarMarkTitle("Tue 15 Sep", "09:30")).toBe(
-			"From Google Calendar · Tue 15 Sep at 09:30",
+			"From Google Calendar, Tue 15 Sep at 09:30",
 		);
 		expect(calendarMarkTitle("Tue 15 Sep", null)).toBe("From Google Calendar");
 	});

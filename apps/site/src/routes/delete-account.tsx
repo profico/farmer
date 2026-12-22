@@ -4,7 +4,7 @@ import { LegalDocument } from "#/components/site/legal.tsx";
 import { SitePage } from "#/components/site/site-chrome.tsx";
 
 export const Route = createFileRoute("/delete-account")({
-	head: () => ({ meta: [{ title: "Delete your account · Farmer" }] }),
+	head: () => ({ meta: [{ title: "Delete your account | Farmer" }] }),
 	component: Page,
 });
 

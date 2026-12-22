@@ -92,6 +92,6 @@ describe("timer card view", () => {
 
 	test("task line", () => {
 		expect(taskLine("Dev", null)).toBe("Dev");
-		expect(taskLine("Dev", "5 Oct")).toBe("Dev · adds to 5 Oct");
+		expect(taskLine("Dev", "5 Oct")).toBe("Dev, adds to 5 Oct");
 	});
 });

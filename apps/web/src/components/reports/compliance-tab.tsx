@@ -178,7 +178,7 @@ const pingSummary = (r: { sent: number; skipped: number; failed: number }) =>
 		r.failed > 0 && `${r.failed} could not be reached`,
 	]
 		.filter(Boolean)
-		.join(" · ");
+		.join(", ");
 
 // Pings everyone who is behind in one go, after a confirmation. The box adds
 // the slightly behind; it starts ticked when nobody is plain behind.
@@ -368,7 +368,7 @@ export function ComplianceTab({
 						{data.workingDaysElapsed} of {data.workingDaysInMonth} working days
 						{data.complete
 							? ""
-							: ` before today · as of ${formatDateKeyLong(data.asOf)}`}
+							: ` before today, as of ${formatDateKeyLong(data.asOf)}`}
 					</div>
 				</div>
 				<div>

@@ -77,7 +77,7 @@ export const periodLabel = (
 	return `${unit === "week" ? "Week of " : ""}${fmtDay(dayMs(start))}`;
 };
 
-/** "X h left · runs out about D", "X h left · on pace to finish under" or
+/** "X h left, runs out about D", "X h left, on pace to finish under" or
  *  "X h over". Only a plain "X h left" when there is no rate or no time left. */
 export const forecastCaption = (
 	usage: BudgetLike,
@@ -89,8 +89,8 @@ export const forecastCaption = (
 	const f = forecastOf(usage, s);
 	if (used <= 0 || !f || f.daysLeft <= 0) return plain;
 	return f.outDays <= f.daysLeft
-		? `${plain} · runs out about ${fmtDay(dayMs(s.today) + f.outDays * DAY_MS)}`
-		: `${plain} · on pace to finish under`;
+		? `${plain}, runs out about ${fmtDay(dayMs(s.today) + f.outDays * DAY_MS)}`
+		: `${plain}, on pace to finish under`;
 };
 
 /** Points for the cumulative line, its area and the dashed forecast. */

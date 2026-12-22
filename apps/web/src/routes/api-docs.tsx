@@ -8,7 +8,7 @@ const ApiReference = lazy(() => import("#/components/site/api-reference.tsx"));
 
 export const Route = createFileRoute("/api-docs")({
 	loader: loadSiteVisitor,
-	head: () => ({ meta: [{ title: "API · Farmer" }] }),
+	head: () => ({ meta: [{ title: "API | Farmer" }] }),
 	component: Page,
 });
 

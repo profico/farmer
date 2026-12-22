@@ -39,7 +39,7 @@ function calendarLabel(diff: CalendarDiff) {
 	if (diff.date) parts.push(formatDateKeyShort(diff.date));
 	if (diff.durationSeconds != null)
 		parts.push(formatClock(diff.durationSeconds));
-	return parts.join(" · ");
+	return parts.join(", ");
 }
 
 /** Where this entry came from. Google's own mark, so a synced meeting is told
@@ -99,12 +99,12 @@ export function CalendarDiffPill({
 				<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
 					<dt className="text-muted-foreground">Calendar</dt>
 					<dd>
-						{formatDateKeyShort(diff.date ?? entry.date)} ·{" "}
+						{formatDateKeyShort(diff.date ?? entry.date)},{" "}
 						{formatClock(diff.durationSeconds ?? entry.durationSeconds)}
 					</dd>
 					<dt className="text-muted-foreground">Your entry</dt>
 					<dd>
-						{formatDateKeyShort(entry.date)} ·{" "}
+						{formatDateKeyShort(entry.date)},{" "}
 						{formatClock(entry.durationSeconds)}
 					</dd>
 				</dl>

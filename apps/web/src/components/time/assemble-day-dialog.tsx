@@ -256,7 +256,7 @@ export function AssembleDayDialog({
 						{formatDateKeyLong(date)}
 						{assembly && (
 							<>
-								{" · "}
+								{": "}
 								{formatHoursShort(assembly.loggedSeconds)} logged of{" "}
 								{formatHoursShort(assembly.targetSeconds)} target
 							</>
@@ -315,7 +315,7 @@ export function AssembleDayDialog({
 										</span>
 										<span className="block text-xs text-muted-foreground">
 											{s.fillsDay
-												? `Fills the rest of the day · ~${formatHoursShort(s.durationSeconds)}`
+												? `Fills the rest of the day (~${formatHoursShort(s.durationSeconds)})`
 												: formatHoursShort(s.durationSeconds)}
 										</span>
 										{/* The evidence, on its own line under the figures rather

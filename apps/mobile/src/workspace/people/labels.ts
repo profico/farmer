@@ -14,12 +14,12 @@ export const MEMBER_TYPES = [
 export type MemberType = (typeof MEMBER_TYPES)[number];
 
 export const MEMBER_TYPE_LABELS = {
-	employee_billable: "Employee · Billable",
-	employee_overhead: "Employee · Overhead",
-	student_full_time: "Student · Full-time",
-	student_hourly: "Student · Hourly",
-	contractor_full_time: "Contractor · Full-time",
-	contractor_hourly: "Contractor · Hourly",
+	employee_billable: "Employee (billable)",
+	employee_overhead: "Employee (overhead)",
+	student_full_time: "Student (full-time)",
+	student_hourly: "Student (hourly)",
+	contractor_full_time: "Contractor (full-time)",
+	contractor_hourly: "Contractor (hourly)",
 } satisfies { [type in MemberType]: string };
 
 export const MEMBER_TYPE_OPTIONS = MEMBER_TYPES.map((value) => ({

@@ -17,7 +17,7 @@ describe("GitHub on an entry", () => {
 				{ kind: "reviewed", reviewState: "approved" },
 				{ kind: "reviewed", reviewState: "approved" },
 			]),
-		).toBe("Opened · Reviewed (approved)");
+		).toBe("Opened, Reviewed (approved)");
 	});
 
 	test("groups the attached events by pull request", () => {

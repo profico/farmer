@@ -7,7 +7,7 @@ import "#/components/site/about.css";
 import { githubLinks, LICENSE_NAME, REPOSITORY } from "#/lib/links.ts";
 
 export const Route = createFileRoute("/about")({
-	head: () => ({ meta: [{ title: "About · Farmer" }] }),
+	head: () => ({ meta: [{ title: "About | Farmer" }] }),
 	component: About,
 });
 

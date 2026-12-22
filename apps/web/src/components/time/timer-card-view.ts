@@ -77,4 +77,4 @@ export const taskLine = (
 	taskName: string,
 	entryDateLabel: string | null,
 ): string =>
-	entryDateLabel ? `${taskName} · adds to ${entryDateLabel}` : taskName;
+	entryDateLabel ? `${taskName}, adds to ${entryDateLabel}` : taskName;

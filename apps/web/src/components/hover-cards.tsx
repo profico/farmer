@@ -116,7 +116,7 @@ function Availability({ card }: { card: PersonCard }) {
 		return (
 			<Status tone="away">
 				Off until {formatDayKey(now.to, { year: false })}
-				{now.type && ` · ${now.type}`}
+				{now.type && ` (${now.type})`}
 			</Status>
 		);
 	}
@@ -195,7 +195,7 @@ function ProjectCardBody({ project }: { project: ProjectHead }) {
 				<CardTitle
 					title={project.name}
 					subtitle={
-						[project.code, project.clientName].filter(Boolean).join(" · ") ||
+						[project.code, project.clientName].filter(Boolean).join(", ") ||
 						undefined
 					}
 				/>
@@ -228,7 +228,7 @@ function BudgetSection({ usage }: { usage: BudgetUsage }) {
 		<div className="space-y-2 border-t border-line2 px-4 py-3 text-sm">
 			<div className="flex items-center justify-between gap-4">
 				<span className="eyebrow truncate text-muted-foreground">
-					Budget · {budgetWindowLabel(usage)}
+					Budget, {budgetWindowLabel(usage)}
 				</span>
 				<span className={cn("shrink-0 text-xs", TEXT[tone])}>
 					{TONE_WORD[tone]}
@@ -264,7 +264,7 @@ function TeamSection({ team }: { team: NonNullable<ProjectCard["team"]> }) {
 	const nameOf = (userId: string) => names?.get(userId) ?? "";
 	const pms = team.filter((m) => m.role === "pm");
 	return (
-		<CardSection label={`Team · ${team.length}`}>
+		<CardSection label={`Team (${team.length})`}>
 			<div className="flex items-center">
 				{team.slice(0, TEAM_FACES).map((m) => (
 					<PersonAvatar

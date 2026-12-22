@@ -123,7 +123,7 @@ object TimerNotifier {
     val builder = Notification.Builder(context, CHANNEL_ID)
       .setSmallIcon(icon)
       .setContentTitle(snapshot.title)
-      .setContentText(snapshot.notice ?: "$stateLine · ${snapshot.text}")
+      .setContentText(snapshot.notice ?: "$stateLine, ${snapshot.text}")
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_STOPWATCH)

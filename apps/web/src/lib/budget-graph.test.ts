@@ -37,13 +37,13 @@ describe("forecastCaption", () => {
 	test("names the day the hours run out", () => {
 		// 8 h in 4 days: 12 h left lasts 6 more days.
 		expect(forecastCaption(usage(8, 20), series)).toBe(
-			"12,00 h left · runs out about 10 Aug",
+			"12,00 h left, runs out about 10 Aug",
 		);
 	});
 
 	test("says the pace finishes under the budget", () => {
 		expect(forecastCaption(usage(8, 100), series)).toBe(
-			"92,00 h left · on pace to finish under",
+			"92,00 h left, on pace to finish under",
 		);
 	});
 
@@ -72,7 +72,7 @@ describe("a period that is not over", () => {
 	test("counts the current week by the days that have passed", () => {
 		// 2 h a day: 16 h left run out on 12 Aug, not after the window.
 		expect(forecastCaption(usage(4, 20), weekly)).toBe(
-			"16,00 h left · runs out about 12 Aug",
+			"16,00 h left, runs out about 12 Aug",
 		);
 		expect(elapsedShare(weekly)).toBeCloseTo(2 / 7);
 	});
@@ -125,7 +125,7 @@ describe("a yearly window with a mid-month anniversary", () => {
 	test("forecasts in days, not in periods", () => {
 		// 10 h in the 17 days to 31 Mar: 90 h last 153 more days.
 		expect(forecastCaption(usage(10, 100), yearly("2026-03-31"))).toBe(
-			"90,00 h left · runs out about 31 Aug",
+			"90,00 h left, runs out about 31 Aug",
 		);
 	});
 

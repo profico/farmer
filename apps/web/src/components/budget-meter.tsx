@@ -189,7 +189,7 @@ export function BudgetCard({
 		// The stats band below draws the line between the two bands.
 		<StatTiles columns={cells === 3 ? 3 : 2} className="border-b-0">
 			<StatTile
-				label={`Budget · ${budgetWindowLabel(usage)}`}
+				label={`Budget, ${budgetWindowLabel(usage)}`}
 				aside={
 					<span
 						className={cn(
@@ -234,7 +234,7 @@ export function BudgetCard({
 					}
 					caption={
 						series
-							? `${pace.timePct}% of the time has passed · bars are hours per ${series.unit}`
+							? `${pace.timePct}% of the time has passed. Bars are hours per ${series.unit}`
 							: `${pace.timePct}% of the time has passed`
 					}
 					percent={pace.timePct}
