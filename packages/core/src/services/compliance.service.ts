@@ -307,9 +307,10 @@ export const expectedFiguresByUser = async (
 	const days = workingDaysOf(today, from, to, holidays);
 	const through = monthProgress(today, to).elapsedThrough;
 	// A day before the person started is not owed, so its absence takes nothing off.
-	const lateStarters = userIds.filter(
-		(id) => (firstDays.get(id) ?? from) > from,
-	);
+	const lateStarters = userIds.filter((id) => {
+		const firstDay = firstDays.get(id) ?? from;
+		return firstDay > from && firstDay <= through;
+	});
 	const sinceStart = new Map(
 		await Promise.all(
 			lateStarters.map(async (userId): Promise<[string, number]> => [
