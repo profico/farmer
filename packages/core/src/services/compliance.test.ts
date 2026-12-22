@@ -1076,7 +1076,7 @@ describe("my days", () => {
 		await logEntry(DILIGENT, "2026-04-01", devTaskId, 8 * H);
 		const ctx = ctxOf(DILIGENT);
 		const both = await complianceService.myTargetsWithDays(ctx, AT);
-		const { dayRows, firstDay: _, ...targets } = both;
+		const { dayRows, firstDay: _, daySecondsByMonth: _m, ...targets } = both;
 		expect(targets).toEqual(await complianceService.myTargets(ctx, AT));
 		expect(dayRows).toEqual((await complianceService.myDays(ctx, AT)).days);
 	});

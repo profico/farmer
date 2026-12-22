@@ -494,6 +494,8 @@ export type MyTargetsWithDays = MyTargets & {
 	dayRows: MyDays["days"];
 	/** No day before this one is short: the person had not started. */
 	firstDay?: string;
+	/** `myDaySeconds` for the months of this week. */
+	daySecondsByMonth: Map<string, number | null>;
 };
 
 type MyOpts = Pick<ComplianceOpts, "now"> & { report?: TrackingReport };
@@ -800,7 +802,11 @@ export const complianceService = {
 			complianceService.myDays(ctx, shared),
 			firstDayOf(ctx),
 		]);
-		return { ...targets, dayRows: days.days, firstDay };
+		const { from, to } = targets.week;
+		const daySecondsByMonth = await complianceService.myDaySeconds(ctx, [
+			...new Set([from.slice(0, 7), to.slice(0, 7)]),
+		]);
+		return { ...targets, dayRows: days.days, firstDay, daySecondsByMonth };
 	},
 
 	/** The caller's week and month day by day, for the graphs under the

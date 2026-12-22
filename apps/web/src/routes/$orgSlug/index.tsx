@@ -136,6 +136,7 @@ function OrgHome() {
 		weekStartsOn: organization.weekStartsOn,
 		today,
 		daySeconds: targets.daySeconds,
+		daySecondsByMonth: targets.daySecondsByMonth,
 		tolerancePct: targets.tolerancePct,
 		firstDay: targets.firstDay,
 		holidays,

@@ -135,6 +135,7 @@ function targetGraph(
 			daySeconds={data.daySeconds}
 			tolerancePct={data.tolerancePct}
 			firstDay={data.firstDay}
+			daySecondsByMonth={data.daySecondsByMonth}
 		/>
 	);
 }

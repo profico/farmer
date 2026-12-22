@@ -74,19 +74,20 @@ export const weekDayMarks = ({
 	/** Days before this one are not judged: the person had not started. */
 	firstDay?: string;
 }): Map<string, DayMark> => {
-	const loggedSoFar = dates
-		.filter((date) => date <= today)
-		.reduce((sum, date) => sum + (secondsByDay.get(date) ?? 0), 0);
-	const judged = dates.flatMap((date) => {
+	// Hours on a day that is not owed at all must not cover a short one.
+	const owed = dates.flatMap((date) => {
 		const seconds = dayWorth({ daySeconds, daySecondsByMonth }, date);
-		return date <= today &&
-			(!firstDay || date >= firstDay) &&
-			isWeekday(date) &&
-			!holidays.has(date) &&
-			seconds != null
+		return date <= today && (!firstDay || date >= firstDay) && seconds != null
 			? [{ date, seconds }]
 			: [];
 	});
+	const loggedSoFar = owed.reduce(
+		(sum, { date }) => sum + (secondsByDay.get(date) ?? 0),
+		0,
+	);
+	const judged = owed.filter(
+		({ date }) => isWeekday(date) && !holidays.has(date),
+	);
 	const pastTarget = judged
 		.filter((day) => day.date < today)
 		.reduce((sum, day) => sum + day.seconds, 0);

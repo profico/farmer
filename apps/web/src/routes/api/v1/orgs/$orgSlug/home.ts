@@ -51,18 +51,23 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 						addDaysToKey(from, day),
 					);
 
-					const [entries, holidays, targets, firstDay, todo] =
-						await Promise.all([
-							timeEntriesService.listRange(
-								ctx,
-								{ from, to },
-								{ persist: false },
-							),
-							holidaysService.holidaySetForRange(ctx, from, to),
-							complianceService.myTargets(ctx),
-							firstDayOf(ctx),
-							todoService.mine(ctx),
-						]);
+					const [
+						entries,
+						holidays,
+						targets,
+						firstDay,
+						daySecondsByMonth,
+						todo,
+					] = await Promise.all([
+						timeEntriesService.listRange(ctx, { from, to }, { persist: false }),
+						holidaysService.holidaySetForRange(ctx, from, to),
+						complianceService.myTargets(ctx),
+						firstDayOf(ctx),
+						complianceService.myDaySeconds(ctx, [
+							...new Set(dates.map((date) => date.slice(0, 7))),
+						]),
+						todoService.mine(ctx),
+					]);
 					const secondsByDay = new Map<string, number>();
 					for (const entry of entries) {
 						secondsByDay.set(
@@ -76,6 +81,7 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/home")({
 						holidays,
 						today,
 						daySeconds: targets.daySeconds,
+						daySecondsByMonth,
 						tolerancePct: targets.tolerancePct,
 						firstDay,
 					});

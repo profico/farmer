@@ -164,4 +164,31 @@ describe("shortSecondsByDay", () => {
 	test("the days before the first day do not count", () => {
 		expect(shortFor([0, 0, 8, 6, 8], 8 * H, WED)).toEqual({ [THU]: 2 * H });
 	});
+
+	test("hours before the first day do not cover a short day", () => {
+		expect(shortFor([8, 8, 8, 6, 8], 8 * H, WED)).toEqual({ [THU]: 2 * H });
+	});
+
+	test("each day is held to the worth of its own month", () => {
+		// The week runs from Monday 28 September to Sunday 4 October.
+		const dates = ["28", "29", "30"]
+			.map((day) => `2026-09-${day}`)
+			.concat(["01", "02", "03", "04"].map((day) => `2026-10-${day}`));
+		const shortWith = (september: number | null, hours: number[]) =>
+			Object.fromEntries(
+				shortSecondsByDay({
+					dates,
+					secondsByDay: new Map(
+						dates.map((date, i) => [date, (hours[i] ?? 0) * H]),
+					),
+					holidays: new Set(),
+					today: "2026-10-05",
+					daySeconds: 8 * H,
+					daySecondsByMonth: new Map([["2026-09", september]]),
+				}),
+			);
+		expect(shortWith(4 * H, [4, 4, 4, 8, 6])).toEqual({ "2026-10-02": 2 * H });
+		// Hours of a month with no target do not cover a day of the next one.
+		expect(shortWith(null, [8, 8, 8, 8, 6])).toEqual({ "2026-10-02": 2 * H });
+	});
 });

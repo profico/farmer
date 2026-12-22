@@ -60,6 +60,7 @@ export function buildWeekChart({
 	weekStartsOn,
 	today,
 	daySeconds,
+	daySecondsByMonth,
 	tolerancePct,
 	firstDay,
 	holidays,
@@ -69,6 +70,7 @@ export function buildWeekChart({
 	weekStartsOn: WeekStartsOn;
 	today: string;
 	daySeconds: number;
+	daySecondsByMonth?: ReadonlyMap<string, number | null>;
 	tolerancePct?: number;
 	firstDay?: string;
 	holidays: ReadonlyMap<string, string>;
@@ -99,6 +101,7 @@ export function buildWeekChart({
 					holidays,
 					today,
 					daySeconds,
+					daySecondsByMonth,
 					tolerancePct,
 					firstDay,
 				})
