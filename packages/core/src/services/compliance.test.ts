@@ -1174,7 +1174,8 @@ describe("a person who starts in the month", () => {
 			targetSeconds: 16 * H,
 			status: "behind",
 		});
-		const mine = await complianceService.myTargets(ctxOf(DILIGENT), AT);
+		const mine = await complianceService.myTargetsWithDays(ctxOf(DILIGENT), AT);
+		expect(mine.dayRows.every((d) => d.loggedSeconds === 0)).toBe(true);
 		expect(mine.week).toMatchObject({ totalSeconds: 0, status: "behind" });
 		expect(mine.month).toMatchObject({ totalSeconds: 0, status: "behind" });
 		const pace = await complianceService.myMonthPace(ctxOf(DILIGENT), AT);

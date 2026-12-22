@@ -990,6 +990,7 @@ export const complianceService = {
 		const me = report.rows[0];
 		const fund = me?.monthTargetSeconds == null ? null : me.fundSeconds;
 		const owedFrom = later(monthRange.from, me?.owedFrom);
+		const counted = countedFrom("", today, me?.owedFrom ?? undefined);
 		let workingSoFar = 0;
 		const days = datesBetween(from, to).map((date) => {
 			const workingDay = workingDaysIn(date, date, holidays) > 0;
@@ -999,7 +1000,8 @@ export const complianceService = {
 			return {
 				date,
 				workingDay,
-				loggedSeconds: (work.get(date) ?? 0) + (off.get(date) ?? 0),
+				loggedSeconds:
+					date < counted ? 0 : (work.get(date) ?? 0) + (off.get(date) ?? 0),
 				monthDueSeconds:
 					fund == null
 						? null
