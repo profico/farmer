@@ -116,10 +116,17 @@ export function DayView({
 					workingHours: workingHours.data,
 					holidays: holidays ?? new Map(),
 					fallbackSeconds: tracking.data.daySeconds,
+					firstDay: tracking.data.firstDay,
 				})
 			: undefined;
 	const marks = targets
-		? weekDayMarks({ dates: days, secondsByDay: totals, targets, today })
+		? weekDayMarks({
+				dates: days,
+				secondsByDay: totals,
+				targets,
+				today,
+				tolerancePct: tracking.data?.tolerancePct,
+			})
 		: undefined;
 	const holiday = holidays?.get(selected);
 	const timerFree = timer.isSuccess && timer.data.timer === null;

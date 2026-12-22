@@ -214,6 +214,8 @@ export const trackingSchema = z.object({
 	today: dayKey,
 	daySeconds: z.number(),
 	tolerancePct: z.number(),
+	/** No day before this one is owed. An older server does not send it. */
+	firstDay: dayKey.nullish(),
 	week: periodSchema,
 	month: periodSchema,
 });

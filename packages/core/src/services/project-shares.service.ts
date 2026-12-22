@@ -487,10 +487,11 @@ export const projectSharesService = {
 	},
 
 	/** The gap of each active project with shares, this month: the whole team
-	 *  for a PM, the caller's own line for anyone else. Feeds the Projects list. */
+	 *  for a PM, the caller's own line for anyone else. Feeds the Projects list.
+	 *  `othersOnly` leaves the caller out. */
 	gapsByProject: async (
 		ctx: Ctx,
-		opts: { now?: Date } = {},
+		opts: { now?: Date; othersOnly?: boolean } = {},
 	): Promise<
 		{ projectId: string; people: number; gapSeconds: number; own: boolean }[]
 	> => {
@@ -505,6 +506,7 @@ export const projectSharesService = {
 			const own = !access.canManageProject(projectId);
 			const short = (lines.get(projectId) ?? []).flatMap((line) => {
 				if (own && line.userId !== ctx.userId) return [];
+				if (opts.othersOnly && line.userId === ctx.userId) return [];
 				const gap = shareGapSeconds(line);
 				return gap == null ? [] : [gap];
 			});

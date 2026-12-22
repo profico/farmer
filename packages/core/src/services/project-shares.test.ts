@@ -17,6 +17,7 @@ import {
 	timeEntry,
 } from "../db/schema/domain";
 import { projectBudgetAlert } from "../db/schema/notifications";
+import { memberProfile } from "../db/schema/people";
 import { monthlyHourFund } from "../db/schema/settings";
 import { runBudgetAlertsOnce } from "../jobs/budget-alerts";
 import { shareGapSeconds } from "../lib/share-gap";
@@ -130,7 +131,7 @@ beforeAll(async () => {
 			organizationId: ORG,
 			userId,
 			role: userId === ADMIN ? "admin" : "member",
-			createdAt: new Date(),
+			createdAt: new Date("2026-01-01T00:00:00.000Z"),
 		})),
 	);
 	const [c] = await db
@@ -334,6 +335,16 @@ describe("the gap so far", () => {
 		expect(b.trackedSoFarSeconds).toBe(7 * HOUR);
 		expect(b.agreedSoFarSeconds).toBe(20 * HOUR);
 		expect(shareGapSeconds(b)).toBe(13 * HOUR);
+	});
+
+	test("the days before the start date are not owed", async () => {
+		await db.insert(memberProfile).values({
+			organizationId: ORG,
+			userId: PERSON_B,
+			startDate: AUG.replace("-01", "-31"),
+		});
+		expect((await lineOf(PM, PERSON_B))?.agreedSoFarSeconds).toBe(0);
+		await db.delete(memberProfile).where(eq(memberProfile.userId, PERSON_B));
 	});
 
 	test("a month that has not started has no gap", async () => {

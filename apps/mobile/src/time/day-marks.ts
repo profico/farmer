@@ -31,15 +31,18 @@ export const dayTargets = ({
 	workingHours,
 	holidays,
 	fallbackSeconds,
+	firstDay,
 }: {
 	dates: readonly string[];
 	workingHours: readonly WorkingHoursDay[] | undefined;
 	holidays: { has: (key: string) => boolean };
 	fallbackSeconds: number;
+	/** A day before this one has no target: the person had not started. */
+	firstDay?: string | null;
 }): Map<string, number> =>
 	new Map(
 		dates.map((date) => {
-			if (holidays.has(date)) return [date, 0];
+			if (holidays.has(date) || (firstDay && date < firstDay)) return [date, 0];
 			const weekday = weekdayOf(date);
 			if (!workingHours) {
 				return [date, weekday === 0 || weekday === 6 ? 0 : fallbackSeconds];
@@ -61,6 +64,7 @@ export const weekDayMarks = ({
 	secondsByDay,
 	targets,
 	today,
+	tolerancePct = 0,
 }: {
 	dates: readonly string[];
 	/** Everything logged on each day: work, breaks and time off. */
@@ -68,6 +72,8 @@ export const weekDayMarks = ({
 	/** The target of each day (`dayTargets`). */
 	targets: ReadonlyMap<string, number>;
 	today: string;
+	/** A day that misses no more than this share is `done`. */
+	tolerancePct?: number;
 }): Map<string, DayMark> => {
 	const targetOf = (date: string) => targets.get(date) ?? 0;
 	const loggedSoFar = dates
@@ -84,7 +90,7 @@ export const weekDayMarks = ({
 		const target = date === today ? todayTarget : pastTarget;
 		marks.set(
 			date,
-			(secondsByDay.get(date) ?? 0) >= targetOf(date)
+			(secondsByDay.get(date) ?? 0) >= targetOf(date) * (1 - tolerancePct / 100)
 				? "done"
 				: loggedSoFar >= target
 					? "covered"

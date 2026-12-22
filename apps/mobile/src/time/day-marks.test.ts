@@ -48,6 +48,31 @@ describe("weekDayMarks", () => {
 		]);
 	});
 
+	test("a day within the tolerance is done", () => {
+		const marks = weekDayMarks({
+			dates: WEEK,
+			secondsByDay: new Map([[WEEK[0] ?? "", 7.75 * H]]),
+			targets: new Map([[WEEK[0] ?? "", 8 * H]]),
+			today: SAT,
+			tolerancePct: 5,
+		});
+		expect([...marks.values()]).toEqual(["done"]);
+	});
+
+	test("a day before the first day has no target", () => {
+		const targets = dayTargets({
+			dates: WEEK,
+			workingHours: undefined,
+			holidays: new Set(),
+			fallbackSeconds: 8 * H,
+			firstDay: WEEK[1],
+		});
+		expect(WEEK.slice(0, 2).map((date) => targets.get(date))).toEqual([
+			0,
+			8 * H,
+		]);
+	});
+
 	test("today stays short for someone exactly on target until they log it", () => {
 		expect(marksFor([8, 8, 8, 0], THU)).toEqual([
 			"done",

@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import {
+	getMyDaySeconds,
 	getMyMonthPace,
 	getMyTargets,
 	getPingStates,
@@ -46,6 +47,13 @@ export const myTargetsQuery = (org: string, today: string) =>
 	queryOptions({
 		queryKey: [...queryKeys(org).timeEntries, "my-targets", today],
 		queryFn: () => getMyTargets(),
+	});
+
+/** The worth of a day in each `yyyy-MM` of `months`. */
+export const myDaySecondsQuery = (org: string, months: string[]) =>
+	queryOptions({
+		queryKey: [...queryKeys(org).timeEntries, "my-day-seconds", months],
+		queryFn: () => getMyDaySeconds({ data: { months } }),
 	});
 
 // The month tile's pace line and the projects list beside it. Under the same

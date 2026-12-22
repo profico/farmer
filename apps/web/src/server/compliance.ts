@@ -4,6 +4,7 @@ import {
 	pingPersonInput,
 } from "@farmer/core/schema";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { orgMiddleware } from "./auth";
 
@@ -29,6 +30,19 @@ export const getMyTargets = createServerFn({ method: "GET" })
 	.handler(async ({ context }) => {
 		const { complianceService } = await import("@farmer/core/services");
 		return complianceService.myTargetsWithDays(context.ctx);
+	});
+
+// What a working day of each month is worth for the caller. Their own figure.
+export const getMyDaySeconds = createServerFn({ method: "GET" })
+	.middleware([orgMiddleware])
+	.validator(
+		z.object({
+			months: z.array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)).max(3),
+		}),
+	)
+	.handler(async ({ context, data }) => {
+		const { complianceService } = await import("@farmer/core/services");
+		return complianceService.myDaySeconds(context.ctx, data.months);
 	});
 
 // The caller's month as pace against the fund, plus their hours by project,

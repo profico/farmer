@@ -21,6 +21,7 @@ export const weekDrawing = (
 	today: string,
 	daySeconds: number,
 	tolerancePct?: number,
+	firstDay?: string,
 ) => {
 	const n = days.length;
 	// A day's worth of 0 h leaves nothing to scale by: no graph.
@@ -34,6 +35,7 @@ export const weekDrawing = (
 		today,
 		daySeconds,
 		tolerancePct,
+		firstDay,
 	});
 	const top = Math.max(daySeconds, ...days.map((d) => d.loggedSeconds)) * 1.25;
 	const y = (v: number) => GRAPH_H - (v / top) * GRAPH_H;

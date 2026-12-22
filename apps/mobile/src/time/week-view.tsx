@@ -505,10 +505,17 @@ export function WeekView({
 					workingHours: workingHours.data,
 					holidays: { has: (date) => holidayOf(date) != null },
 					fallbackSeconds: tracking.data.daySeconds,
+					firstDay: tracking.data.firstDay,
 				})
 			: undefined;
 	const marks = targets
-		? weekDayMarks({ dates: days, secondsByDay: totals, targets, today })
+		? weekDayMarks({
+				dates: days,
+				secondsByDay: totals,
+				targets,
+				today,
+				tolerancePct: tracking.data?.tolerancePct,
+			})
 		: undefined;
 	const chartDays: ChartDay[] = days.map((date) => ({
 		date,

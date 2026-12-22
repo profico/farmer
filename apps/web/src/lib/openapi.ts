@@ -638,6 +638,7 @@ const apiTracking = named(
 			today: dayKey,
 			daySeconds: z.number().int(),
 			tolerancePct: z.number(),
+			firstDay: dayKey.nullable(),
 			week: apiPeriod,
 			month: apiPeriod,
 		}),

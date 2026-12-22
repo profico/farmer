@@ -2,6 +2,8 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { eq } from "drizzle-orm";
+
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
 import {
@@ -23,7 +25,8 @@ const ADMIN = "u-todo-admin";
 const PM = "u-todo-pm";
 const PERSON = "u-todo-person";
 const HOURLY = "u-todo-hourly";
-const PEOPLE = [ADMIN, PM, PERSON, HOURLY];
+const PART_TIME = "u-todo-part-time";
+const PEOPLE = [ADMIN, PM, PERSON, HOURLY, PART_TIME];
 const HOUR = 3600;
 // A Wednesday. August 2026 starts on a Saturday and has 21 working days.
 const NOW = new Date("2026-08-12T10:00:00.000Z");
@@ -112,7 +115,7 @@ beforeAll(async () => {
 		PEOPLE.map((userId) => ({
 			organizationId: ORG,
 			userId,
-			startDate: "2026-08-03",
+			startDate: userId === PART_TIME ? "2026-01-01" : "2026-08-03",
 		})),
 	);
 	await db.insert(memberTypeHistory).values({
@@ -237,4 +240,48 @@ describe("the to-do list of a PM", () => {
 		const kinds = new Set((await itemsOf(ADMIN)).map((i) => i.kind));
 		expect([...kinds]).toEqual(["short-day"]);
 	});
+});
+
+test("a PM who is short of their own share is not in their team gap", async () => {
+	const own = {
+		organizationId: ORG,
+		projectId: shared,
+		userId: PM,
+		month: "2026-08-01",
+		sharePct: 50,
+	};
+	await db.insert(projectShare).values(own);
+	const items = await itemsOf(PM);
+	expect(items.map((i) => i.id)).toContain(`share-gap:${shared}`);
+	expect(items.find((i) => i.kind === "team-gap")?.people).toBe(1);
+	await db.delete(projectShare).where(eq(projectShare.userId, PM));
+});
+
+test("a day of last month is held to the figure of last month", async () => {
+	// 4 h days in July (88 h over 22 working days), the full fund from August.
+	await db.insert(memberTypeHistory).values([
+		{
+			organizationId: ORG,
+			userId: PART_TIME,
+			type: "employee_billable" as const,
+			expectedSecondsOverride: 88 * HOUR,
+			effectiveFrom: "2020-01-01",
+			effectiveUntil: "2026-08-01",
+		},
+		{
+			organizationId: ORG,
+			userId: PART_TIME,
+			type: "employee_billable" as const,
+			effectiveFrom: "2026-08-01",
+		},
+	]);
+	for (const date of ["20", "21", "22", "23", "24", "27", "28", "29", "30"]) {
+		await track(PART_TIME, `2026-07-${date}`, 4);
+	}
+	const items = await todoService.mine(ctx(PART_TIME), {
+		now: new Date("2026-08-03T12:00:00.000Z"),
+	});
+	expect(items.map((i) => [i.date, i.seconds])).toEqual([
+		["2026-07-31", 4 * HOUR],
+	]);
 });

@@ -14646,6 +14646,17 @@
 					"tolerancePct": {
 						"type": "number"
 					},
+					"firstDay": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "A day, yyyy-MM-dd."
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
 					"week": {
 						"$ref": "#/components/schemas/Period"
 					},
@@ -14657,6 +14668,7 @@
 					"today",
 					"daySeconds",
 					"tolerancePct",
+					"firstDay",
 					"week",
 					"month"
 				]

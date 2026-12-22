@@ -15,12 +15,17 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/tracking")({
 			GET: apiRoute({
 				input: NO_INPUT,
 				run: async (ctx): Promise<ApiTracking> => {
-					const { complianceService } = await import("@farmer/core/services");
-					const targets = await complianceService.myTargets(ctx);
+					const { complianceService, firstDayOf } =
+						await import("@farmer/core/services");
+					const [targets, firstDay] = await Promise.all([
+						complianceService.myTargets(ctx),
+						firstDayOf(ctx),
+					]);
 					return {
 						today: targets.today,
 						daySeconds: targets.daySeconds,
 						tolerancePct: targets.tolerancePct,
+						firstDay: firstDay ?? null,
 						week: toApiPeriod(targets.week),
 						month: toApiPeriod(targets.month),
 					};

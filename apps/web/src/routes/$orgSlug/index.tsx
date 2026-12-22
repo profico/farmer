@@ -137,6 +137,7 @@ function OrgHome() {
 		today,
 		daySeconds: targets.daySeconds,
 		tolerancePct: targets.tolerancePct,
+		firstDay: targets.firstDay,
 		holidays,
 	});
 

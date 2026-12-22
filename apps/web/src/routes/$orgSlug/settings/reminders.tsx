@@ -222,7 +222,7 @@ function RemindersPage() {
 				key={draftKey(nudgeDraft(settings))}
 				kind="compliance-nudge"
 				title="Slack nudge"
-				description="A Slack message to people behind target. Not sent on weekends or holidays."
+				description="A Slack message to people behind target or short on a share. Not sent on weekends or holidays."
 				enabled={settings.nudgeEnabled}
 				onEnabledChange={(nudgeEnabled) => save.mutate({ nudgeEnabled })}
 				saved={nudgeDraft(settings)}

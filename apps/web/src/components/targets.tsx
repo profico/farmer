@@ -134,6 +134,7 @@ function targetGraph(
 			today={data.today}
 			daySeconds={data.daySeconds}
 			tolerancePct={data.tolerancePct}
+			firstDay={data.firstDay}
 		/>
 	);
 }

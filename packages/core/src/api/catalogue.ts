@@ -121,6 +121,8 @@ export type ApiTracking = {
 	today: string;
 	daySeconds: number;
 	tolerancePct: number;
+	/** No day before this one is owed: the person had not started. */
+	firstDay: string | null;
 	week: ApiPeriod;
 	month: ApiPeriod;
 };

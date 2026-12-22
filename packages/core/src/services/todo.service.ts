@@ -9,13 +9,16 @@ import { shortSecondsByDay } from "../lib/day-marks";
 import {
 	addDaysToKey,
 	datesBetween,
+	dayKeyInTz,
 	startOfMonthKey,
 	startOfWeekKey,
 } from "../lib/time";
 import { complianceService, firstDayOf } from "./compliance.service";
-import { ctxAccess, ctxWeekStartsOn } from "./context";
+import { ctxAccess, ctxTimezone, ctxWeekStartsOn } from "./context";
 import { holidaysService } from "./holidays.service";
+import { WORKING_DAY_SECONDS } from "./hour-fund.service";
 import { ledgerByDay } from "./ledger";
+import { orgSettingsService } from "./org-settings.service";
 import { projectBudgetsService } from "./project-budgets.service";
 import { projectSharesService } from "./project-shares.service";
 import type { Ctx } from "./types";
@@ -60,14 +63,12 @@ const MIN_LOOKBACK_DAYS = 14;
 /** The past days the week strip marks as short, the oldest first. Today is
  *  not over yet, so it is never an item. */
 const shortDays = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
-	const [weekStartsOn, targets] = await Promise.all([
+	const [weekStartsOn, tz, settings] = await Promise.all([
 		ctxWeekStartsOn(ctx),
-		complianceService.myTargets(ctx, opts),
+		ctxTimezone(ctx),
+		orgSettingsService.get(ctx),
 	]);
-	const { today, daySeconds } = targets;
-	// No target: an hourly or an overhead person owes no day.
-	if (targets.week.targetSeconds == null) return [];
-
+	const today = dayKeyInTz(opts.now ?? new Date(), tz);
 	const thisWeek = startOfWeekKey(today, weekStartsOn);
 	const monthWeek = startOfWeekKey(startOfMonthKey(today), weekStartsOn);
 	const lookback = addDaysToKey(thisWeek, -MIN_LOOKBACK_DAYS);
@@ -76,13 +77,16 @@ const shortDays = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 		to: addDaysToKey(thisWeek, 6),
 	};
 	const mine = { userId: ctx.userId };
-	const [firstDay, holidays, worked, absence] = await Promise.all([
-		firstDayOf(ctx),
-		holidaysService.holidaySetForRange(ctx, range.from, range.to),
-		ledgerByDay(ctx, range, "worked", mine),
-		ledgerByDay(ctx, range, "absence", mine),
-	]);
 	const dates = datesBetween(range.from, range.to);
+	const months = [...new Set(dates.map((date) => date.slice(0, 7)))];
+	const [daySecondsByMonth, firstDay, holidays, worked, absence] =
+		await Promise.all([
+			complianceService.myDaySeconds(ctx, months),
+			firstDayOf(ctx),
+			holidaysService.holidaySetForRange(ctx, range.from, range.to),
+			ledgerByDay(ctx, range, "worked", mine),
+			ledgerByDay(ctx, range, "absence", mine),
+		]);
 	const secondsByDay = new Map(
 		dates.map((date) => [
 			date,
@@ -93,11 +97,12 @@ const shortDays = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 	const short = shortSecondsByDay({
 		dates,
 		firstDay,
-		tolerancePct: targets.tolerancePct,
+		tolerancePct: settings.trackingTolerancePct,
 		secondsByDay,
 		holidays,
 		today,
-		daySeconds,
+		daySeconds: WORKING_DAY_SECONDS,
+		daySecondsByMonth,
 	});
 	return [...short]
 		.filter(([date]) => date < today)
@@ -154,7 +159,7 @@ const managedProjects = async (ctx: Ctx, opts: Opts): Promise<TodoItem[]> => {
 			),
 		);
 	const [gaps, usages] = await Promise.all([
-		projectSharesService.gapsByProject(ctx, opts),
+		projectSharesService.gapsByProject(ctx, { ...opts, othersOnly: true }),
 		projectBudgetsService.usageMany(
 			ctx,
 			rows.map((r) => r.id),

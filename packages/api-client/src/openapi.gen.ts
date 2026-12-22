@@ -3265,6 +3265,7 @@ export interface components {
             today: string;
             daySeconds: number;
             tolerancePct: number;
+            firstDay: string | null;
             week: components["schemas"]["Period"];
             month: components["schemas"]["Period"];
         };

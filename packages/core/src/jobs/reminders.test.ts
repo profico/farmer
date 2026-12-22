@@ -178,7 +178,7 @@ beforeAll(async () => {
 			organizationId: ORG,
 			userId: id,
 			role: id === ADMIN ? "owner" : id === ARCHIVED ? "admin" : "member",
-			createdAt: new Date(),
+			createdAt: new Date("2026-01-01T00:00:00.000Z"),
 		})),
 	);
 	// Everyone but NEVER has signed in.

@@ -110,12 +110,13 @@ export const useActiveClients = (enabled = true) => {
 };
 
 /** A change to a project changes the lists, the pickers, `whoami` (its
- *  projects) and the reports. */
+ *  projects), the reports and the to-do list. */
 const invalidateProjects = (queryClient: QueryClient, w: Workspace) =>
 	Promise.all([
 		queryClient.invalidateQueries({ queryKey: [...scope(w), "projects"] }),
 		queryClient.invalidateQueries({ queryKey: [...scope(w), "whoami"] }),
 		queryClient.invalidateQueries({ queryKey: [...scope(w), "reports"] }),
+		queryClient.invalidateQueries({ queryKey: [...scope(w), "home"] }),
 	]);
 
 export const useCreateProject = () => {

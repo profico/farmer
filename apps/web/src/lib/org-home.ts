@@ -61,6 +61,7 @@ export function buildWeekChart({
 	today,
 	daySeconds,
 	tolerancePct,
+	firstDay,
 	holidays,
 }: {
 	entries: readonly TimedEntry[];
@@ -69,6 +70,7 @@ export function buildWeekChart({
 	today: string;
 	daySeconds: number;
 	tolerancePct?: number;
+	firstDay?: string;
 	holidays: ReadonlyMap<string, string>;
 }): WeekChartData {
 	const secondsByDay = new Map<string, number>();
@@ -98,6 +100,7 @@ export function buildWeekChart({
 					today,
 					daySeconds,
 					tolerancePct,
+					firstDay,
 				})
 			: null;
 	const perDay = weekDays.map(({ weekday, label, key }) => ({
