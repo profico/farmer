@@ -96,7 +96,7 @@ beforeAll(async () => {
 			organizationId: id === STRANGER ? OTHER_ORG : ORG,
 			userId: id,
 			role: id === ADMIN ? "admin" : "member",
-			createdAt: new Date(),
+			createdAt: new Date("2020-01-01T00:00:00Z"),
 		})),
 	);
 	await db.insert(monthlyHourFund).values(

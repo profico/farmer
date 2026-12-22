@@ -148,7 +148,7 @@ beforeAll(async () => {
 			organizationId: ORG,
 			userId: id,
 			role: id === ADMIN ? "admin" : "member",
-			createdAt: new Date(),
+			createdAt: new Date("2020-01-01T00:00:00Z"),
 		})),
 	);
 
@@ -1084,6 +1084,119 @@ describe("my days", () => {
 	test("no fund, no due curve", async () => {
 		const { days } = await complianceService.myDays(ctxOf(CONTRACTOR), AT);
 		expect(days.every((d) => d.monthDueSeconds === null)).toBe(true);
+	});
+});
+
+describe("a person who starts in the month", () => {
+	const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
+	const setStart = (startDate: string) =>
+		db.insert(memberProfile).values({
+			organizationId: ORG,
+			userId: DILIGENT,
+			startDate,
+		});
+	const setJoined = (day: string) =>
+		db
+			.update(member)
+			.set({ createdAt: new Date(`${day}T09:00:00Z`) })
+			.where(eq(member.id, `mc-${DILIGENT}`));
+
+	beforeEach(async () => {
+		// 22 working days of 8 h.
+		await setFund(176 * H);
+	});
+	afterEach(async () => {
+		await db.delete(memberProfile).where(eq(memberProfile.userId, DILIGENT));
+		await setJoined("2020-01-01");
+	});
+
+	test("owes the days from the start date", async () => {
+		await setStart("2026-04-14");
+		await logEntry(DILIGENT, "2026-04-14", devTaskId, 8 * H);
+		await logEntry(DILIGENT, "2026-04-15", devTaskId, 8 * H);
+		// 14 and 15 April are done. 13 working days are left from the 14th.
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			owedFrom: "2026-04-14",
+			targetSeconds: 16 * H,
+			monthTargetSeconds: 104 * H,
+			status: "on_track",
+		});
+		expect((await rowFor(SILENT))?.targetSeconds).toBe(88 * H);
+	});
+
+	test("the start date wins over the join day, which counts without one", async () => {
+		await setJoined("2026-04-15");
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			owedFrom: "2026-04-15",
+			targetSeconds: 8 * H,
+		});
+		await setStart("2026-03-02");
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			owedFrom: null,
+			targetSeconds: 88 * H,
+			monthTargetSeconds: 176 * H,
+		});
+	});
+
+	test("a month before the person started has no target", async () => {
+		await setStart("2026-05-04");
+		await logEntry(DILIGENT, "2026-04-14", devTaskId, 8 * H);
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			targetSeconds: null,
+			monthTargetSeconds: null,
+			status: null,
+		});
+	});
+
+	test("a month before the join day is owed only when it holds time", async () => {
+		await setJoined("2026-05-04");
+		expect((await rowFor(DILIGENT))?.targetSeconds).toBeNull();
+		await logEntry(DILIGENT, "2026-04-14", devTaskId, 8 * H);
+		expect(await rowFor(DILIGENT)).toMatchObject({
+			owedFrom: null,
+			targetSeconds: 88 * H,
+			status: "behind",
+		});
+	});
+
+	test("the tiles, the due curve and the pace count the same days", async () => {
+		await setStart("2026-04-14");
+		await logEntry(DILIGENT, "2026-04-14", devTaskId, 8 * H);
+		const ctx = ctxOf(DILIGENT);
+		const mine = await complianceService.myTargetsWithDays(ctx, AT);
+		expect(mine.daySeconds).toBe(8 * H);
+		expect(mine.week).toMatchObject({
+			workingDays: 4,
+			workingDaysElapsed: 2,
+			workingDaysThroughToday: 3,
+			targetSeconds: 32 * H,
+			targetSoFarSeconds: 16 * H,
+		});
+		expect(mine.month).toMatchObject({
+			workingDays: 13,
+			workingDaysElapsed: 2,
+			workingDaysThroughToday: 3,
+			targetSeconds: 104 * H,
+			targetSoFarSeconds: 16 * H,
+			targetThroughTodaySeconds: 24 * H,
+		});
+		const dueOn = (date: string) =>
+			mine.dayRows.find((d) => d.date === date)?.monthDueSeconds;
+		expect(dueOn("2026-04-13")).toBe(0);
+		expect(dueOn(today)).toBe(24 * H);
+		expect(dueOn("2026-04-30")).toBe(104 * H);
+
+		const pace = await complianceService.myMonthPace(ctx, AT);
+		expect(at(pace.points, 12).deltaSeconds).toBe(0);
+		expect(pace.points.at(-1)?.deltaSeconds).toBe(-16 * H);
+		expect(pace.targetThroughTodaySeconds).toBe(24 * H);
+	});
+
+	test("before the start date nothing is owed today", async () => {
+		await setStart("2026-04-20");
+		const mine = await complianceService.myTargets(ctxOf(DILIGENT), AT);
+		expect(mine.week.targetThroughTodaySeconds).toBe(0);
+		expect(mine.month.targetThroughTodaySeconds).toBe(0);
 	});
 });
 

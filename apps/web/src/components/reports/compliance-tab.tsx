@@ -24,7 +24,7 @@ import {
 } from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useOrgSlug } from "#/hooks/use-org-slug.ts";
-import { formatDateKeyLong } from "#/lib/format-date.ts";
+import { formatDateKeyLong, formatDateKeyShort } from "#/lib/format-date.ts";
 import { pingStatesQuery, trackingReportQuery } from "#/queries/compliance.ts";
 import { pingEveryoneBehind, pingPerson } from "#/server/compliance.ts";
 
@@ -414,9 +414,16 @@ export function ComplianceTab({
 							formatReportHours(r.workSeconds),
 							r.timeOffSeconds > 0 ? formatReportHours(r.timeOffSeconds) : "—",
 							formatReportHours(r.totalSeconds),
-							r.targetSeconds == null
-								? "—"
-								: formatReportHours(r.targetSeconds),
+							<div key="target">
+								{r.targetSeconds == null
+									? "—"
+									: formatReportHours(r.targetSeconds)}
+								{r.owedFrom && (
+									<div className="font-sans text-xs text-muted-foreground">
+										From {formatDateKeyShort(r.owedFrom)}
+									</div>
+								)}
+							</div>,
 							r.deltaSeconds == null ? (
 								"—"
 							) : (

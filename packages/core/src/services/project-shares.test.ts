@@ -360,12 +360,28 @@ describe("the gap so far", () => {
 			8,
 			sickId,
 		).returning();
+		const line = await lineOf(PM, PERSON_B);
 		// 5 working days since the 10th are 40 h, x 25%.
-		expect((await lineOf(PM, PERSON_B))?.agreedSoFarSeconds).toBe(10 * HOUR);
+		expect(line?.agreedSoFarSeconds).toBe(10 * HOUR);
+		// 16 working days from the 10th to the 31st are 128 h, x 25%.
+		expect(line?.agreedSeconds).toBe(32 * HOUR);
 		await db
 			.delete(timeEntry)
 			.where(eq(timeEntry.id, present(early, "early absence").id));
 		await db.delete(memberProfile).where(eq(memberProfile.userId, PERSON_B));
+	});
+
+	test("a late join day alone does not lower the agreed month", async () => {
+		const joined = (day: string) =>
+			db
+				.update(member)
+				.set({ createdAt: new Date(`${day}T00:00:00.000Z`) })
+				.where(eq(member.id, `m-${PERSON_B}`));
+		await joined("2026-08-10");
+		const line = await lineOf(PM, PERSON_B);
+		await joined("2026-01-01");
+		expect(line?.agreedSoFarSeconds).toBe(10 * HOUR);
+		expect(line?.agreedSeconds).toBe(42 * HOUR);
 	});
 
 	test("a month that has not started has no gap", async () => {
