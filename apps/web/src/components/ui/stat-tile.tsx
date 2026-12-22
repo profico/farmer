@@ -1,5 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils.ts";
 
 /**
@@ -76,6 +81,36 @@ const TONE_FILL = {
 	bad: "bg-bad",
 } as const satisfies Record<Tone, string>;
 
+/** One line. When it is cut off, a hover shows all of it. */
+function TileCaption({ children }: { children: ReactNode }) {
+	const line = useRef<HTMLDivElement>(null);
+	const [open, setOpen] = useState(false);
+	return (
+		<Tooltip
+			open={open}
+			onOpenChange={(next) => {
+				const el = line.current;
+				setOpen(next && el != null && el.scrollWidth > el.clientWidth);
+			}}
+		>
+			<TooltipTrigger
+				render={
+					<div
+						ref={line}
+						className="mt-2 h-[17px] truncate text-xs text-muted-foreground"
+					/>
+				}
+			>
+				{children}
+			</TooltipTrigger>
+			{/* Hidden from a screen reader: the line itself already has the full text. */}
+			<TooltipContent aria-hidden side="bottom">
+				<span className="text-muted-foreground">{children}</span>
+			</TooltipContent>
+		</Tooltip>
+	);
+}
+
 export function StatTile({
 	label,
 	aside,
@@ -136,9 +171,7 @@ export function StatTile({
 			{visual != null && <div className="mt-3 h-11 min-w-0">{visual}</div>}
 			{/* One fixed row whether or not there is a caption, so the cells in a
 			    row are the same height and their meters land on one line. */}
-			<div className="mt-2 h-[17px] truncate text-xs text-muted-foreground">
-				{caption}
-			</div>
+			<TileCaption>{caption}</TileCaption>
 			{graph != null && (
 				<div className="-mx-4 -mb-4 mt-3 h-[68px] overflow-hidden sm:-mx-(--stat-tile-px)">
 					{graph}
