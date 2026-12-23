@@ -628,6 +628,20 @@ describe("offering back what was deleted", () => {
 		expect(assembly.dismissedCount).toBe(1);
 	});
 
+	test("an event longer than a day is not proposed", async () => {
+		const [event] = await meetingOn(MONDAY).listEventsForRange();
+		setCalendarSourceForTests({
+			...noCalendar,
+			listEventsForRange: async () => [
+				{ ...present(event, "event"), end: "2026-08-12T09:00:00.000Z" },
+			],
+		});
+
+		const assembly = await dayAssemblyService.suggest(ctx, { date: MONDAY });
+
+		expect(assembly.suggestions.map((s) => s.kind)).not.toContain("meeting");
+	});
+
 	test("a meeting already logged is never re-proposed, toggle or not", async () => {
 		// Two different reasons to leave an event out, and only one of them is a
 		// decision the toggle may override.

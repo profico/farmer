@@ -28,7 +28,7 @@ import {
 import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
-import { member, organization, user } from "../db/schema/auth";
+import { account, member, organization, user } from "../db/schema/auth";
 import {
 	client,
 	project,
@@ -43,6 +43,7 @@ import {
 	orgSettings,
 	syncedMeetingTombstone,
 } from "../db/schema/settings";
+import { setInstanceSettingsForTests } from "../lib/instance-settings";
 import { fakeCalendar } from "../test/calendar";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { setCalendarSourceForTests } from "./ports";
@@ -125,6 +126,11 @@ const meetingRows = () =>
 	});
 
 beforeAll(async () => {
+	// One test reads through the real calendar service, which needs a provider.
+	setInstanceSettingsForTests({
+		GOOGLE_CLIENT_ID: "test-client-id",
+		GOOGLE_CLIENT_SECRET: "test-client-secret",
+	});
 	harness = await createTestDb();
 
 	await db.insert(organization).values({
@@ -213,6 +219,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	setCalendarSourceForTests(null);
+	setInstanceSettingsForTests(undefined);
 	await harness.close();
 });
 
@@ -327,6 +334,55 @@ describe("meeting sync", () => {
 		setCalendarSourceForTests(fakeCalendar(null));
 		await timeEntriesService.syncMeetingsForUser(ctx, RANGE);
 		expect(await meetingRows()).toHaveLength(1);
+	});
+
+	// Through the real calendar service, so its own filter runs too.
+	test("an event longer than a day is not imported and takes nothing away", async () => {
+		const timed = (id: string, endsAt: string) => ({
+			id,
+			summary: id,
+			start: { dateTime: `${DATE}T09:00:00Z` },
+			end: { dateTime: endsAt },
+		});
+		let events = [timed("e1", `${DATE}T10:00:00Z`)];
+		await db.insert(account).values({
+			id: "account-long-event",
+			accountId: "long-event",
+			providerId: "google-calendar",
+			userId: USER_ID,
+			accessToken: "token",
+			accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
+		const realFetch = globalThis.fetch;
+		globalThis.fetch = Object.assign(
+			async (input: string | URL | Request) => {
+				const url = new URL(input instanceof Request ? input.url : input);
+				const id = url.pathname.split("/events/")[1];
+				return Response.json(
+					id ? events.find((e) => e.id === id) : { items: events },
+				);
+			},
+			{ preconnect: realFetch.preconnect },
+		);
+		setCalendarSourceForTests(null);
+		try {
+			await timeEntriesService.syncMeetingsForUser(ctx, RANGE);
+			expect(await meetingRows()).toHaveLength(1);
+			events = [
+				timed("e1", `${NEXT_DATE}T15:00:00Z`),
+				timed("e2", `${NEXT_DATE}T15:00:00Z`),
+			];
+			await timeEntriesService.syncMeetingsForUser(ctx, RANGE);
+			const rows = await meetingRows();
+			expect(rows.map((r) => [r.calendarEventId, r.durationSeconds])).toEqual([
+				["e1", 3600],
+			]);
+		} finally {
+			globalThis.fetch = realFetch;
+			await db.delete(account).where(eq(account.id, "account-long-event"));
+		}
 	});
 
 	test("a tombstoned meeting stays deleted across syncs", async () => {
