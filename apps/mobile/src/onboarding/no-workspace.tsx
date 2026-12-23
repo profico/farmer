@@ -72,7 +72,7 @@ export function NoWorkspace({ email }: { email: string }) {
 							/>
 							<View style={{ flex: 1 }}>
 								<Text variant="bodyMedium">
-									{`Ask an admin to invite ${email}. The invitation arrives by email.`}
+									{`Ask an admin to invite or restore ${email}. An invitation arrives by email.`}
 								</Text>
 							</View>
 						</View>
