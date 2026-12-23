@@ -166,7 +166,7 @@ export default function PersonScreen() {
 		}
 		confirmAction({
 			title: `Archive ${person.name}?`,
-			message: "Entries stay. They leave reminders. You can restore them.",
+			message: "They lose access. Entries stay. You can restore them.",
 			action: "Archive",
 			onConfirm: () => runArchive(true),
 		});
