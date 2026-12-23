@@ -3,9 +3,15 @@ import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 
 import { readConfig } from "../config";
-import { CliError, UsageError } from "../errors";
-import { normalizeOrigin, updateCommand, userAgent } from "../http";
-import { createOutput, print, printJson } from "../output";
+import { CancelledError, CliError, UsageError } from "../errors";
+import {
+	isPlainRemoteHttp,
+	normalizeOrigin,
+	updateCommand,
+	userAgent,
+} from "../http";
+import { createOutput, type Output, print, printJson, warn } from "../output";
+import { askConfirm, requireInteractive } from "../prompts";
 import type { Runtime, SpawnResult } from "../runtime";
 import { currentOrigin, transportFor } from "../session";
 import { CLI_VERSION } from "../version";
@@ -79,6 +85,21 @@ export const installerEnv = (
 export const parseVersionOutput = (output: string): string | null =>
 	/^farmer (\S+)$/.exec(output.trim())?.[1] ?? null;
 
+/** The script runs as code, so over plain http only a person can accept it. */
+const confirmPlainHttp = async (out: Output, origin: string) => {
+	if (!isPlainRemoteHttp(origin)) return;
+	warn(
+		`${origin} is not https, so the install script can be changed on the way.`,
+	);
+	requireInteractive(
+		out,
+		"Use the https address, or run `farmer update` in a terminal to confirm.",
+	);
+	if (!(await askConfirm("Run the install script?"))) {
+		throw new CancelledError();
+	}
+};
+
 const fetchInstallScript = async (
 	runtime: Runtime,
 	origin: string,
@@ -89,6 +110,8 @@ const fetchInstallScript = async (
 		response = await runtime.fetch(url, {
 			headers: { "User-Agent": userAgent(transportFor(runtime, origin)) },
 			signal: AbortSignal.timeout(SCRIPT_TIMEOUT_MS),
+			// A redirect can leave https, so it is reported, not followed.
+			redirect: "manual",
 		});
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
@@ -96,7 +119,8 @@ const fetchInstallScript = async (
 	}
 	const body = await response.text();
 	if (!response.ok) {
-		const detail = body.trim();
+		const target = response.headers.get("location");
+		const detail = target ? `It redirects to ${target}.` : body.trim();
 		throw new CliError(
 			`${origin} answered ${response.status} for ${url}.${detail ? `\n${detail}` : ""}`,
 		);
@@ -150,6 +174,7 @@ export const update: Command = {
 		}
 		const installDir = installDirFor(executable, runtime.platform, origin);
 
+		await confirmPlainHttp(out, origin);
 		const script = await fetchInstallScript(runtime, origin);
 		const dir = await mkdtemp(join(tmpdir(), "farmer-update-"));
 		let result: SpawnResult;
