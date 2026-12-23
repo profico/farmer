@@ -3005,6 +3005,9 @@ describe("a message sent while a turn still works", () => {
 		expectPaired(seen.at(-1) ?? []);
 		const [answer] = await toolRowsFor(chat.id, "call-write");
 		expect(answer?.content).toMatch(/new message/i);
+		// The call that was already running keeps its real result.
+		const [ran] = await toolRowsFor(chat.id, "call-read");
+		expect(ran?.content).toContain("Development");
 	});
 
 	test("during a marked read: no card for an answered call", async () => {
@@ -3080,6 +3083,15 @@ describe("a message sent while a turn still works", () => {
 			expect(await db.select().from(timeEntry)).toHaveLength(
 				decision === "approved" ? 0 : 1,
 			);
+			const rows = await db.query.assistantMessage.findMany({
+				where: eq(assistantMessage.conversationId, chat.id),
+				orderBy: asc(assistantMessage.createdAt),
+			});
+			expect(rows.slice(0, 3).map((row) => row.content)).toEqual([
+				"hello",
+				"A late answer.",
+				"delete it",
+			]);
 		},
 	);
 
