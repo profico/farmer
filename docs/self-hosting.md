@@ -10,7 +10,7 @@ You need a Linux server with `podman compose` or `docker compose`, and a reverse
 2. Copy `.env.example` to `.env` in the same folder.
 3. Set `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` in `.env`. Make the secret with `openssl rand -hex 32`.
 4. Start the services: `podman compose -f compose.yml up -d`.
-5. Open the address that you set in `BETTER_AUTH_URL`. The first account that you create is the platform admin.
+5. Open the address that you set in `BETTER_AUTH_URL`. The first account that you create is the platform admin. Create it before other people can reach the address.
 6. Set up email, sign-in and uploads on the Infrastructure pages (Settings, Infrastructure).
 
 The `farmer` service applies the database migrations and seeds the built-in tasks each time it starts. Then it starts the server. Compose waits for the database to be healthy before it starts `farmer`.

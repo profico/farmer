@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { invitationMail, sendMail } from "../lib/email";
 import { membersService } from "../services/members.service";
 import { slackService } from "../services/slack.service";
@@ -10,6 +12,17 @@ export type InvitationToDeliver = {
 	organization: { id: string; name: string; slug: string };
 	inviterName: string;
 };
+
+/** The parts of a mail error that hold no address. */
+const mailError = z.object({
+	code: z.string().optional().catch(undefined),
+	responseCode: z.number().optional().catch(undefined),
+	message: z.string().optional().catch(undefined),
+});
+
+/** A name as one short line: it goes into a message that the instance sends. */
+const oneLine = (name: string) =>
+	name.replace(/\s+/g, " ").trim().slice(0, 100);
 
 /**
  * Tell a person about an invitation that is already written: the email, and a
@@ -26,6 +39,8 @@ export const deliverInvitation = async (
 ): Promise<void> => {
 	const organizationId = input.organization.id;
 	const { invitationId } = input;
+	const inviterName = oneLine(input.inviterName);
+	const organizationName = oneLine(input.organization.name);
 
 	// No origin, no link. The invitation exists already, so say why on the
 	// People page rather than throw at a caller that has committed.
@@ -41,7 +56,7 @@ export const deliverInvitation = async (
 	}
 	const url = new URL(`/accept-invite/${invitationId}`, origin);
 	url.searchParams.set("email", input.email);
-	url.searchParams.set("org", input.organization.name);
+	url.searchParams.set("org", organizationName);
 	url.searchParams.set("orgSlug", input.organization.slug);
 	url.searchParams.set("role", input.role);
 	const link = url.toString();
@@ -63,8 +78,8 @@ export const deliverInvitation = async (
 	void sendMail(
 		invitationMail({
 			to: input.email,
-			inviterName: input.inviterName,
-			organizationName: input.organization.name,
+			inviterName,
+			organizationName,
 			role: input.role,
 			link,
 		}),
@@ -76,15 +91,19 @@ export const deliverInvitation = async (
 				"sent",
 			),
 		(error) => {
+			const { code, responseCode, message } =
+				mailError.safeParse(error).data ?? {};
 			console.error("[auth] invitation email failed", {
 				invitationId,
-				error,
+				code,
+				responseCode,
+				reason: message?.replaceAll(input.email, "<address>"),
 			});
 			return membersService.recordInvitationEmail(
 				organizationId,
 				invitationId,
 				"failed",
-				error instanceof Error ? error.message : String(error),
+				"The mail server did not send the message.",
 			);
 		},
 	);
@@ -95,8 +114,8 @@ export const deliverInvitation = async (
 	// row is the email's delivery state and a DM is not a fallback for it.
 	void slackService.sendInvitation(organizationId, {
 		email: input.email,
-		inviterName: input.inviterName,
-		organizationName: input.organization.name,
+		inviterName,
+		organizationName,
 		role: input.role,
 		path: `${url.pathname}${url.search}`,
 	});

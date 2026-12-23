@@ -18,7 +18,7 @@ import {
 } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { DEVICE_CLIENT_IDS } from "../api/errors";
@@ -63,6 +63,20 @@ import {
 	signInMethod,
 	signInMethodLabel,
 } from "./audit-hooks";
+import {
+	assertNotMember,
+	assertOrganizationFields,
+	assertRequestBody,
+	assertSingleRole,
+	AUTH_CLIENT_IP_HEADER,
+	DISABLED_PATHS,
+	endImpersonationsBy,
+	integrationSignInRefused,
+	isAuthorizeQueryValid,
+	logAuthLine,
+	OWN_SESSION_PATHS,
+	ownSessionRequired,
+} from "./endpoint-rules";
 import { deliverInvitation } from "./invitation-delivery";
 import {
 	ADMIN_REVOKE_PATHS,
@@ -104,6 +118,7 @@ import {
 	type OAuthCredentials,
 } from "./sign-in-methods";
 
+export { AUTH_CLIENT_IP_HEADER, endImpersonationsBy } from "./endpoint-rules";
 export type { McpConsentRequest } from "./mcp-consent";
 export { memberAdmin } from "./member-admin";
 export { type MyInvitation, onboarding } from "./onboarding";
@@ -160,14 +175,14 @@ const PLATFORM_ADMIN_LOCK = 8_531_207;
  * `input: false` on `role`, so better-auth's update path drops it. This is the
  * instance bootstrapping itself, not a request.
  */
-const claimPlatformAdmin = async (userId: string) => {
-	await db.transaction(async (tx) => {
+const claimPlatformAdmin = (userId: string): Promise<boolean> =>
+	db.transaction(async (tx) => {
 		await tx.execute(sql`select pg_advisory_xact_lock(${PLATFORM_ADMIN_LOCK})`);
 		const held = await tx.query.user.findFirst({
 			where: eq(schema.user.role, PLATFORM_ADMIN_ROLE),
 			columns: { id: true },
 		});
-		if (held) return;
+		if (held) return false;
 		const oldest = await tx.query.user.findFirst({
 			// `createdAt` alone is not a total order — two rows written in the same
 			// millisecond would tie, and the answer has to be the same one every
@@ -175,12 +190,53 @@ const claimPlatformAdmin = async (userId: string) => {
 			orderBy: [asc(schema.user.createdAt), asc(schema.user.id)],
 			columns: { id: true },
 		});
-		if (oldest?.id !== userId) return;
+		if (oldest?.id !== userId) return false;
 		await tx
 			.update(schema.user)
 			.set({ role: PLATFORM_ADMIN_ROLE })
 			.where(eq(schema.user.id, userId));
+		return true;
 	});
+
+/** The workspace of single-org mode, for the session of `userId`. A platform
+ *  admin claims one that the setting names and that does not exist yet. */
+const singleOrgFor = async (userId: string) => {
+	const found = await findSingleOrg();
+	if (found) return found;
+	const person = await db.query.user.findFirst({
+		where: eq(schema.user.id, userId),
+		columns: { role: true },
+	});
+	if (person?.role !== PLATFORM_ADMIN_ROLE) return null;
+	await bootstrapSingleOrg(userId);
+	return findSingleOrg();
+};
+
+/** `session.revoked` for each session that "revoke sessions" is about to end.
+ *  `keptId` is the session that stays, if any. */
+const recordRevokedSessions = async (
+	userId: string,
+	keptId: string | null,
+	actor: Parameters<typeof recordSecurityEvent>[0]["actor"],
+) => {
+	const ending = await db
+		.select({ id: schema.session.id })
+		.from(schema.session)
+		.where(
+			and(
+				eq(schema.session.userId, userId),
+				keptId ? ne(schema.session.id, keptId) : undefined,
+			),
+		);
+	for (const { id } of ending) {
+		await recordSecurityEvent({
+			kind: "session.revoked",
+			subjectUserId: userId,
+			actorUserId: userId,
+			actor,
+			target: { type: "session", id, label: null },
+		});
+	}
 };
 
 const OIDC_DISCOVERY_PATH = "/.well-known/openid-configuration";
@@ -327,6 +383,16 @@ const buildAuth = () => {
 	const singleOrg = singleOrgSlug() !== null;
 	return betterAuth({
 		database: drizzleAdapter(db, { provider: "pg", schema }),
+		disabledPaths: DISABLED_PATHS,
+		// The library's own limiter reads the address that the auth route
+		// resolved, by the same rule as the limits of the API.
+		advanced: {
+			ipAddress: { ipAddressHeaders: [AUTH_CLIENT_IP_HEADER] },
+		},
+		rateLimit: {
+			customRules: { "/mcp/register": { window: 60, max: 10 } },
+		},
+		logger: { log: logAuthLine },
 		// The mobile app's scheme, and nothing else. See `./mobile-sign-in.ts`.
 		trustedOrigins: MOBILE_TRUSTED_ORIGINS,
 		// On in every environment, and closed by two gates rather than by this
@@ -505,6 +571,11 @@ const buildAuth = () => {
 					}
 					return;
 				}
+				await assertRequestBody(ctx.path, ctx.body);
+				if (OWN_SESSION_PATHS.has(ctx.path)) {
+					const session = await getSessionFromCtx(ctx);
+					if (session?.session.impersonatedBy) throw ownSessionRequired();
+				}
 				// The mobile sign-in's browser leg; see `./mobile-sign-in.ts`.
 				// A query that does not parse is refused here, not passed on.
 				if (ctx.path === EXPO_PROXY_PATH) {
@@ -521,6 +592,11 @@ const buildAuth = () => {
 				// `prompt` has to be exactly "consent": the plugin compares the
 				// whole string.
 				if (ctx.path === MCP_AUTHORIZE_PATH) {
+					if (!isAuthorizeQueryValid(ctx.query)) {
+						throw ctx.redirect(
+							`${ctx.context.baseURL}/error?error=invalid_request`,
+						);
+					}
 					return { context: { query: { ...ctx.query, prompt: "consent" } } };
 				}
 				if (ctx.path === MCP_TOKEN_PATH) {
@@ -545,7 +621,19 @@ const buildAuth = () => {
 					ctx.path === "/revoke-other-sessions"
 				) {
 					const session = await getSessionFromCtx(ctx);
-					if (session) await revokeMcpTokens(session.user.id);
+					if (!session) return;
+					await revokeMcpTokens(session.user.id);
+					await recordRevokedSessions(
+						session.user.id,
+						ctx.path === "/revoke-other-sessions" ? session.session.id : null,
+						{
+							via: "web",
+							impersonatorId: impersonatorOf.parse(
+								session.session.impersonatedBy,
+							),
+							...originOf(ctx.headers ?? ctx.request?.headers),
+						},
+					);
 					return;
 				}
 				if (ctx.path === OAUTH_CONSENT_PATH) {
@@ -581,7 +669,10 @@ const buildAuth = () => {
 					!isAPIError(ctx.context.returned)
 				) {
 					const target = adminTargetBody.safeParse(ctx.body);
-					if (target.success) await revokeMcpTokens(target.data.userId);
+					if (target.success) {
+						await revokeMcpTokens(target.data.userId);
+						await endImpersonationsBy(target.data.userId);
+					}
 					return;
 				}
 				// A password change that revokes the other sessions starts a new
@@ -596,7 +687,8 @@ const buildAuth = () => {
 				if (!isAPIError(returned)) return;
 				const parsed = signInBody.safeParse(ctx.body);
 				if (!parsed.success) return;
-				await recordFailedSignIn(
+				// Not awaited: the record does not delay the answer.
+				void recordFailedSignIn(
 					parsed.data.email,
 					ctx.headers ?? ctx.request?.headers,
 					returned.body?.code ?? null,
@@ -621,13 +713,12 @@ const buildAuth = () => {
 						// Before either branch: an instance's first account operates it
 						// whether or not it is in single-org mode, and whether or not the
 						// organization bootstrap below has anything to do.
-						await claimPlatformAdmin(user.id);
+						const isFirst = await claimPlatformAdmin(user.id);
 
 						if (singleOrg) {
-							// Either this call claims the instance, or the user was invited
-							// and their membership comes from accepting the invitation — not
-							// from signing up. Never a second organization.
-							await bootstrapSingleOrg(user.id);
+							// Only the first account claims the organization. Anybody else
+							// joins by accepting an invitation.
+							if (isFirst) await bootstrapSingleOrg(user.id);
 							return;
 						}
 						const organizationId = crypto.randomUUID();
@@ -657,6 +748,13 @@ const buildAuth = () => {
 			session: {
 				create: {
 					before: async (session, context) => {
+						// The second layer behind the sign-in start check.
+						const provider = context?.path?.includes("/callback/")
+							? callbackProvider.parse(context.params)
+							: null;
+						if (provider && INTEGRATION_PROVIDERS.has(provider)) {
+							throw integrationSignInRefused();
+						}
 						// The production password gate (see `emailAndPassword` above).
 						// Here rather than before the endpoint, because by now the
 						// password has been checked: a wrong password gets better-auth's
@@ -677,7 +775,9 @@ const buildAuth = () => {
 						// matters for a database that had several organizations before the
 						// mode was switched on — but that's exactly when picking the wrong
 						// one would be hardest to notice.
-						const theOrg = singleOrg ? await findSingleOrg() : null;
+						const theOrg = singleOrg
+							? await singleOrgFor(session.userId)
+							: null;
 						const [membership] = await db
 							.select({ organizationId: schema.member.organizationId })
 							.from(schema.member)
@@ -744,6 +844,14 @@ const buildAuth = () => {
 								),
 							},
 						});
+					},
+				},
+				update: {
+					// An impersonation session keeps the end it was given.
+					before: async (data, context) => {
+						const current = context?.context.session?.session;
+						if (!impersonatorOf.parse(current?.impersonatedBy)) return;
+						return { data: { ...data, expiresAt: current?.expiresAt } };
 					},
 				},
 			},
@@ -837,6 +945,7 @@ const buildAuth = () => {
 					// this hook, and `uniqueSlugFor` checks the replacement.
 					beforeCreateOrganization: async ({ organization: org }) => {
 						assertTimezone(org.timezone);
+						assertOrganizationFields(org);
 						const slug = org.slug ?? "";
 						if (!isWellFormedSlug(slug)) {
 							throw new APIError("BAD_REQUEST", {
@@ -855,6 +964,10 @@ const buildAuth = () => {
 						const problem = slugProblem(org.slug);
 						if (problem)
 							throw new APIError("BAD_REQUEST", { message: problem });
+					},
+					beforeAcceptInvitation: async ({ invitation, user }) => {
+						assertSingleRole(invitation.role);
+						await assertNotMember(user.id, invitation.organizationId);
 					},
 					// The first row of the new workspace's log. The org switcher
 					// and `POST /api/v1/me/organizations` both come here. A signup's
@@ -1103,10 +1216,8 @@ const buildAuth = () => {
 			// not impersonate. A role that is in `adminRoles` and not in `roles` fails
 			// every check, and the endpoint answers 403 for the admins.
 			//
-			// The other endpoints of the plugin (ban, set-role, create-user,
-			// delete-user, list-users) are mounted too and cannot be switched off one
-			// by one. No UI calls them. They give no power beyond impersonation, which
-			// already lets an admin become anyone.
+			// The other endpoints of the plugin are not served over HTTP
+			// (`DISABLED_PATHS`); `auth.api.setRole` still works on the server.
 			admin({
 				roles: { [PLATFORM_ADMIN_ROLE]: adminAc, [PLATFORM_USER_ROLE]: userAc },
 				adminRoles: [PLATFORM_ADMIN_ROLE],

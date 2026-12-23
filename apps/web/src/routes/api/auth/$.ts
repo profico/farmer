@@ -125,6 +125,18 @@ const writeLedgerEntry = async (
 	);
 };
 
+/** Writes the client address into `header`, for better-auth's rate limiter. A
+ *  copy from the caller is replaced. The request is changed in place: under
+ *  `vite dev` it is not a native `Request`, and `new Request` cannot copy it. */
+const setClientAddress = async ({ headers }: Request, header: string) => {
+	const { clientAddress, trustedIpHeader } =
+		await import("@farmer/core/lib/client-address");
+	headers.set(
+		header,
+		clientAddress(headers, trustedIpHeader(process.env.TRUSTED_IP_HEADER)),
+	);
+};
+
 /**
  * Every better-auth endpoint, with one exception decided here.
  *
@@ -146,7 +158,7 @@ const handle = async (request: Request) => {
 			return Response.json({ error: "Not found" }, { status: 404 });
 		}
 	}
-	const { auth } = await import("@farmer/core/auth");
+	const { auth, AUTH_CLIENT_IP_HEADER } = await import("@farmer/core/auth");
 
 	const impersonation =
 		pathname === IMPERSONATE_PATH || pathname === STOP_IMPERSONATING_PATH;
@@ -154,6 +166,7 @@ const handle = async (request: Request) => {
 		? await auth.api.getSession({ headers: request.headers })
 		: null;
 
+	await setClientAddress(request, AUTH_CLIENT_IP_HEADER);
 	const response = await auth.handler(request);
 
 	// A refusal is not an entry. Both endpoints answer 4xx without touching a

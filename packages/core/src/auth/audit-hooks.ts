@@ -145,7 +145,11 @@ export const signInMethod = (
 	return path.includes("/callback/") ? provider : null;
 };
 
-export const signInBody = z.object({ email: z.string().min(1) });
+/** A password sign-in, the only kind whose failure is recorded. */
+export const signInBody = z.object({
+	email: z.string().min(1),
+	password: z.string().min(1),
+});
 
 /** One person gets at most one failed sign-in row in this window. */
 export const FAILED_SIGN_IN_WINDOW_MS = 60_000;

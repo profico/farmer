@@ -160,6 +160,19 @@ describe("the registration gate", () => {
 	});
 });
 
+test("a later account does not claim the single organization", async () => {
+	setInstanceSettingsForTests({
+		SINGLE_ORG_SLUG: "unclaimed",
+		REGISTRATION_OPEN: "true",
+	});
+	await signUp("later@example.com");
+	expect(
+		await db.query.organization.findFirst({
+			where: eq(organization.slug, "unclaimed"),
+		}),
+	).toBeUndefined();
+});
+
 describe("password sign-up and sign-in in production", () => {
 	test("sign-up is refused once an account exists, even with registration open", async () => {
 		setInstanceSettingsForTests({ REGISTRATION_OPEN: "true" });
