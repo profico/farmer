@@ -926,7 +926,11 @@ const suggestFill = async (
 
 /** Cut the evidence to what one `apply` accepts, so that the dialog can send a
  *  proposal back as it is. */
-export const capEvidence = (suggestions: DaySuggestion[]): DaySuggestion[] => {
+export const capEvidence = <
+	T extends Pick<DaySuggestion, "commits" | "pullRequests">,
+>(
+	suggestions: T[],
+): T[] => {
 	let commits = MAX_ATTACH_COMMITS;
 	let pullRequests = MAX_ASSEMBLY_PULL_REQUESTS;
 	return suggestions.map((s) => {

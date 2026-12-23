@@ -36,6 +36,7 @@ import {
 	type DisconnectInstallationInput,
 	commitSha,
 	type LinkProjectRepoInput,
+	MAX_ATTACH_COMMITS,
 	type SuggestCommitsInput,
 	type SuggestPullRequestsInput,
 } from "../schema/github";
@@ -1314,9 +1315,13 @@ export const githubService = {
 			},
 		);
 
-		return perRepo
-			.flat()
-			.sort((a, b) => b.committedAt.getTime() - a.committedAt.getTime());
+		return (
+			perRepo
+				.flat()
+				.sort((a, b) => b.committedAt.getTime() - a.committedAt.getTime())
+				// The newest ones: the dialog attaches all it picks in one call.
+				.slice(0, MAX_ATTACH_COMMITS)
+		);
 	},
 
 	// Cross-repo commit scan for the "sync commits as work time" engine
