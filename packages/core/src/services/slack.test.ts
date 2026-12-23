@@ -27,12 +27,15 @@ const NO_PROFILE = "u-ss-no-profile";
 const OUTSIDE = "u-ss-outside";
 /** Archived, and matched before they were archived. */
 const ARCHIVED = "u-ss-archived";
+/** In the workspace, with a claim not answered yet. */
+const PENDING = "u-ss-pending";
 
 const email = (id: string) => `${id}@example.com`;
 const IN_WORKSPACE = new Map([
 	[email(ACTIVE), "U-ACTIVE"],
 	[email(NO_PROFILE), "U-NO-PROFILE"],
 	[email(ARCHIVED), "U-ARCHIVED"],
+	[email(PENDING), "U-PENDING"],
 ]);
 
 let harness: TestDb;
@@ -45,7 +48,7 @@ beforeAll(async () => {
 		slug: ORG,
 		createdAt: new Date(),
 	});
-	const everyone = [ACTIVE, NO_PROFILE, OUTSIDE, ARCHIVED];
+	const everyone = [ACTIVE, NO_PROFILE, OUTSIDE, ARCHIVED, PENDING];
 	await db.insert(user).values(
 		everyone.map((id) => ({
 			id,
@@ -69,6 +72,7 @@ beforeAll(async () => {
 		{ organizationId: ORG, userId: ACTIVE },
 		{ organizationId: ORG, userId: OUTSIDE },
 		{ organizationId: ORG, userId: ARCHIVED, archivedAt: new Date() },
+		{ organizationId: ORG, userId: PENDING, claimPendingSince: new Date() },
 	]);
 	await db.insert(slackInstallation).values({
 		organizationId: ORG,
