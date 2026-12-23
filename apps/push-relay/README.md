@@ -319,8 +319,8 @@ A proof is a push that APNs or FCM delivered to the push token that the
 device holds now. A new push token ends the proof. A registration, a verify
 call, a token update and an iOS Live Activity push are not proofs. A real
 phone with no proof can thus be deleted, but only when the relay is full. It
-registers again when the app next checks its registration (at most every 6
-hours): the `PUT` gets `401` and the app registers (`registration.ts` in
+registers again when the app is in the foreground and its last check is 6
+hours old: the `PUT` gets `401` and the app registers (`registration.ts` in
 `apps/mobile/src/push`). If no device can go, a registration gets
 `503 relay_full` with `Retry-After`, and the relay logs one line.
 
