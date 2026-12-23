@@ -10,6 +10,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 import { transportFor } from "../api/transport";
+import { beginAttempt, endAttempts, isCurrentAttempt } from "./attempt";
 import { API_TOKEN_PREFIX } from "./credential";
 import {
 	type SignInOutcome,
@@ -32,12 +33,7 @@ export type SignInAction =
 	| "browser"
 	| "token";
 
-/** The number of the newest attempt of all sign-in screens: a screen can stay
- *  mounted under a newer one. */
-let latest = 0;
-
-/** What the sign-in handlers read and set. `attempt` is the number of the
- *  screen's own attempt, or 0 after a cancel or leaving the screen. */
+/** What the sign-in handlers read and set. */
 type Flow = {
 	server: string;
 	signIn: (server: string, token: string) => Promise<void>;
@@ -54,14 +50,12 @@ const cancel = (flow: Flow) => {
 };
 
 const begin = (flow: Flow, running: SignInAction) => {
-	latest += 1;
-	flow.attempt.current = latest;
 	flow.setRunning(running);
-	return latest;
+	return beginAttempt(flow.attempt);
 };
 
 const isCurrent = (flow: Flow, mine: number) =>
-	mine === latest && mine === flow.attempt.current;
+	isCurrentAttempt(flow.attempt, mine);
 
 /** Ends an attempt that is no longer current. It resets the screen only when
  *  another screen replaced it. */
@@ -197,7 +191,7 @@ export const useSignInFlow = (server: string) => {
 
 	useEffect(() => {
 		// A new screen ends the attempts of the screens before it.
-		latest += 1;
+		endAttempts();
 		return () => {
 			attempt.current = 0;
 		};
