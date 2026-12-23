@@ -44,6 +44,7 @@ import { shownEmail, shownImage, shownName, shownNameOf } from "./claim-name";
 import { ctxDb, ctxTimezone, requireAdmin } from "./context";
 import { emitEvent, memberWebhookPayload } from "./events";
 import { assertUserInOrg } from "./guards";
+import { publishTimerChange } from "./native-push";
 import { teamLeadsService } from "./team-leads.service";
 import type { Ctx } from "./types";
 
@@ -306,14 +307,19 @@ export const membersService = {
 					eq(projectMember.userId, userId),
 				),
 			);
-		await db
+		const timers = await db
 			.delete(runningTimer)
 			.where(
 				and(
 					eq(runningTimer.organizationId, ctx.organizationId),
 					eq(runningTimer.userId, userId),
 				),
-			);
+			)
+			.returning({ droppedAt: runningTimer.droppedAt });
+		// The phone's Live Activity ends with it.
+		if (timers.some((timer) => timer.droppedAt === null)) {
+			publishTimerChange(userId, { type: "end" });
+		}
 		await db
 			.update(memberProfile)
 			.set({ archivedAt: null, updatedAt: new Date() })
