@@ -89,7 +89,7 @@ an organization for each message and checks the membership first.
   person or installation with the same relay id, so a phone that changed
   hands does not get the last person's pushes.
 - **A person keeps at most `MAX_PHONES_PER_PERSON` phones.** A registration
-  deletes the ones registered longest ago.
+  deletes the ones updated longest ago.
 - **The phone proves that it holds the relay id.** The body has a
   `relayProof`: an HMAC of the relay id and the public key, made from the
   relay's `deviceSecret` (`@farmer/push-crypto/binding`). The service sends it

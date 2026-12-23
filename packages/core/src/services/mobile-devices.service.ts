@@ -111,7 +111,7 @@ export const mobileDevicesService = {
 	 * after the relay forgot the phone, a new key, a new sign-in) replaces its
 	 * row in full, the session included.
 	 *
-	 * A person keeps `MAX_PHONES_PER_PERSON` phones. The ones registered
+	 * A person keeps `MAX_PHONES_PER_PERSON` phones. The ones updated
 	 * longest ago are deleted.
 	 *
 	 * One phone has one relay id. A row of any other person or installation
