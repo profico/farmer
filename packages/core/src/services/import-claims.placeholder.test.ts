@@ -14,12 +14,13 @@ import * as apiTokenSchema from "../db/schema/api-tokens";
 import * as assistantSchema from "../db/schema/assistant";
 import { auditEvent } from "../db/schema/audit";
 import * as authSchema from "../db/schema/auth";
-import { member, organization, user } from "../db/schema/auth";
+import { invitation, member, organization, user } from "../db/schema/auth";
 import * as domainSchema from "../db/schema/domain";
 import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	recurringBlockRule,
 	task,
 	timeEntry,
@@ -335,7 +336,24 @@ describe("a claim", () => {
 			daysOfWeek: [1],
 			durationSeconds: 1800,
 		});
+		await db.insert(projectShare).values({
+			organizationId: ORG,
+			projectId,
+			userId: placeholder,
+			month: "2025-03-01",
+			sharePct: 50,
+		});
 		expect(await holdersOf(placeholder)).toContain("time_entry.user_id");
+
+		await db.insert(invitation).values({
+			id: "inv-ip-move",
+			organizationId: ORG,
+			email: email.toUpperCase(),
+			role: "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 86_400_000),
+			inviterId: ADMIN,
+		});
 
 		const claims = await importClaimsService.pendingFor(caller.userId);
 		expect(claims.map((c) => c.organizationId)).toEqual([ORG]);
@@ -385,12 +403,24 @@ describe("a claim", () => {
 				.from(recurringBlockRule)
 				.where(eq(recurringBlockRule.userId, caller.userId)),
 		};
+		expect(
+			await db
+				.select({ status: invitation.status })
+				.from(invitation)
+				.where(eq(invitation.id, "inv-ip-move")),
+		).toEqual([{ status: "canceled" }]);
 		expect(mine.projectMembers).toHaveLength(1);
 		expect(mine.entries).toHaveLength(1);
 		expect(mine.ledByAdmin).toHaveLength(1);
 		expect(mine.leads).toHaveLength(1);
 		expect(mine.hours).toHaveLength(1);
 		expect(mine.rules).toHaveLength(1);
+		expect(
+			await db
+				.select()
+				.from(projectShare)
+				.where(eq(projectShare.userId, caller.userId)),
+		).toHaveLength(1);
 
 		const profile = present(
 			await db.query.memberProfile.findFirst({
@@ -590,9 +620,39 @@ describe("a claim", () => {
 			fillsDay: true,
 		});
 		await entry(placeholder, "2025-03-10", 3 * 3600);
+		// A recurring rule can give the placeholder a fill block on the same day.
+		await db.insert(timeEntry).values({
+			organizationId: ORG,
+			userId: placeholder,
+			date: "2025-03-10",
+			taskId,
+			projectId,
+			description: "rest of day",
+			durationSeconds: 5 * 3600,
+			fillsDay: true,
+		});
+		// And the absence sync can book one absence day on both.
+		for (const userId of [placeholder, caller.userId]) {
+			await db.insert(timeEntry).values({
+				organizationId: ORG,
+				userId,
+				date: "2025-03-12",
+				taskId,
+				projectId,
+				description: "vacation",
+				durationSeconds: 8 * 3600,
+				absenceIoId: "absence-1",
+			});
+		}
 
 		await importClaimsService.accept(caller);
 
+		expect(
+			await db
+				.select()
+				.from(timeEntry)
+				.where(eq(timeEntry.absenceIoId, "absence-1")),
+		).toHaveLength(1);
 		const fill = present(
 			await db.query.timeEntry.findFirst({
 				where: and(
@@ -701,6 +761,9 @@ describe("a claim", () => {
 		const email = "decline@example.com";
 		const { placeholder } = await importPerson(email);
 		await entry(placeholder, "2025-03-04", 3600);
+		await db
+			.insert(projectMember)
+			.values({ organizationId: ORG, projectId, userId: placeholder });
 		const caller = await signUp(email, true);
 
 		await importClaimsService.decline(caller);
@@ -714,6 +777,12 @@ describe("a claim", () => {
 				),
 			}),
 		).toBeUndefined();
+		expect(
+			await db
+				.select({ active: projectMember.active })
+				.from(projectMember)
+				.where(eq(projectMember.userId, placeholder)),
+		).toEqual([{ active: false }]);
 		expect(
 			await db
 				.select()
@@ -739,6 +808,25 @@ describe("a claim", () => {
 		await expect(importClaimsService.accept(caller)).rejects.toThrow(
 			NoPendingClaimError,
 		);
+	});
+});
+
+describe("an archived person", () => {
+	test("is offered nothing until restored, and keeps the hours", async () => {
+		const email = "former@example.com";
+		const { placeholder } = await importPerson(email);
+		await entry(placeholder, "2025-03-05", 3600);
+		await membersService.setArchived(admin, placeholder, true);
+		const caller = await signUp(email, true);
+
+		expect(await importClaimsService.pendingFor(caller.userId)).toEqual([]);
+		await expect(importClaimsService.accept(caller)).rejects.toThrow(
+			NoPendingClaimError,
+		);
+		expect(await holdersOf(placeholder)).toContain("time_entry.user_id");
+
+		await membersService.setArchived(admin, placeholder, false);
+		expect(await importClaimsService.pendingFor(caller.userId)).toHaveLength(1);
 	});
 });
 
@@ -778,13 +866,18 @@ describe("a guessed address", () => {
 		expect(await importClaimsService.pendingFor(caller.userId)).toHaveLength(1);
 	});
 
-	test("confirming gives the same answer for an existing account", async () => {
+	test("an existing account gets its own placeholder and claims it", async () => {
 		const email = "has.account@example.com";
 		const owner = await signUp(email, true);
-		await harvestImportService.start(admin, plan(email, false));
-		expect(await membersService.confirmEmail(admin, owner.userId)).toEqual({
-			emailConfirmed: true,
-		});
+		const { placeholder } = await importPerson(email, false);
+		expect(placeholder).not.toBe(owner.userId);
+		expect(await membersService.getRole(owner)).toBe(null);
+		expect(await importClaimsService.pendingFor(owner.userId)).toEqual([]);
+
+		await membersService.confirmEmail(admin, placeholder);
+		await importClaimsService.accept(owner);
+		expect(await membersService.getRole(owner)).toBe("member");
+		expect(await holdersOf(placeholder)).toEqual([]);
 	});
 });
 

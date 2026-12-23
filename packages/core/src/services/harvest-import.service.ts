@@ -40,6 +40,7 @@ import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	task,
 	timeEntry,
 } from "../db/schema/domain";
@@ -48,7 +49,11 @@ import {
 	importPendingPerson,
 	importRun,
 } from "../db/schema/import";
-import { memberProfile, memberTypeHistory } from "../db/schema/people";
+import {
+	memberProfile,
+	memberTypeHistory,
+	teamLeadPerson,
+} from "../db/schema/people";
 import type {
 	HarvestFinishResult,
 	HarvestImportDaysResult,
@@ -58,7 +63,7 @@ import type {
 import { DAY_DIGEST_LENGTH } from "../lib/harvest/keys";
 import { placeholderEmail } from "../lib/import-placeholder";
 import { PROJECT_TYPE_PRESETS } from "../lib/project-presets";
-import { findSingleOrg, isSingleOrgMode } from "../lib/single-org";
+import { findSingleOrg } from "../lib/single-org";
 import { groupForTaskName } from "../lib/task-taxonomy";
 import { addDaysToKey } from "../lib/time";
 import type {
@@ -192,8 +197,7 @@ const loadStartedRun = async (ctx: Ctx, runId: string) => {
  *  other caller administers one workspace among many, and the `user` table
  *  holds the other workspaces' people too: answering for 500 addresses a call
  *  says which of them have an account on the deployment. Such a caller gets
- *  nothing here; the snapshot's `members` covers its own people, and `start`
- *  still refuses a guessed or typed address that another user holds. */
+ *  nothing here; the snapshot's `members` covers its own people. */
 const takenEmailsFor = async (
 	ctx: Ctx,
 	emails: readonly string[],
@@ -295,7 +299,7 @@ const heldElsewhere = async (
  * The people an earlier run of this org invited and who have not joined yet:
  * a person mapping to a user with no membership here, and a pending
  * invitation of this org to that user's address. Only a run from before the
- * claim change wrote such an invitation: `start` now attaches the user with a
+ * claim change wrote such an invitation: `start` now makes a member with a
  * pending claim. Until they accept, that older person is a mapped person
  * with no `member` row. A second run matches them, as it
  * matches a member, rather than calling them gone. Only people this org's own
@@ -332,6 +336,8 @@ const invitedPeople = async (client_: DbClient, org: string) =>
 			and(
 				eq(importMapping.organizationId, org),
 				eq(importMapping.kind, "person"),
+				// A claim is not an invitation: a removed person stays unlisted.
+				isNull(memberProfile.claimName),
 				sql`not exists (select 1 from ${member} where ${member.organizationId} = ${org} and ${member.userId} = ${user.id})`,
 			),
 		);
@@ -756,8 +762,22 @@ const resolveImportUser = async (
 		.from(user)
 		.where(sql`lower(${user.email}) = ${email}`)
 		.limit(1);
+	if (found) {
+		const [membership] = await tx
+			.select({ id: member.id })
+			.from(member)
+			.where(and(eq(member.organizationId, org), eq(member.userId, found.id)))
+			.limit(1);
+		if (membership) {
+			throw new Error(
+				`${email} is a member already. Match the person instead.`,
+			);
+		}
+	}
+	// With several organizations an account for the address changes nothing:
+	// its owner claims the placeholder like any other person.
+	if (st.multiOrg) return resolvePlaceholder(st, p, email);
 	if (!found) {
-		if (st.multiOrg) return resolvePlaceholder(st, p, email);
 		// Single-org mode: the instance owner controls every user and invites
 		// the people who sign in, so the address is safe to hold.
 		const userId = generateId();
@@ -769,25 +789,12 @@ const resolveImportUser = async (
 		});
 		return userId;
 	}
-	const membership = await tx
-		.select({ id: member.id })
-		.from(member)
-		.where(and(eq(member.organizationId, org), eq(member.userId, found.id)))
-		.limit(1);
-	if (membership[0]) {
-		throw new Error(`${email} is a member already. Match the person instead.`);
-	}
-	// Single-org mode only. With several organizations no answer may
-	// depend on `found`, or an admin could probe which addresses
-	// have an account.
-	if (!st.multiOrg && !p.emailListed) {
+	if (!p.emailListed) {
 		throw new Error(
 			`The ${p.emailConfirmed ? "typed" : "guessed"} address ${email} belongs to another user. Change it.`,
 		);
 	}
-	// The admin typed the address, which is not the person's consent.
-	// With several organizations the membership waits for a claim
-	// (`claimPendingSince` below). Single-org mode attaches directly.
+	// Single-org mode attaches a listed address's user directly.
 	// Undo tells an attached user from a made one by the row's age.
 	return found.id;
 };
@@ -799,7 +806,7 @@ const writeProfileAndType = async (
 ) => {
 	const { tx, org } = st;
 	const archivedAt = p.archivedOn ? dayToTimestamp(p.archivedOn) : null;
-	// With several organizations, a made or found user alike must
+	// With several organizations, each person must
 	// accept before they use the org (`import-claims.service.ts`). An
 	// admin cannot make a stranger a member by importing an address.
 	const claimPendingSince = st.multiOrg ? new Date() : null;
@@ -1205,6 +1212,25 @@ const cancelRunInvitation = async (
 // An attached user keeps their account; only this org's rows go.
 const removeOrgRowsFor = async (tx: DbClient, org: string, userId: string) => {
 	await tx
+		.delete(teamLeadPerson)
+		.where(
+			and(
+				eq(teamLeadPerson.organizationId, org),
+				or(
+					eq(teamLeadPerson.leadUserId, userId),
+					eq(teamLeadPerson.personUserId, userId),
+				),
+			),
+		);
+	await tx
+		.delete(projectShare)
+		.where(
+			and(
+				eq(projectShare.organizationId, org),
+				eq(projectShare.userId, userId),
+			),
+		);
+	await tx
 		.delete(projectMember)
 		.where(
 			and(
@@ -1512,8 +1538,8 @@ export const harvestImportService = {
 			where: eq(organization.id, org),
 			columns: { name: true, slug: true },
 		});
-		// With several organizations, each person gets a pending claim.
-		const multiOrg = !isSingleOrgMode();
+		// Every organization but the one of a single-org instance.
+		const multiOrg = (await findSingleOrg())?.id !== org;
 		// The people the run makes members at once (single-org mode). A
 		// pending claim is not here: `importClaimsService.accept` records it.
 		const directMembers: DirectMember[] = [];

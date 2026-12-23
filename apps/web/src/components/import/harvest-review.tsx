@@ -550,6 +550,13 @@ export function HarvestReview({
 										</TableCell>
 										<TableCell className="text-muted-foreground">
 											{p.matchedBy ? MATCHED_BY[p.matchedBy] : "New"}
+											{p.otherListedEmail && (
+												<span className="block text-xs">
+													Listed: {p.otherListedEmail}
+													<br />
+													Member: {p.email}
+												</span>
+											)}
 										</TableCell>
 										<TableCell>
 											{p.action === "create" && p.role ? (

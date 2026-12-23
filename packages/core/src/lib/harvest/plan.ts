@@ -1140,6 +1140,8 @@ export interface HarvestPersonReview {
 	matchedBy: HarvestMatchSource | null;
 	localId: string | null;
 	email: string;
+	/** The export's address, when the person matched by name has another. */
+	otherListedEmail: string | null;
 	/** True for a guess only. An address from the people list, or one the
 	 *  admin typed, is vouched for and is created confirmed. */
 	emailGuessed: boolean;
@@ -1998,6 +2000,8 @@ function draftPeople(
 			matchedBy,
 			localId: null,
 			email: "",
+			// A name match means the listed address matched no member.
+			otherListedEmail: matchedBy === "name" ? listedEmail : null,
 			emailGuessed: false,
 			role: null,
 			type: null,
