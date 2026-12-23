@@ -1,13 +1,13 @@
-import { and, eq, gt, inArray, isNotNull, notInArray, or } from "drizzle-orm";
+import { and, eq, gt, inArray, or } from "drizzle-orm";
 
 import { db } from "../db";
 import { organization } from "../db/schema/auth";
 import { project, projectMember } from "../db/schema/domain";
 import { projectBudgetAlert } from "../db/schema/notifications";
-import { memberProfile, teamLeadPerson } from "../db/schema/people";
+import { teamLeadPerson } from "../db/schema/people";
 import { loggableError } from "../lib/loggable-error";
 import { formatDurationShort } from "../lib/time";
-import { notify } from "../services/notify";
+import { deliveryBlocks, notify } from "../services/notify";
 import {
 	type BudgetUsage,
 	computeBudgetUsage,
@@ -24,18 +24,6 @@ export type BudgetAlertSummary = {
 
 const THRESHOLDS = [80, 100] as const;
 
-/** An archived person gets no notice, so they do not count as a PM. */
-const archivedIn = (organizationId: string) =>
-	db
-		.select({ userId: memberProfile.userId })
-		.from(memberProfile)
-		.where(
-			and(
-				eq(memberProfile.organizationId, organizationId),
-				isNotNull(memberProfile.archivedAt),
-			),
-		);
-
 /** The active PMs of a project. A `team_lead` assignment counts when the person
  *  has a people list, because `Access.heldAs` holds the project as PM then. */
 const projectManagers = async (
@@ -51,7 +39,6 @@ const projectManagers = async (
 				eq(projectMember.projectId, projectId),
 				eq(projectMember.active, true),
 				inArray(projectMember.role, ["pm", "team_lead"]),
-				notInArray(projectMember.userId, archivedIn(organizationId)),
 			),
 		);
 	const leads = rows.filter((r) => r.role === "team_lead").map((r) => r.userId);
@@ -68,9 +55,16 @@ const projectManagers = async (
 						),
 					);
 	const holding = new Set(listHolders.map((r) => r.userId));
-	return rows
+	const managers = rows
 		.filter((r) => r.role === "pm" || holding.has(r.userId))
 		.map((r) => r.userId);
+	// Someone the notice cannot reach must not spend the threshold.
+	const blocked = await deliveryBlocks(
+		organizationId,
+		managers,
+		"budget-alert",
+	);
+	return managers.filter((id) => !blocked.has(id));
 };
 
 /** Claims every crossed threshold of this window and returns the highest one
