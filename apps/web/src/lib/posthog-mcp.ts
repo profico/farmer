@@ -108,6 +108,23 @@ const annotateResult = (event: Parameters<BeforeSendFn>[0]): void => {
 		body === "" || body === "null" || rows === 0;
 };
 
+/** An `$exception_list`: each `value` repeats the text of the tool's answer. */
+const capturedExceptions = z.array(z.looseObject({ value: z.string() }));
+
+/** A refusal's text names workspace rows, so it is content too. The type and
+ *  the stack stay, and PostHog still groups by them. */
+const redactErrorText = (event: Parameters<BeforeSendFn>[0]): void => {
+	const { properties } = event;
+	if (properties[PostHogMCPAnalyticsProperty.ErrorMessage] !== undefined) {
+		properties[PostHogMCPAnalyticsProperty.ErrorMessage] = REDACTED;
+	}
+	if (properties.$exception_list === undefined) return;
+	const parsed = capturedExceptions.safeParse(properties.$exception_list);
+	properties.$exception_list = parsed.success
+		? parsed.data.map((entry) => ({ ...entry, value: REDACTED }))
+		: REDACTED;
+};
+
 /**
  * Content out of every event, unless the deployment asked for it.
  *
@@ -116,13 +133,15 @@ const annotateResult = (event: Parameters<BeforeSendFn>[0]): void => {
  * how much it answered — is the whole point and carries nothing about the
  * organization.
  */
-const redactContent: BeforeSendFn = (event) => {
+export const redactContent: BeforeSendFn = (event) => {
 	// Before the early return below, not after: the row count has to be taken
 	// off the real answer, and it has to be taken whether or not that answer is
 	// then redacted.
 	annotateResult(event);
 
 	if (captureContent()) return event;
+
+	redactErrorText(event);
 
 	const parameters = event.properties[PostHogMCPAnalyticsProperty.Parameters];
 	if (parameters !== undefined) {
