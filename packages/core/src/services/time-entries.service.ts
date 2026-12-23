@@ -2966,7 +2966,12 @@ export const timeEntriesService = {
 		});
 	},
 
-	update: async (ctx: Ctx, input: UpdateTimeEntryInput) => {
+	update: async (
+		ctx: Ctx,
+		input: UpdateTimeEntryInput,
+		// As on `create`: an Undo puts an entry back as it was.
+		{ restoring = false } = {},
+	) => {
 		const existing = await ctxDb(ctx).query.timeEntry.findFirst({
 			where: and(
 				eq(timeEntry.id, input.timeEntryId),
@@ -3050,6 +3055,7 @@ export const timeEntriesService = {
 		}
 
 		if (
+			!restoring &&
 			input.projectId &&
 			(input.projectId !== existing.projectId ||
 				durationSeconds > existing.durationSeconds)

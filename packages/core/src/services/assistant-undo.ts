@@ -144,11 +144,15 @@ export const applyUndo = async (ctx: Ctx, undo: AssistantUndo) => {
 			await timeEntriesService.remove(ctx, undo.entryId);
 			return;
 		case "restore_entry":
-			await timeEntriesService.update(ctx, {
-				timeEntryId: undo.entryId,
-				...undo.before,
-				projectId: undo.before.projectId ?? undefined,
-			});
+			await timeEntriesService.update(
+				ctx,
+				{
+					timeEntryId: undo.entryId,
+					...undo.before,
+					projectId: undo.before.projectId ?? undefined,
+				},
+				{ restoring: true },
+			);
 			return;
 		case "restore_description":
 			await timeEntriesService.updateDescription(ctx, {

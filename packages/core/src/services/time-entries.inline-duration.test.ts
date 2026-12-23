@@ -327,6 +327,22 @@ describe("a project that takes no more hours", () => {
 
 			await length(HOUR);
 			expect((await reread(entry.id)).durationSeconds).toBe(HOUR);
+			// Undo of an edit gives the longer length back.
+			await timeEntriesService.update(
+				ctx(),
+				{
+					timeEntryId: entry.id,
+					date: DAY,
+					projectId,
+					taskId: devTaskId,
+					description: "Work",
+					durationSeconds: 2 * HOUR,
+					overtime: false,
+					fillsDay: false,
+				},
+				{ restoring: true },
+			);
+			expect((await reread(entry.id)).durationSeconds).toBe(2 * HOUR);
 		}));
 
 	test("after the person is taken off it, the length is closed to them", async () => {
