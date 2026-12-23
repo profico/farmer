@@ -14,11 +14,25 @@
 import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
+import { member } from "../db/schema/auth";
 import { memberProfile } from "../db/schema/people";
 import { recordAudit } from "./audit";
 import { emitEvent, memberWebhookPayload } from "./events";
 import { slackService } from "./slack.service";
 import type { Ctx } from "./types";
+
+const isOnlyRow = async (row: { organizationId: string; userId: string }) => {
+	const rows = await db
+		.select({ id: member.id })
+		.from(member)
+		.where(
+			and(
+				eq(member.organizationId, row.organizationId),
+				eq(member.userId, row.userId),
+			),
+		);
+	return rows.length === 1;
+};
 
 /**
  * Record `member.joined`, match the new member to Slack, then emit
@@ -52,7 +66,8 @@ export const memberJoined = async (
 	{ keepArchive = false } = {},
 ): Promise<void> => {
 	// A mark left from an earlier membership would keep the new one closed.
-	if (!keepArchive) {
+	// Not for a second row beside the archived one: only a restore opens that.
+	if (!keepArchive && (await isOnlyRow(newMember))) {
 		await db
 			.update(memberProfile)
 			.set({ archivedAt: null, updatedAt: new Date() })

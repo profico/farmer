@@ -228,6 +228,15 @@ describe("joining with an archive mark left over", () => {
 		await memberJoined(ctx, joined, "Person One", { keepArchive: true });
 		expect(await membersService.getRole(ctx)).toBeNull();
 
+		// A second row, from a left-over invitation, does not restore.
+		const second = { id: "m-second", organizationId: ORG, userId: "u-member" };
+		await db
+			.insert(member)
+			.values({ ...second, role: "member", createdAt: new Date() });
+		await memberJoined(ctx, joined, "Person One");
+		expect(await membersService.getRole(ctx)).toBeNull();
+		await db.delete(member).where(eq(member.id, second.id));
+
 		await memberJoined(ctx, joined, "Person One");
 		expect(await membersService.getRole(ctx)).toBe("member");
 	});
