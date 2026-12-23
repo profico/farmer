@@ -645,18 +645,14 @@ export const recurringBlockRulesService = {
 
 		// No project, like every break the day assembler proposes: a break is time
 		// off the clock, not work anyone can attribute to a client.
-		const [created] = await db
-			.insert(recurringBlockRule)
-			.values({
-				organizationId: ctx.organizationId,
-				userId: ctx.userId,
-				taskId: breakTask.id,
-				description: DEFAULT_BREAK_BLOCK.description,
-				daysOfWeek: [...DEFAULT_BREAK_BLOCK.daysOfWeek],
-				durationSeconds: DEFAULT_BREAK_BLOCK.durationSeconds,
-			})
-			.returning();
-		if (!created) throw new Error("Failed to create the break block");
+		const created = await insertRule(ctx, {
+			organizationId: ctx.organizationId,
+			userId: ctx.userId,
+			taskId: breakTask.id,
+			description: DEFAULT_BREAK_BLOCK.description,
+			daysOfWeek: [...DEFAULT_BREAK_BLOCK.daysOfWeek],
+			durationSeconds: DEFAULT_BREAK_BLOCK.durationSeconds,
+		});
 		await materializeNow(ctx);
 		return created;
 	},

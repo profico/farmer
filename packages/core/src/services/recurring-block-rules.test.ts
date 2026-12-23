@@ -980,7 +980,7 @@ describe("the rule limit", () => {
 			Array.from({ length: MAX_RULES_PER_PERSON }, () => ({
 				organizationId: ORG_ID,
 				userId: USER_ID,
-				taskId: breakTaskId,
+				taskId: devTaskId,
 				daysOfWeek: WEEKDAYS,
 				description: "",
 				durationSeconds: 1800,
@@ -988,5 +988,8 @@ describe("the rule limit", () => {
 			})),
 		);
 		await expect(breakRuleFrom()).rejects.toThrow(/at most 100/);
+		await expect(recurringBlockRulesService.enableBreak(ctx)).rejects.toThrow(
+			/at most 100/,
+		);
 	});
 });
