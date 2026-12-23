@@ -131,6 +131,38 @@ describe("DeviceStore column migration", () => {
 		DeviceStore.open(path).close();
 	});
 
+	test("lowers a stored APNs token and keeps its proof", () => {
+		directory = mkdtempSync(join(tmpdir(), "push-relay-"));
+		const path = join(directory, "relay.sqlite");
+		const upper = "AB".repeat(32);
+		const first = DeviceStore.open(path);
+		for (const platform of ["ios", "android"] as const) {
+			first.insert({
+				relayId: `${platform}-relay-id-0123456`,
+				platform,
+				pushToken: upper,
+				apnsEnvironment: null,
+				liveActivityStartToken: null,
+				secretHash: "0".repeat(64),
+				createdAt: 1,
+				updatedAt: 1,
+				lastSeenAt: 1,
+			});
+		}
+		first.touch("ios-relay-id-0123456", 5, upper);
+		first.close();
+
+		const store = DeviceStore.open(path);
+		const lower = upper.toLowerCase();
+		expect(store.find("ios-relay-id-0123456")?.pushToken).toBe(lower);
+		expect(store.find("android-relay-id-0123456")?.pushToken).toBe(upper);
+		// The same token again is no token change, so the proof stays.
+		store.update("ios-relay-id-0123456", { pushToken: lower }, 9);
+		expect(store.evict(10)).toBe(1);
+		expect(store.find("ios-relay-id-0123456")).not.toBeNull();
+		store.close();
+	});
+
 	test("a delivered push protects a device from the unproven prune", () => {
 		const store = DeviceStore.open(":memory:");
 		for (const relayId of [

@@ -197,6 +197,10 @@ export class DeviceStore {
 				this.#db.run("ALTER TABLE device ADD COLUMN token_bound_at INTEGER");
 				this.#db.run("UPDATE device SET token_bound_at = created_at");
 			}
+			// The relay stores an APNs token in lower case (`spelled`).
+			this.#db.run(
+				"UPDATE device SET push_token = lower(push_token) WHERE platform = 'ios' AND push_token <> lower(push_token)",
+			);
 			this.#db.run("DROP INDEX IF EXISTS device_push_token");
 			this.#db.run(
 				"CREATE INDEX IF NOT EXISTS device_push_token_bound ON device (push_token, token_bound_at)",
@@ -323,13 +327,14 @@ export class DeviceStore {
 				)
 				.run({ limit }).changes;
 			if (unproven >= limit) return unproven;
-			// Every row that is left is proven, so an older binding is enough.
+			// Every row that is left is proven. One index lookup per row: an
+			// EXISTS over the older bindings is quadratic on a shared token.
 			const repeated = this.#db
 				.query(
 					`DELETE FROM device WHERE relay_id IN (
-						SELECT relay_id FROM device AS d WHERE EXISTS (
-							SELECT 1 FROM device AS o WHERE o.push_token = d.push_token
-								AND (o.token_bound_at, o.rowid) < (d.token_bound_at, d.rowid))
+						SELECT relay_id FROM device AS d WHERE d.rowid <> (
+							SELECT o.rowid FROM device AS o WHERE o.push_token = d.push_token
+							ORDER BY o.token_bound_at, o.rowid LIMIT 1)
 						ORDER BY created_at, rowid LIMIT $limit)`,
 				)
 				.run({ limit: limit - unproven }).changes;
