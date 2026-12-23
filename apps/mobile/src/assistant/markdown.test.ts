@@ -4,6 +4,8 @@ import {
 	type Block,
 	columnAlign,
 	parseBlocks,
+	externalHost,
+	hostAfterLabel,
 	parseInline,
 	printDayKey,
 	safeHref,
@@ -123,6 +125,44 @@ describe("parseBlocks", () => {
 		const json =
 			'```json\n{"type":"bar","data":[{"label":"A","value":1}]}\n```';
 		expect(kinds(parseBlocks(json, false))).toEqual(["chart"]);
+	});
+});
+
+describe("externalHost", () => {
+	test("gives the host that the link opens", () => {
+		expect(externalHost("https://first.example@Second.Example/a")).toBe(
+			"second.example",
+		);
+		expect(externalHost("https://second.example\\@first.example")).toBe(
+			"second.example",
+		);
+		expect(externalHost("https://\u010dasopis.example")).toBe(
+			"%u10dasopis.example",
+		);
+		expect(externalHost("mailto:a@b.example")).toBeNull();
+	});
+});
+
+describe("hostAfterLabel", () => {
+	const href = "https://a.example/x";
+
+	test("is silent when the label already starts with the host", () => {
+		expect(hostAfterLabel(href, href)).toBeNull();
+		expect(hostAfterLabel("A.Example/x", href)).toBeNull();
+		expect(
+			hostAfterLabel("http://a.example:8080", "http://a.example:8080/"),
+		).toBeNull();
+	});
+
+	test("gives the host for any other label", () => {
+		for (const label of [
+			"Izvje\u0161taj",
+			"a.example report",
+			"https://a.example.b.example/x",
+			"https://a.example@b.example",
+		]) {
+			expect(hostAfterLabel(label, href)).toBe("a.example");
+		}
 	});
 });
 
