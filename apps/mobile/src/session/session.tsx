@@ -20,6 +20,8 @@ import {
 	writeSession,
 } from "./storage";
 
+/** The longest time that a sign-out waits for the revoke. */
+const REVOKE_WAIT_MS = 3_000;
 /** The longest time that a sign-out waits for the push teardown. */
 const TEARDOWN_WAIT_MS = 3_000;
 
@@ -120,7 +122,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 				// Signing out must work offline too: a failed revoke still
 				// forgets the token here, and the session ends on the server in
 				// time.
-				await state.client.signOut().catch(() => undefined);
+				await Promise.race([
+					state.client.signOut().catch(() => undefined),
+					new Promise((resolve) => setTimeout(resolve, REVOKE_WAIT_MS)),
+				]);
 			}
 		}
 		await forget();

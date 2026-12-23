@@ -51,7 +51,7 @@ function Centered({ children }: { children: ReactNode }) {
  */
 function SignedInTabs() {
 	const palette = usePalette();
-	const { state, setWorkspace, forget } = useSession();
+	const { state, setWorkspace, signOut } = useSession();
 	const me = useMe();
 	const stored = state.status === "signed_in" ? state.session.workspace : null;
 	const organizations = me.data?.organizations ?? [];
@@ -71,7 +71,7 @@ function SignedInTabs() {
 					<ActionButton
 						label="Sign out"
 						variant="text"
-						onPress={() => void forget()}
+						onPress={() => void signOut()}
 					/>
 				</View>
 			</Centered>
