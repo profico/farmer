@@ -107,7 +107,7 @@ describe("DeviceStore column migration", () => {
 			`INSERT INTO device VALUES ('old-relay-id-0123456789', 'android', 'tok-0123456789', NULL, NULL, 'h', 1, 1, 7, NULL)`,
 		);
 		old.run(
-			`INSERT INTO device VALUES ('push-relay-id-012345678', 'android', 'tok-0123456789', NULL, NULL, 'h', 2, 2, 7, 5)`,
+			`INSERT INTO device VALUES ('push-relay-id-012345678', 'android', 'tok-push', NULL, NULL, 'h', 2, 2, 7, 5)`,
 		);
 		old.run(
 			`INSERT INTO device VALUES ('junk-relay-id-01234567', 'android', 'tok-junk', NULL, NULL, 'h', 3, 3, 3, NULL)`,
@@ -117,7 +117,7 @@ describe("DeviceStore column migration", () => {
 		const store = DeviceStore.open(path);
 		// A row seen after its registration gets last_seen_at as proof. A row
 		// never seen after it (last_seen_at = created_at) stays unproven.
-		expect(store.pruneUnprovenOldest(10)).toBe(1);
+		expect(store.evict(10)).toBe(1);
 		expect(store.find("junk-relay-id-01234567")).toBeNull();
 		expect(store.find("old-relay-id-0123456789")).not.toBeNull();
 		expect(
@@ -129,6 +129,38 @@ describe("DeviceStore column migration", () => {
 		store.close();
 		// A second open finds the column and adds nothing.
 		DeviceStore.open(path).close();
+	});
+
+	test("lowers a stored APNs token and keeps its proof", () => {
+		directory = mkdtempSync(join(tmpdir(), "push-relay-"));
+		const path = join(directory, "relay.sqlite");
+		const upper = "AB".repeat(32);
+		const first = DeviceStore.open(path);
+		for (const platform of ["ios", "android"] as const) {
+			first.insert({
+				relayId: `${platform}-relay-id-0123456`,
+				platform,
+				pushToken: upper,
+				apnsEnvironment: null,
+				liveActivityStartToken: null,
+				secretHash: "0".repeat(64),
+				createdAt: 1,
+				updatedAt: 1,
+				lastSeenAt: 1,
+			});
+		}
+		first.touch("ios-relay-id-0123456", 5, upper);
+		first.close();
+
+		const store = DeviceStore.open(path);
+		const lower = upper.toLowerCase();
+		expect(store.find("ios-relay-id-0123456")?.pushToken).toBe(lower);
+		expect(store.find("android-relay-id-0123456")?.pushToken).toBe(upper);
+		// The same token again is no token change, so the proof stays.
+		store.update("ios-relay-id-0123456", { pushToken: lower }, 9);
+		expect(store.evict(10)).toBe(1);
+		expect(store.find("ios-relay-id-0123456")).not.toBeNull();
+		store.close();
 	});
 
 	test("a delivered push protects a device from the unproven prune", () => {
@@ -149,8 +181,8 @@ describe("DeviceStore column migration", () => {
 				lastSeenAt: 1,
 			});
 		}
-		store.touch("proven-relay-id-0123456", 5, true);
-		expect(store.pruneUnprovenOldest(10)).toBe(1);
+		store.touch("proven-relay-id-0123456", 5, "token-proven-relay-id-0123456");
+		expect(store.evict(10)).toBe(1);
 		expect(store.find("proven-relay-id-0123456")).not.toBeNull();
 		store.close();
 	});

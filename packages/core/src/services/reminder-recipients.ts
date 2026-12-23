@@ -38,7 +38,7 @@ import {
 	type ReminderKind,
 	type ReminderSettings,
 } from "../schema/reminder-settings";
-import { shownEmail } from "./claim-name";
+import { shownEmail, shownName } from "./claim-name";
 import {
 	complianceService,
 	type TrackingReport,
@@ -273,7 +273,11 @@ const logReminders = async (
 	if (holidays.has(dayKey)) return [];
 
 	const people = await db
-		.select({ userId: member.userId, name: user.name, email: shownEmail() })
+		.select({
+			userId: member.userId,
+			name: shownName(ctx.organizationId),
+			email: shownEmail(),
+		})
 		.from(member)
 		.innerJoin(user, eq(user.id, member.userId))
 		.leftJoin(
@@ -566,8 +570,10 @@ const digestLines = (
 		total > DIGEST_LIST_LIMIT
 			? [`• and ${String(total - DIGEST_LIST_LIMIT)} more`]
 			: [];
+	// A name is one line of the list.
+	const oneLine = (text: string) => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
 	const line = (r: TrackingRow) =>
-		`• ${name(r)} — ${short(r.totalSeconds)} of ${short(r.targetSeconds ?? 0)} (${short(
+		`• ${name({ userId: r.userId, name: oneLine(r.name) })} — ${short(r.totalSeconds)} of ${short(r.targetSeconds ?? 0)} (${short(
 			(r.targetSeconds ?? 0) - r.totalSeconds,
 		)} short)`;
 	const lines: string[] = [];
@@ -607,7 +613,7 @@ const digest = async (
 			.select({
 				userId: member.userId,
 				role: member.role,
-				name: user.name,
+				name: shownName(ctx.organizationId),
 				email: shownEmail(),
 			})
 			.from(member)

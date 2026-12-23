@@ -403,6 +403,8 @@ export const slackService = {
 				and(
 					eq(member.organizationId, ctx.organizationId),
 					isNull(memberProfile.archivedAt),
+					// Accepting a claim runs this match again.
+					isNull(memberProfile.claimPendingSince),
 				),
 			);
 

@@ -1,5 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
 
+import { DrizzleQueryError } from "drizzle-orm/errors";
+
 import {
 	isSealed,
 	isSealedWithCurrentKey,
@@ -241,4 +243,23 @@ describe("rotation through BETTER_AUTH_SECRETS", () => {
 			expect(calls).toBe(0);
 		});
 	});
+});
+
+test("a failed reseal logs no value of the query", async () => {
+	const logged = spyOn(console, "error").mockImplementation(() => undefined);
+	try {
+		await withRotation(`${NEW},${OLD}`, async () => {
+			await openAndHeal(
+				"xoxb-plain",
+				async () => {
+					throw new DrizzleQueryError("update t set v = $1", ["xoxb-plain"]);
+				},
+				"a test key",
+			);
+		});
+		expect(JSON.stringify(logged.mock.calls)).not.toContain("xoxb-plain");
+		expect(logged).toHaveBeenCalled();
+	} finally {
+		logged.mockRestore();
+	}
 });

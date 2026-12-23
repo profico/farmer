@@ -1,3 +1,4 @@
+import type { CallToolRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -5,6 +6,7 @@ import { declaresBodyOver, readBodyUpTo } from "#/lib/request-body.ts";
 import { resolveMcpOrgContext } from "#/server/api-auth.ts";
 import {
 	admitCaller,
+	type Admission,
 	admitRequest,
 	admitWrite,
 	callerAddress,
@@ -112,6 +114,72 @@ const payloadTooLarge = () =>
 		{ status: 413 },
 	);
 
+const serverFailed = () =>
+	Response.json(
+		{
+			jsonrpc: "2.0",
+			error: { code: -32603, message: "The server failed. Try again." },
+			id: null,
+		},
+		{ status: 500 },
+	);
+
+/** The stateless server has no stream to open and no session to end. */
+const methodNotAllowed = () =>
+	Response.json(
+		{
+			jsonrpc: "2.0",
+			error: { code: -32000, message: "Method not allowed" },
+			id: null,
+		},
+		{ status: 405, headers: { Allow: "POST" } },
+	);
+
+/**
+ * The tool calls of one request, which may carry a batch. They run one at a
+ * time, and each past the first counts as a request of its own (the first is
+ * the HTTP request, already counted).
+ */
+const toolCallQueue = (userId: string) => {
+	let calls = 0;
+	let last: Promise<unknown> = Promise.resolve();
+	return <TResult>(run: () => Promise<TResult>) => {
+		calls += 1;
+		const admitted: Admission =
+			calls > 1 ? admitRequest("mcp", userId) : { ok: true };
+		if (!admitted.ok) {
+			return text(
+				`Too many requests. Wait ${admitted.retryAfterSeconds}s and try again.`,
+				true,
+			);
+		}
+		const next = last.then(run);
+		last = next.catch(() => undefined);
+		return next;
+	};
+};
+
+/** The caller's Ctx, or the Response that refuses the request. */
+const authenticate = async (request: Request, orgSlug: string) => {
+	const address = callerAddress(request);
+	let ctx: Awaited<ReturnType<typeof resolveMcpOrgContext>>;
+	try {
+		ctx = await resolveMcpOrgContext(request, orgSlug);
+	} catch (error) {
+		// Logged without the values of its query.
+		const { loggableError } = await import("@farmer/core/lib/loggable-error");
+		console.error("[mcp] sign-in failed", loggableError(error));
+		return serverFailed();
+	}
+	if (ctx) return ctx;
+	// A slug that does not exist, a caller with no credential and an ex-member
+	// are one answer on purpose — see `resolveMcpOrgContext`.
+	const failed = recordAuthFailure("mcp", address);
+	return failed.ok
+		? unauthorized(new URL(request.url).origin)
+		: tooManyRequests(failed.retryAfterSeconds);
+};
+
 const handle = async (request: Request, orgSlug: string) => {
 	// The kill switch, before auth and before anything is imported: a feature
 	// switched off at the deployment has no live endpoint, rather than one that
@@ -126,24 +194,20 @@ const handle = async (request: Request, orgSlug: string) => {
 	// Counted by address BEFORE the credential is resolved: resolving it is a
 	// session read and a token read, and the per-user limit below cannot apply
 	// to a caller that never became a user. See api-rate-limit.ts.
-	const address = callerAddress(request);
-	const caller = admitCaller("mcp", address);
+	const caller = admitCaller("mcp", callerAddress(request));
 	if (!caller.ok) return tooManyRequests(caller.retryAfterSeconds);
 	// The declared size, before the credential is resolved: it is a header read
 	// and costs nothing. A body with no Content-Length is measured below.
 	if (declaresBodyOver(request, MAX_MCP_BODY_BYTES)) return payloadTooLarge();
 
-	const origin = new URL(request.url).origin;
-	const ctx = await resolveMcpOrgContext(request, orgSlug);
-	// A slug that does not exist, a caller with no credential and an ex-member
-	// are one answer on purpose — see `resolveMcpOrgContext`.
-	if (!ctx) {
-		recordAuthFailure("mcp", address);
-		return unauthorized(origin);
-	}
+	const ctx = await authenticate(request, orgSlug);
+	if (ctx instanceof Response) return ctx;
 
 	const admitted = admitRequest("mcp", ctx.userId);
 	if (!admitted.ok) return tooManyRequests(admitted.retryAfterSeconds);
+	// After the credential, so a client with none still gets the 401 that starts
+	// its OAuth flow.
+	if (request.method !== "POST") return methodNotAllowed();
 
 	const { ctxAccess, findTool, agentErrorMessage, mcpToolDefinitions } =
 		await import("@farmer/core/services");
@@ -178,7 +242,8 @@ const handle = async (request: Request, orgSlug: string) => {
 		tools: mcpToolDefinitions(access),
 	}));
 
-	server.setRequestHandler(types.CallToolRequestSchema, async (call) => {
+	const inTurn = toolCallQueue(ctx.userId);
+	const callTool = async (call: CallToolRequest) => {
 		const tool = findTool(call.params.name);
 		// Four different answers, not one, and the wording is `executeTool`'s for
 		// the same reason it is worded that way there: an unknown tool, a tool the
@@ -236,24 +301,23 @@ const handle = async (request: Request, orgSlug: string) => {
 				true,
 			);
 		}
-	});
+	};
+	server.setRequestHandler(types.CallToolRequestSchema, (call) =>
+		inTurn(() => callTool(call)),
+	);
 
 	// Read with a ceiling before the transport sees it, because the transport
-	// reads without one. Only a POST carries a message; the transport answers
-	// GET and DELETE without reading a body. The bytes go back into a fresh
-	// Request so the transport still does its own parsing and its own errors.
-	// The signal goes along, so a client that hangs up still aborts the call.
-	let message = request;
-	if (request.method === "POST") {
-		const body = await readBodyUpTo(request, MAX_MCP_BODY_BYTES);
-		if (!body.ok) return payloadTooLarge();
-		message = new Request(request.url, {
-			method: request.method,
-			headers: request.headers,
-			body: body.bytes,
-			signal: request.signal,
-		});
-	}
+	// reads without one. The bytes go back into a fresh Request so the transport
+	// still does its own parsing and its own errors. The signal goes along, so a
+	// client that hangs up still aborts the call.
+	const body = await readBodyUpTo(request, MAX_MCP_BODY_BYTES);
+	if (!body.ok) return payloadTooLarge();
+	const message = new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: body.bytes,
+		signal: request.signal,
+	});
 
 	const transport = new WebStandardStreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
@@ -266,10 +330,8 @@ const handle = async (request: Request, orgSlug: string) => {
 export const Route = createFileRoute("/api/mcp/$orgSlug")({
 	server: {
 		handlers: {
-			// All three verbs the Streamable HTTP transport defines. GET opens the
-			// server-to-client stream and DELETE ends a session; both are answered
-			// by the transport itself, which in stateless mode declines them — the
-			// handlers exist so that the answer is the protocol's own 405 rather
+			// All three verbs the Streamable HTTP transport defines. GET and DELETE
+			// have handlers so that the answer is the protocol's own 405 rather
 			// than the router's 404, which a client reads as a wrong URL.
 			GET: ({ request, params }) => handle(request, params.orgSlug),
 			POST: ({ request, params }) => handle(request, params.orgSlug),

@@ -302,10 +302,16 @@ link carries a one-time code, not the session (ADR 0005). The code is in
 - **No audit line of its own.** The exchange makes no session. The sign-in is
   recorded as `auth.signed_in` when the session is created, as for the web.
 - **The browser gets no web session.** The callback sends no session cookie, only a short-lived signed cookie that the confirmation page reads. A web session that the browser already holds stays.
+- **`iss` is optional.** When the link has `iss`, the app redeems the code
+  only if it is the origin that the flow started on. Older servers do not send
+  it.
 - **The exchange is the only path.** The link never carries the session, and
   the app reads a code and nothing else from it. The app always sends `cc`.
 - The password sign-in, the device flow and API tokens do not use the link
   and did not change.
+- **The device flow stays on one origin.** The app opens the approval page
+  only on the origin that the person chose. `verification_uri` is built on
+  `BETTER_AUTH_URL`, so the person must connect to that address.
 
 ### The proxy guard
 

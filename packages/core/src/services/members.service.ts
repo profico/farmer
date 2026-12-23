@@ -286,36 +286,18 @@ export const membersService = {
 		return row?.role ?? null;
 	},
 
-	/** Resolve better-auth's `memberIdOrEmail` (the removal endpoint accepts
-	 *  either) to the person's user id, before the membership row disappears.
-	 *  `team_lead_person` is keyed on user id, not member id, so the caller
-	 *  needs this to clean up the person's lists once the removal itself has
-	 *  gone through `auth.api.removeMember`. Null when neither matches — the
-	 *  removal call itself is what reports that failure. */
-	resolveUserId: async (
-		ctx: Ctx,
-		memberIdOrEmail: string,
-	): Promise<string | null> => {
-		const byId = await db.query.member.findFirst({
+	/** The user id behind a membership row id, before the row disappears.
+	 *  `team_lead_person` is keyed on user id. By row id only: an imported
+	 *  person's `user.email` is not the address the org sees. */
+	resolveUserId: async (ctx: Ctx, memberId: string): Promise<string | null> => {
+		const row = await db.query.member.findFirst({
 			where: and(
 				eq(member.organizationId, ctx.organizationId),
-				eq(member.id, memberIdOrEmail),
+				eq(member.id, memberId),
 			),
 			columns: { userId: true },
 		});
-		if (byId) return byId.userId;
-		const byEmail = await db
-			.select({ userId: member.userId })
-			.from(member)
-			.innerJoin(user, eq(member.userId, user.id))
-			.where(
-				and(
-					eq(member.organizationId, ctx.organizationId),
-					eq(user.email, memberIdOrEmail),
-				),
-			)
-			.limit(1);
-		return byEmail[0]?.userId ?? null;
+		return row?.userId ?? null;
 	},
 
 	/** Everyone in the org, as names and faces only.

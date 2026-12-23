@@ -44,6 +44,7 @@ import { loggableErrorLine } from "@farmer/core/lib/loggable-error";
 import { requireProductionEnv } from "@farmer/core/lib/required-env";
 
 import { acceptsGzip } from "./src/lib/accept-encoding.ts";
+import { boundAnonymousBody } from "./src/lib/anonymous-body.ts";
 import { applySecurityHeaders } from "./src/lib/security-headers.ts";
 
 // Configuration
@@ -58,7 +59,8 @@ const SERVER_ENTRY_POINT = "./dist/server/server.js";
  * `request.json()` before any middleware — so before the session is checked —
  * and Bun's default ceiling is 128MB. Any unauthenticated POST could make the
  * process buffer that much. Bun answers 413 past this limit, for a
- * `Content-Length` body and a chunked one alike.
+ * `Content-Length` body and a chunked one alike. A caller with no session gets
+ * the much smaller limit of `lib/anonymous-body.ts`.
  *
  * The largest legitimate body is a Harvest import step. `importDays` carries
  * up to `HARVEST_CHUNK_MAX_ROWS` (5,000) rows, and measured through the same
@@ -82,6 +84,17 @@ const MAX_REQUEST_BODY_BYTES =
 	Number.isFinite(configuredBodyLimit) && configuredBodyLimit > 0
 		? configuredBodyLimit
 		: DEFAULT_MAX_REQUEST_BODY_BYTES;
+
+/** Whether the cookie names a live session. A cookie with a bad signature is
+ *  refused with no database read. No refresh: its cookie would be lost. */
+const hasSession = async (headers: Headers): Promise<boolean> => {
+	const { auth } = await import("@farmer/core/auth");
+	const session = await auth.api.getSession({
+		headers,
+		query: { disableRefresh: true },
+	});
+	return session !== null;
+};
 
 // Logging utilities for professional output
 const log = {
@@ -687,7 +700,14 @@ async function initializeServer() {
 					const socketAddress = bunServer.requestIP(req)?.address;
 					if (socketAddress)
 						req.headers.set(SOCKET_ADDRESS_HEADER, socketAddress);
-					const res = await handler.fetch(req);
+					const bounded = await boundAnonymousBody(req, hasSession);
+					if (!bounded) {
+						return new Response("Payload Too Large", {
+							status: 413,
+							headers: applySecurityHeaders(new Headers()),
+						});
+					}
+					const res = await handler.fetch(bounded);
 					const headers = applySecurityHeaders(new Headers(res.headers));
 					if (!headers.has("Cache-Control")) {
 						headers.set("Cache-Control", "private, no-store, must-revalidate");

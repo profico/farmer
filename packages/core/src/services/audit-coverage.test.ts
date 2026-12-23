@@ -334,6 +334,7 @@ const SERVICES = {
 				updateSettings: true,
 				syncNow: { via: "syncOrganization" },
 				syncOrganization: { via: "commitPass" },
+				recordTimeout: { via: "recordFailure" },
 			},
 			exempt: {
 				refreshReasons: "refreshes a cached copy of absence.io's own list",
@@ -400,6 +401,7 @@ const SERVICES = {
 				"listRange",
 				"getOwn",
 				"getOwnDetailed",
+				"getRemovableAbsence",
 				"listAbsenceForUser",
 				"absenceTotals",
 			],

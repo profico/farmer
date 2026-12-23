@@ -923,6 +923,26 @@ describe("matching existing rows", () => {
 			},
 		]);
 		expect(plan.review.people[0]?.matchedBy).toBe("name");
+		expect(plan.review.people[0]?.otherListedEmail).toBeNull();
+	});
+
+	test("a name match keeps the other listed address for the review", async () => {
+		const { plan } = await planFor(
+			[
+				timeReport([{}]),
+				peopleList([
+					{ first: "Ana", last: "Horvat", email: "ana.old@example.com" },
+				]),
+			],
+			anaSnapshot({
+				members: [member("u-ana", "Ana Horvat", "a.h@example.org", null)],
+			}),
+		);
+		expect(plan.review.people[0]).toMatchObject({
+			matchedBy: "name",
+			email: "a.h@example.org",
+			otherListedEmail: "ana.old@example.com",
+		});
 	});
 
 	test("a mapping from an earlier run wins over a name match", async () => {

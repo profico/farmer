@@ -1,18 +1,16 @@
-// The Harvest import with several organizations on the instance: a person
-// whose address already has a user here is attached with a PENDING CLAIM, in
-// the same way as an address with no account. The people list comes from the
-// importing org's admin, so it is not the person's consent: the person uses
-// the org only after they accept it (import-claims.service.ts). In single-org
-// mode a listed address still attaches the user directly
-// (harvest-import.test.ts).
+// The Harvest import with several organizations on the instance: each person
+// becomes a placeholder with a PENDING CLAIM, whether or not a user holds the
+// address. The people list comes from the importing org's admin, so it is not
+// the person's consent: the person uses the org only after they accept it
+// (import-claims.service.ts). In single-org mode a listed address still
+// attaches the user directly (harvest-import.test.ts).
 //
 //   1. NO ANSWER SAYS WHETHER AN ADDRESS HAS AN ACCOUNT. The result of
-//      `start`, the invitations and the snapshot are the same for an address
-//      with an account and for one without (issue #158).
+//      `start`, the ids, the invitations and the snapshot are the same for an
+//      address with an account and for one without (issue #158).
 //   2. NO MEMBERSHIP WITHOUT CONSENT. The `member` row carries a pending claim.
-//   3. THE HOURS ARE WRITTEN NOW, under the user, and a second run matches
-//      the person.
-//   4. UNDO REMOVES ONLY THIS ORG'S ROWS from an attached user.
+//   3. THE HOURS ARE WRITTEN NOW, and a second run matches the person.
+//   4. UNDO REMOVES ONLY WHAT THE RUN MADE.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
@@ -28,8 +26,8 @@ import {
 	user,
 } from "../db/schema/auth";
 import { timeEntry } from "../db/schema/domain";
-import { importPendingPerson } from "../db/schema/import";
-import { memberProfile } from "../db/schema/people";
+import { importMapping, importPendingPerson } from "../db/schema/import";
+import { memberProfile, teamLeadPerson } from "../db/schema/people";
 import { placeholderEmail } from "../lib/import-placeholder";
 import { setInstanceSettingsForTests } from "../lib/instance-settings";
 import type { HarvestStartInput } from "../schema/harvest-import";
@@ -120,6 +118,14 @@ const profileOf = (userId: string) =>
 		),
 	});
 
+const placeholderOf = async (email: string) => {
+	const [row] = await db
+		.select({ userId: importPendingPerson.userId })
+		.from(importPendingPerson)
+		.where(eq(importPendingPerson.email, email));
+	return present(row, `the pending row of ${email}`).userId;
+};
+
 beforeAll(async () => {
 	for (const name of ENV_NAMES) delete process.env[name];
 	setInstanceSettingsForTests({});
@@ -198,7 +204,7 @@ afterAll(async () => {
 describe("harvest import with several organizations", () => {
 	let runId: string;
 
-	test("an existing user gets a pending claim, like an address with no account", async () => {
+	test("an existing user gets a placeholder, like an address with no account", async () => {
 		const result = await harvestImportService.start(
 			admin,
 			plan([
@@ -213,29 +219,30 @@ describe("harvest import with several organizations", () => {
 		expect(result.created.invited).toBe(0);
 		expect(result.invited).toEqual([]);
 
-		for (const id of [OUTSIDER, LONER]) {
-			expect(await membershipOf(id)).toBeDefined();
-			expect((await profileOf(id))?.claimPendingSince).toBeInstanceOf(Date);
+		for (const [id, email] of [
+			[OUTSIDER, OUTSIDER_EMAIL],
+			[LONER, LONER_EMAIL],
+			[null, "fresh@example.com"],
+		] as const) {
+			const made = present(
+				await db.query.user.findFirst({
+					where: eq(user.id, await placeholderOf(email)),
+				}),
+				"the made user",
+			);
+			expect(made.email).toBe(placeholderEmail(made.id));
+			expect(made.emailVerified).toBe(false);
+			expect((await profileOf(made.id))?.claimPendingSince).toBeInstanceOf(
+				Date,
+			);
+			// The account is not touched, so its id says nothing.
+			if (id) expect(await membershipOf(id)).toBeUndefined();
 		}
-		// The address has no account, so the user is a placeholder (issue #162).
-		const [pending] = await db
-			.select({ userId: importPendingPerson.userId })
-			.from(importPendingPerson)
-			.where(eq(importPendingPerson.email, "fresh@example.com"));
-		const made = present(
-			await db.query.user.findFirst({
-				where: eq(user.id, present(pending, "the pending row").userId),
-			}),
-			"the made user",
-		);
-		expect(made.email).toBe(placeholderEmail(made.id));
-		expect(made.emailVerified).toBe(false);
 		expect(
 			await db.query.user.findFirst({
 				where: eq(user.email, "fresh@example.com"),
 			}),
 		).toBeUndefined();
-		expect((await profileOf(made.id))?.claimPendingSince).toBeInstanceOf(Date);
 
 		// No invitation, no email, no `member.invited` row for any of them.
 		expect(
@@ -280,21 +287,22 @@ describe("harvest import with several organizations", () => {
 		await harvestImportService.undo(admin, { runId: withAccount.runId });
 	});
 
-	test("the snapshot does not say that an attached user has an account", async () => {
+	test("the snapshot does not say that a user holds the address", async () => {
 		const snap = await harvestImportService.snapshot(admin, {
 			from: "2025-01-01",
 			to: "2025-12-31",
 			emails: [],
 		});
 		const outsider = present(
-			snap.members.find((m) => m.userId === OUTSIDER),
-			"the attached member",
+			snap.members.find((m) => m.email === OUTSIDER_EMAIL),
+			"the imported member",
 		);
+		expect(outsider.userId).toBe(await placeholderOf(OUTSIDER_EMAIL));
 		expect(outsider.hasAccount).toBe(false);
 		expect(snap.members.some((m) => m.invited)).toBe(false);
 	});
 
-	test("the attached person's hours are written at once", async () => {
+	test("the person's hours are written at once", async () => {
 		const result = await harvestImportService.importDays(admin, {
 			runId,
 			days: [
@@ -319,10 +327,10 @@ describe("harvest import with several organizations", () => {
 			.select({ userId: timeEntry.userId })
 			.from(timeEntry)
 			.where(eq(timeEntry.organizationId, ORG));
-		expect(rows).toEqual([{ userId: OUTSIDER }]);
+		expect(rows).toEqual([{ userId: await placeholderOf(OUTSIDER_EMAIL) }]);
 	});
 
-	test("a second run matches the attached person", async () => {
+	test("a second run matches the person", async () => {
 		const again = await harvestImportService.start(
 			admin,
 			plan(
@@ -330,7 +338,7 @@ describe("harvest import with several organizations", () => {
 					{
 						action: "match",
 						sourceKey: "out",
-						localId: OUTSIDER,
+						localId: await placeholderOf(OUTSIDER_EMAIL),
 						startDate: null,
 					},
 				],
@@ -341,10 +349,10 @@ describe("harvest import with several organizations", () => {
 		await harvestImportService.undo(admin, { runId: again.runId });
 	});
 
-	test("undo removes this org's rows and keeps the user and other orgs", async () => {
+	test("undo removes the made users and keeps the accounts", async () => {
+		const before = await placeholderOf(OUTSIDER_EMAIL);
 		await harvestImportService.undo(admin, { runId });
-		expect(await membershipOf(OUTSIDER)).toBeUndefined();
-		expect(await profileOf(OUTSIDER)).toBeUndefined();
+		expect(await membershipOf(before)).toBeUndefined();
 		expect(await membershipOf(OUTSIDER, OTHER_ORG)).toBeDefined();
 		expect(
 			await db
@@ -352,18 +360,22 @@ describe("harvest import with several organizations", () => {
 				.from(timeEntry)
 				.where(eq(timeEntry.organizationId, ORG)),
 		).toEqual([]);
-		// The user is not the run's to delete.
 		for (const id of [OUTSIDER, LONER]) {
 			expect(
 				await db.query.user.findFirst({ where: eq(user.id, id) }),
 			).toBeDefined();
 		}
-		// A user the run made is deleted.
 		expect(
-			await db.query.user.findFirst({
-				where: eq(user.email, "fresh@example.com"),
-			}),
+			await db.query.user.findFirst({ where: eq(user.id, before) }),
 		).toBeUndefined();
+
+		// A new run gives a new id, with an account or without one.
+		const again = await harvestImportService.start(
+			admin,
+			plan([person("out", OUTSIDER_EMAIL)], []),
+		);
+		expect(await placeholderOf(OUTSIDER_EMAIL)).not.toBe(before);
+		await harvestImportService.undo(admin, { runId: again.runId });
 	});
 });
 
@@ -425,20 +437,22 @@ describe("what the org sees of a pending claim", () => {
 		expect(seenFound.rosterImage).toBeNull();
 
 		// An audit label written for a pending person carries the claim name.
-		await membersService.setStartDate(admin, GUESSED, "2024-02-02");
+		const pending = await placeholderOf(GUESSED_EMAIL);
+		await membersService.setStartDate(admin, pending, "2024-02-02");
 		const audit = await db
 			.select({ label: auditEvent.targetLabel })
 			.from(auditEvent)
 			.where(
 				and(
 					eq(auditEvent.organizationId, ORG),
-					eq(auditEvent.subjectUserId, GUESSED),
+					eq(auditEvent.subjectUserId, pending),
 				),
 			);
 		expect(audit.length).toBeGreaterThan(0);
 		expect(audit.every((a) => a.label === GUESS_NAME)).toBe(true);
 
 		// After the person accepts, the org sees the account as it is.
+		await membersService.confirmEmail(admin, pending);
 		await importClaimsService.accept({ organizationId: ORG, userId: GUESSED });
 		const accepted = await seenOf(GUESSED_EMAIL);
 		expect(accepted.rosterName).toBe("Guessed");
@@ -458,37 +472,101 @@ describe("a person who declined a claim", () => {
 			admin,
 			plan([person("dec one", LONER_EMAIL)], []),
 		);
+		const placeholder = await placeholderOf(LONER_EMAIL);
 		const loner = { organizationId: ORG, userId: LONER };
-		await importClaimsService.decline(loner);
+		await importClaimsService.decline({
+			...loner,
+			actor: { via: "api_token", ip: "10.0.0.1", userAgent: "agent" },
+		});
 
-		// The org's history shows the import's name, not the account's.
-		expect(await shownNameOf(db, ORG, LONER)).toBe("dec one");
+		// The org's history shows the import's name, and nothing of the account.
+		expect(await shownNameOf(db, ORG, placeholder)).toBe("dec one");
 		const declined = await db
-			.select({ label: auditEvent.targetLabel })
+			.select({
+				label: auditEvent.targetLabel,
+				actorUserId: auditEvent.actorUserId,
+				actorName: auditEvent.actorName,
+				ip: auditEvent.ip,
+				userAgent: auditEvent.userAgent,
+			})
 			.from(auditEvent)
 			.where(
 				and(
 					eq(auditEvent.organizationId, ORG),
 					eq(auditEvent.kind, "member.claim_declined"),
-					eq(auditEvent.subjectUserId, LONER),
+					eq(auditEvent.subjectUserId, placeholder),
 				),
 			);
-		expect(declined.map((a) => a.label)).toEqual(["dec one"]);
+		expect(declined).toEqual([
+			{
+				label: "dec one",
+				actorUserId: null,
+				actorName: null,
+				ip: null,
+				userAgent: null,
+			},
+		]);
 
 		// A re-import makes a pending claim again, not a full member.
 		const second = await harvestImportService.start(
 			admin,
 			plan([person("dec two", LONER_EMAIL)], []),
 		);
-		expect(await membershipOf(LONER)).toBeDefined();
-		const profile = await profileOf(LONER);
+		expect(await placeholderOf(LONER_EMAIL)).toBe(placeholder);
+		const profile = await profileOf(placeholder);
 		expect(profile?.claimPendingSince).toBeInstanceOf(Date);
 		expect(profile?.claimName).toBe("dec two");
 
-		// Declined again, then undo removes the profile.
+		// Declined again, then undo removes the profile and the lead list row.
 		await importClaimsService.decline(loner);
+		await db.insert(teamLeadPerson).values({
+			organizationId: ORG,
+			leadUserId: ADMIN,
+			personUserId: placeholder,
+		});
 		await harvestImportService.undo(admin, { runId: second.runId });
-		expect(await profileOf(LONER)).toBeUndefined();
+		expect(await profileOf(placeholder)).toBeUndefined();
+		expect(
+			await db
+				.select({ id: teamLeadPerson.id })
+				.from(teamLeadPerson)
+				.where(eq(teamLeadPerson.personUserId, placeholder)),
+		).toEqual([]);
 		expect(first.runId).not.toBe(second.runId);
+	});
+
+	test("a removed pending member who is invited is not listed", async () => {
+		// A claim that an earlier version made under the account itself.
+		const run = await harvestImportService.start(admin, plan([], []));
+		await db.insert(importMapping).values({
+			organizationId: ORG,
+			runId: run.runId,
+			kind: "person",
+			sourceKey: "old claim",
+			localId: LONER,
+			created: true,
+		});
+		await db
+			.insert(memberProfile)
+			.values({ organizationId: ORG, userId: LONER, claimName: "Old Claim" })
+			.onConflictDoUpdate({
+				target: [memberProfile.organizationId, memberProfile.userId],
+				set: { claimName: "Old Claim" },
+			});
+		await db.insert(invitation).values({
+			id: "inv-hv-old",
+			organizationId: ORG,
+			email: LONER_EMAIL,
+			role: "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 86_400_000),
+			inviterId: ADMIN,
+		});
+		const snap = await harvestImportService.snapshot(admin, {
+			from: "2025-01-01",
+			to: "2025-12-31",
+			emails: [],
+		});
+		expect(snap.members.filter((m) => m.invited)).toEqual([]);
 	});
 });

@@ -10,12 +10,19 @@ import {
 // the server stores. The endpoint is a URL the server will POST to, so it is
 // held to the browser push services — see `lib/push-endpoint.ts`.
 export const savePushSubscriptionInput = z.object({
-	endpoint: z.url().refine(isAllowedPushEndpoint, PUSH_ENDPOINT_MESSAGE),
+	endpoint: z
+		.url()
+		.max(2048)
+		.refine(isAllowedPushEndpoint, PUSH_ENDPOINT_MESSAGE),
 	keys: z.object({
-		p256dh: z.string().min(1),
-		auth: z.string().min(1),
+		p256dh: z.string().min(1).max(200),
+		auth: z.string().min(1).max(100),
 	}),
-	userAgent: z.string().optional(),
+	// Cut, not refused: a long one must not stop a device from subscribing.
+	userAgent: z
+		.string()
+		.transform((value) => value.slice(0, 500))
+		.optional(),
 });
 export type SavePushSubscriptionInput = z.infer<
 	typeof savePushSubscriptionInput

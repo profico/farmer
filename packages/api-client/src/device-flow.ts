@@ -7,7 +7,7 @@
 import { z } from "zod";
 
 import { ApiClientError } from "./errors";
-import { resolveAgainst } from "./origin";
+import { originOfAddress, resolveAgainst } from "./origin";
 import { readJson, send, type Transport } from "./transport";
 
 /** The app's own client id (ADR 0005). A server from before that record
@@ -60,6 +60,17 @@ const askForCode = (transport: Transport, clientId: string) =>
 		body: JSON.stringify({ client_id: clientId }),
 	});
 
+/** The approval page must be on the server that the person chose. */
+const assertOnServer = (transport: Transport, address: string) => {
+	const origin = originOfAddress(address);
+	if (origin !== originOfAddress(transport.origin)) {
+		throw new ApiClientError(
+			"http",
+			`This server signs in at ${origin}. Connect to that address.`,
+		);
+	}
+};
+
 /**
  * Starts the sign-in. Asks with `farmer-mobile` first, and with `farmer-cli`
  * when the server does not know the app's id yet.
@@ -94,6 +105,8 @@ export const requestDeviceCode = async (
 	const complete = body.verification_uri_complete
 		? resolveAgainst(transport.origin, body.verification_uri_complete)
 		: `${verificationUri}?user_code=${encodeURIComponent(body.user_code)}`;
+	assertOnServer(transport, verificationUri);
+	assertOnServer(transport, complete);
 	return {
 		clientId,
 		deviceCode: body.device_code,

@@ -25,6 +25,21 @@ describe("captureFailure", () => {
 		expect(await run(error).catch((e) => e)).toBe(error);
 	});
 
+	test("answers a database error without its query", async () => {
+		const { DrizzleQueryError } = await import("drizzle-orm/errors");
+		const log = spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const thrown = await run(
+				new DrizzleQueryError("select secret", ["Client One"]),
+			).catch((e: Error) => e);
+			expect(String(thrown)).toBe(
+				"Error: The server failed. Try again in a moment.",
+			);
+		} finally {
+			log.mockRestore();
+		}
+	});
+
 	test("rethrows the same refusal object", async () => {
 		const { AccessError } = await import("@farmer/core/services");
 		const error = new AccessError("No.");

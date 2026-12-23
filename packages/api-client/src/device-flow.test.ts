@@ -49,6 +49,32 @@ describe("requestDeviceCode", () => {
 		);
 		expect(requests).toHaveLength(1);
 	});
+
+	test("takes an absolute approval address on the same server only", async () => {
+		const same = scriptedServer([
+			jsonReply(200, { ...code, verification_uri: `${ORIGIN}/device` }),
+		]);
+		expect((await requestDeviceCode(same.transport)).verificationUri).toBe(
+			`${ORIGIN}/device`,
+		);
+		const spelled = `${ORIGIN.toUpperCase()}:443/device`;
+		await requestDeviceCode(
+			scriptedServer([jsonReply(200, { ...code, verification_uri: spelled })])
+				.transport,
+		);
+		for (const reply of [
+			{ ...code, verification_uri: "https://other.example/device" },
+			{
+				...code,
+				verification_uri_complete: "https://other.example/device?user_code=A",
+			},
+		]) {
+			const { transport } = scriptedServer([jsonReply(200, reply)]);
+			await expect(requestDeviceCode(transport)).rejects.toThrow(
+				"signs in at https://other.example",
+			);
+		}
+	});
 });
 
 describe("pollForToken", () => {

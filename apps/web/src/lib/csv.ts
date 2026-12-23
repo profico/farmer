@@ -13,12 +13,23 @@
 const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 
-/** A formula-like cell gets a leading ' so it opens as text. Then RFC 4180
- *  quoting, applied only where it's needed so the common case reads as plain
- *  text in a diff or a terminal. */
+/** A spreadsheet with a ";" list separator starts a new cell or row here,
+ *  inside our quotes too. */
+const INNER_FORMULA = /([;\t\r\n]"*)(?=[=+\-@])/g;
+
+/** A formula-like cell, or part of one, gets a leading ' so it opens as text. */
+export const guardFormula = (
+	raw: string,
+	isNumber = (value: string) => PLAIN_NUMBER.test(value),
+): string => {
+	const start = FORMULA_START.test(raw) && !isNumber(raw) ? `'${raw}` : raw;
+	return start.replace(INNER_FORMULA, "$1'");
+};
+
+/** The guard, then RFC 4180 quoting, applied only where it's needed so the
+ *  common case reads as plain text in a diff or a terminal. */
 const escapeCell = (raw: string): string => {
-	const value =
-		FORMULA_START.test(raw) && !PLAIN_NUMBER.test(raw) ? `'${raw}` : raw;
+	const value = guardFormula(raw);
 	return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 };
 

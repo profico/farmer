@@ -215,7 +215,7 @@ export function ApprovalCard({
 			</Pressable>
 			{showArgs ? (
 				<ScrollView
-					horizontal
+					nestedScrollEnabled
 					style={{
 						maxHeight: 200,
 						borderRadius: 8,

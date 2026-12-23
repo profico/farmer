@@ -48,6 +48,17 @@ describe("readCallback", () => {
 		});
 	});
 
+	test("takes the code only from the server of the flow", () => {
+		const iss = `${flow.origin.toUpperCase()}:443/api/auth`;
+		const own = linkFor(callback, { code: "x", iss });
+		expect(readCallback(own, flow, NOW)).toEqual({ kind: "code", code: "x" });
+		const other = linkFor(callback, {
+			code: "x",
+			iss: "https://other.example",
+		});
+		expect(readCallback(other, flow, NOW)).toMatchObject({ kind: "error" });
+	});
+
 	test("refuses any callback when no flow is active", () => {
 		const link = linkFor(callback, { code: "one-time" });
 		expect(readCallback(link, null, NOW)).toEqual({

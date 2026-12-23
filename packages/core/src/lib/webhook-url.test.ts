@@ -13,6 +13,7 @@ import {
 	fetchWebhookTarget,
 	isPublicIpAddress,
 	resolveWebhookTarget,
+	setWebhookResolverForTests,
 	type WebhookUrlAccepted,
 } from "./webhook-url";
 
@@ -249,5 +250,37 @@ describe("the connection", () => {
 		} finally {
 			await server.stop(true);
 		}
+	});
+});
+
+describe("the name lookup", () => {
+	afterEach(() => {
+		setWebhookResolverForTests();
+	});
+
+	const never = () => new Promise<never>(() => undefined);
+	const answer = (address: string) => () => Promise.resolve([address]);
+	const resolve = (
+		resolve4: () => Promise<string[]>,
+		resolve6: () => Promise<string[]> = never,
+	) => {
+		setWebhookResolverForTests({ resolve4, resolve6 }, 20);
+		return resolveWebhookTarget("https://a.example.com/hook");
+	};
+
+	test("is refused at the deadline", async () => {
+		expect((await resolve(never)).ok).toBe(false);
+	});
+
+	test("keeps one family's answer when the other never comes", async () => {
+		expect(await resolve(answer("8.8.8.8"))).toMatchObject({
+			ok: true,
+			addresses: ["8.8.8.8"],
+		});
+	});
+
+	test("is refused when any answer is private", async () => {
+		const result = await resolve(answer("8.8.8.8"), answer("::1"));
+		expect(result.ok).toBe(false);
 	});
 });

@@ -25,8 +25,7 @@ export type CancelInvitationInput = z.infer<typeof cancelInvitationInput>;
 export const resendInvitationInput = z.string().min(1);
 export type ResendInvitationInput = z.infer<typeof resendInvitationInput>;
 
-// better-auth's removeMember accepts either the member row id or the
-// member's email — can't narrow further than "non-empty string".
+// The membership row id. A better-auth id, not a UUID.
 export const removeMemberInput = z.string().min(1);
 export type RemoveMemberInput = z.infer<typeof removeMemberInput>;
 

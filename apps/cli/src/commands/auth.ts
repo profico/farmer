@@ -17,7 +17,6 @@ import {
 	ApiClient,
 	assertCliSupported,
 	fetchMeta,
-	isLocalOrigin,
 	normalizeOrigin,
 	send,
 } from "../http";
@@ -45,6 +44,7 @@ import {
 	saveConfig,
 	type Session,
 	transportFor,
+	warnPlainHttp,
 } from "../session";
 import { type Command, parseCommandArgs } from "./command";
 
@@ -98,9 +98,7 @@ export const login: Command = {
 			throw new UsageError(`Pass the server address.\nUsage: ${LOGIN_USAGE}`);
 		}
 		const origin = normalizeOrigin(typed);
-		if (new URL(origin).protocol === "http:" && !isLocalOrigin(origin)) {
-			warn(`${origin} is not https, so the sign-in token travels unencrypted.`);
-		}
+		warnPlainHttp(origin);
 
 		const transport = transportFor(runtime, origin);
 		assertCliSupported(await fetchMeta(transport), transport);
@@ -206,7 +204,7 @@ export const login: Command = {
 		);
 		if (environmentToken(runtime)) {
 			warn(
-				"FARMER_TOKEN is set, so commands in this shell use that token and not this login.",
+				"FARMER_TOKEN is set, so commands in this shell do not use this login.",
 			);
 		}
 		if (whoami) {
@@ -263,6 +261,7 @@ export const logout: Command = {
 			return;
 		}
 
+		warnPlainHttp(origin);
 		let revoked = false;
 		const fallback = "End the session in Preferences → Signed-in devices.";
 		try {

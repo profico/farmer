@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 
+import { loggableError } from "./loggable-error";
+
 // Encryption at rest for the third-party credentials that this app stores:
 // the org's OpenRouter key, its Slack bot token and the instance's secret
 // settings. The columns: `assistant_settings.api_key`,
@@ -248,7 +250,10 @@ export const openAndHeal = async (
 	try {
 		if (!isSealedWithCurrentKey(stored)) await reseal(sealSecret(plaintext));
 	} catch (error) {
-		console.error(`[secret-box] resealing ${what} failed`, { error });
+		console.error(
+			`[secret-box] resealing ${what} failed`,
+			loggableError(error),
+		);
 	}
 	return plaintext;
 };

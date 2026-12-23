@@ -184,7 +184,7 @@ export const resendInvitation = createServerFn({ method: "POST" })
 		await memberAdmin.resend(context.ctx, getRequestHeaders(), invitationId);
 	});
 
-// The People page names a person by membership row id (or email), and
+// The People page names a person by membership row id, and
 // `memberAdmin` by user id, so the id is resolved first, inside this org.
 const userIdOf = async (
 	ctx: { organizationId: string; userId: string },
