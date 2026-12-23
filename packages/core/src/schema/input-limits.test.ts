@@ -26,15 +26,15 @@ describe("applyDayAssemblyInput", () => {
 
 describe("upsertWorkingHoursDayInput", () => {
 	test("takes only a time of day", () => {
-		const parse = (endTime: string) =>
+		const parse = (startTime: string, endTime: string) =>
 			upsertWorkingHoursDayInput.safeParse({
 				dayOfWeek: 1,
 				enabled: true,
-				startTime: "00:00",
+				startTime,
 				endTime,
 			}).success;
-		expect(parse("23:59")).toBe(true);
-		expect(parse("24:00")).toBe(false);
-		expect(parse("99:99")).toBe(false);
+		expect(parse("00:00", "24:00")).toBe(true);
+		expect(parse("24:00", "24:00")).toBe(false);
+		expect(parse("00:00", "99:99")).toBe(false);
 	});
 });
