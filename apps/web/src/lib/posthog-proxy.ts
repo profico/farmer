@@ -5,6 +5,7 @@ import {
 
 import { posthogCloudRegion } from "./posthog-proxy-path";
 import { posthogServerConfig } from "./posthog-server";
+import { readBodyUpTo } from "./request-body";
 
 const ASSET_PATH = /^(static|array)\//;
 
@@ -94,12 +95,13 @@ export const proxyPostHog = async (
 	// Checked before the body is read, so a large body is not held in memory.
 	if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES)
 		return new Response("Payload too large", { status: 413 });
-	const body =
-		request.method === "GET" || request.method === "HEAD"
-			? undefined
-			: await request.arrayBuffer();
-	if (body && body.byteLength > MAX_BODY_BYTES)
-		return new Response("Payload too large", { status: 413 });
+	// A chunked body has no length, so the stream is read with the same limit.
+	let body: Uint8Array<ArrayBuffer> | undefined;
+	if (request.method !== "GET" && request.method !== "HEAD") {
+		const read = await readBodyUpTo(request, MAX_BODY_BYTES);
+		if (!read.ok) return new Response("Payload too large", { status: 413 });
+		body = read.bytes;
+	}
 	try {
 		const upstream = await fetch(target, {
 			method: request.method,
