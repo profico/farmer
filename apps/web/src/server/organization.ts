@@ -173,7 +173,8 @@ export const getDefaultOrgSlugForSession = createServerFn({
 
 		// A membership with a pending claim does not count on either path: it
 		// is the org's record of the person until they accept it on
-		// `/no-access` (`importClaimsService`), so it is never a default.
+		// `/no-access` (`importClaimsService`), so it is never a default. An
+		// archived one does not count either.
 		const openable = (orgId?: string) =>
 			db
 				.select({ slug: organization.slug })
@@ -191,6 +192,7 @@ export const getDefaultOrgSlugForSession = createServerFn({
 						eq(member.userId, userId),
 						orgId ? eq(member.organizationId, orgId) : undefined,
 						isNull(memberProfile.claimPendingSince),
+						isNull(memberProfile.archivedAt),
 					),
 				)
 				.orderBy(asc(member.createdAt))

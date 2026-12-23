@@ -2234,7 +2234,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a person
-         * @description They keep every entry and leave every team lead list. Nobody archives themselves.
+         * @description They lose access to the workspace, keep every entry and leave every team lead list. Nobody archives themselves.
          *
          *     **Who:** An admin.
          */

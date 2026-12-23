@@ -293,19 +293,21 @@ export const accessService = {
 	 *
 	 *  A membership with a pending claim (`memberProfile.claimPendingSince`)
 	 *  throws too: it is a row the Harvest import made for the org's history,
-	 *  and the person has not accepted it yet.
+	 *  and the person has not accepted it yet. An archived membership
+	 *  (`memberProfile.archivedAt`) throws as well.
 	 *
 	 *  Runs through `ctxDb`, so it stays on the transaction when one is open —
 	 *  `setWeekCell` reaches this via `create(txCtx, …)`. See ./db-ctx. */
 	resolve: async (ctx: Ctx): Promise<Access> => {
 		const client = ctxDb(ctx);
 		const [membership, assignments, led, open] = await Promise.all([
-			// The profile rides along on a left join, so the pending-claim check
-			// costs no fifth query. A member with no profile row has no claim.
+			// The profile rides along on a left join, so the claim and archive
+			// checks cost no fifth query. A member with no profile row has neither.
 			client
 				.select({
 					role: member.role,
 					claimPendingSince: memberProfile.claimPendingSince,
+					archivedAt: memberProfile.archivedAt,
 				})
 				.from(member)
 				.leftJoin(
@@ -361,8 +363,13 @@ export const accessService = {
 		// A pending claim is the org's record of the person, not the person's
 		// membership: the Harvest import made the row, and nobody asked them.
 		// Until they accept it (`importClaimsService.accept`) they are refused
-		// the same way as somebody with no row at all.
-		if (!membership || membership.claimPendingSince != null) {
+		// the same way as somebody with no row at all. An archived person has
+		// left: the row stays for their history and opens nothing until restore.
+		if (
+			!membership ||
+			membership.claimPendingSince != null ||
+			membership.archivedAt != null
+		) {
 			throw new NotAMemberError(ctx.organizationId);
 		}
 

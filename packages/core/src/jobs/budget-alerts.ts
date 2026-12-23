@@ -7,7 +7,7 @@ import { projectBudgetAlert } from "../db/schema/notifications";
 import { teamLeadPerson } from "../db/schema/people";
 import { loggableError } from "../lib/loggable-error";
 import { formatDurationShort } from "../lib/time";
-import { notify } from "../services/notify";
+import { deliveryBlocks, notify } from "../services/notify";
 import {
 	type BudgetUsage,
 	computeBudgetUsage,
@@ -55,9 +55,16 @@ const projectManagers = async (
 						),
 					);
 	const holding = new Set(listHolders.map((r) => r.userId));
-	return rows
+	const managers = rows
 		.filter((r) => r.role === "pm" || holding.has(r.userId))
 		.map((r) => r.userId);
+	// Someone the notice cannot reach must not spend the threshold.
+	const blocked = await deliveryBlocks(
+		organizationId,
+		managers,
+		"budget-alert",
+	);
+	return managers.filter((id) => !blocked.has(id));
 };
 
 /** Claims every crossed threshold of this window and returns the highest one

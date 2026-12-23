@@ -262,6 +262,44 @@ describe("undo", () => {
 		expect(restored.description).toBe("review");
 	});
 
+	test("undoing a shorter length works on an archived project", async () => {
+		const chatId = await loggedThread();
+		const entry = at(await db.select().from(timeEntry), 0);
+		await db.update(timeEntry).set({ projectId });
+		await ask(chatId, "shorter", [
+			turn({
+				toolCalls: [
+					call("c2", "update_time_entry", {
+						timeEntryId: entry.id,
+						date: entry.date,
+						projectId,
+						taskId: devTaskId,
+						durationSeconds: 1800,
+						description: entry.description,
+					}),
+				],
+			}),
+			turn({ content: "Changed." }),
+		]);
+		const rows = await db.query.assistantMessage.findMany({
+			where: eq(assistantMessage.conversationId, chatId),
+		});
+		const archive = (status: "active" | "archived") =>
+			db.update(project).set({ status }).where(eq(project.id, projectId));
+		await archive("archived");
+
+		await assistantService.undo(mine, {
+			conversationId: chatId,
+			messageId: present(
+				rows.find((r) => r.toolName === "update_time_entry"),
+				"update row",
+			).id,
+		});
+
+		expect(at(await db.select().from(timeEntry), 0).durationSeconds).toBe(3600);
+		await archive("active");
+	});
+
 	test("undo is refused after the entry changed", async () => {
 		const chatId = await loggedThread();
 		const entry = at(await db.select().from(timeEntry), 0);

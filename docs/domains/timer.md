@@ -53,6 +53,8 @@ held, and every surface says so.
    time, and a timer hidden by a workspace boundary tells a person that nothing
    is running while something is. Every function still takes a `Ctx`, and every
    function that writes still names the organization.
+   A timer in a workspace that the person has left shows nothing, and the next
+   start replaces it.
 2. **`confirm` is one transaction.** It calls `timeEntriesService.create` and
    deletes the row together. Everything that can refuse the entry refuses the
    whole thing and the timer survives: an archived task, a missing note, a day

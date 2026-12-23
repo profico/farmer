@@ -10321,7 +10321,7 @@
 			"post": {
 				"operationId": "archivePerson",
 				"summary": "Archive a person",
-				"description": "They keep every entry and leave every team lead list. Nobody archives themselves.\n\n**Who:** An admin.",
+				"description": "They lose access to the workspace, keep every entry and leave every team lead list. Nobody archives themselves.\n\n**Who:** An admin.",
 				"tags": [
 					"People"
 				],

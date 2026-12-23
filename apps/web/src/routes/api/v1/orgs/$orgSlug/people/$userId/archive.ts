@@ -7,7 +7,7 @@ import { type ApiRequest, apiRoute } from "#/server/api-route.ts";
 type PersonParams = { orgSlug: string; userId: string };
 
 /**
- * `POST /api/v1/orgs/$orgSlug/people/$userId/archive` — archives a person who has left. They keep every entry and report, and they leave every team lead list. Nobody archives themselves.
+ * `POST /api/v1/orgs/$orgSlug/people/$userId/archive` — archives a person who has left. They lose access to the workspace, keep every entry and report, and leave every team lead list. Nobody archives themselves.
  * Admins only, which `membersService.setArchived` checks.
  */
 export const Route = createFileRoute(

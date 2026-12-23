@@ -20,6 +20,7 @@ import postgres from "postgres";
 import { db } from "../db";
 import { member, user } from "../db/schema/auth";
 import {
+	project,
 	projectMember,
 	recurringBlockRuleSkip,
 	task,
@@ -881,6 +882,40 @@ const syncMeetingsForRange = async (
 	await recomputeTouchedDays(ctx, touched, tz);
 };
 
+const isProjectActive = async (ctx: Ctx, projectId: string) => {
+	const live = await ctxDb(ctx).query.project.findFirst({
+		where: and(
+			eq(project.id, projectId),
+			eq(project.organizationId, ctx.organizationId),
+			eq(project.status, "active"),
+		),
+		columns: { id: true },
+	});
+	return live !== undefined;
+};
+
+/** Asked before a write that puts new hours on a project. An edit that adds
+ *  none stays possible after the project is archived. */
+const assertProjectActive = async (ctx: Ctx, projectId: string) => {
+	if (!(await isProjectActive(ctx, projectId))) {
+		throw new Error("That project is archived. Pick another one.");
+	}
+};
+
+/** A new length for an entry: the person still has the project, and an
+ *  archived one takes no more hours. */
+const assertMayRelength = async (
+	ctx: Ctx,
+	entry: { projectId: string | null; durationSeconds: number },
+	durationSeconds: number,
+) => {
+	if (!entry.projectId) return;
+	(await ctxAccess(ctx)).assertCanTrackOn(entry.projectId);
+	if (durationSeconds > entry.durationSeconds) {
+		await assertProjectActive(ctx, entry.projectId);
+	}
+};
+
 // For every day the user pushed commits: attach those commits to the work entry
 // that already describes the day. Only if nothing does, file a "rest of day"
 // fill block so tracked time expands to that day's working hours.
@@ -918,6 +953,7 @@ const canFileFillOn = async (
 	// files away — the memo makes it free.
 	const access = await ctxAccess(ctx);
 	if (!access.canTrackOn(projectId)) return false;
+	if (!(await isProjectActive(ctx, projectId))) return false;
 
 	// The task must be live and not an absence task. No project has a task subset
 	// any more, so this fails only for an archived task, but writing an entry the
@@ -1470,7 +1506,8 @@ const fileReviewBlocks = async (
 	const mayFileOn = async (projectId: string) => {
 		const cached = verdicts.get(projectId);
 		if (cached !== undefined) return cached;
-		let allowed = access.canTrackOn(projectId);
+		let allowed =
+			access.canTrackOn(projectId) && (await isProjectActive(ctx, projectId));
 		if (allowed) {
 			try {
 				await assertTaskAvailable(ctx, reviewTaskId, projectId);
@@ -2797,12 +2834,15 @@ export const timeEntriesService = {
 		// `unasked`: the caller had no way to ask for a description (the week
 		// grid's cells). Every path where a person is filling in a form leaves it
 		// unset and gets the rule.
-		{ unasked = false }: { unasked?: boolean } = {},
+		// `restoring`: Undo of a delete puts back hours the project already had,
+		// so an archived project takes them.
+		{ unasked = false, restoring = false } = {},
 	) => {
 		if (input.projectId) {
 			await assertProjectInOrg(ctx, input.projectId);
 			const access = await ctxAccess(ctx);
 			access.assertCanTrackOn(input.projectId);
+			if (!restoring) await assertProjectActive(ctx, input.projectId);
 		}
 		const taskRow = await assertTaskAvailable(
 			ctx,
@@ -2951,7 +2991,12 @@ export const timeEntriesService = {
 		});
 	},
 
-	update: async (ctx: Ctx, input: UpdateTimeEntryInput) => {
+	update: async (
+		ctx: Ctx,
+		input: UpdateTimeEntryInput,
+		// As on `create`: an Undo puts an entry back as it was.
+		{ restoring = false } = {},
+	) => {
 		const existing = await ctxDb(ctx).query.timeEntry.findFirst({
 			where: and(
 				eq(timeEntry.id, input.timeEntryId),
@@ -3032,6 +3077,15 @@ export const timeEntriesService = {
 			throw new Error(
 				"This day's working hours are already fully logged — nothing left to fill",
 			);
+		}
+
+		if (
+			!restoring &&
+			input.projectId &&
+			(input.projectId !== existing.projectId ||
+				durationSeconds > existing.durationSeconds)
+		) {
+			await assertProjectActive(ctx, input.projectId);
 		}
 
 		const updated = await withCtxTx(ctx, async (txCtx) => {
@@ -3143,6 +3197,7 @@ export const timeEntriesService = {
 		await assertProjectInOrg(ctx, input.projectId);
 		const access = await ctxAccess(ctx);
 		access.assertCanTrackOn(input.projectId);
+		await assertProjectActive(ctx, input.projectId);
 		// The task still has to be one that may go on a project, exactly as if the
 		// entry had been created against that project by hand.
 		const taskId = input.taskId ?? existing.taskId;
@@ -3199,6 +3254,7 @@ export const timeEntriesService = {
 		await assertProjectInOrg(ctx, input.projectId);
 		const access = await ctxAccess(ctx);
 		access.assertCanTrackOn(input.projectId);
+		await assertProjectActive(ctx, input.projectId);
 
 		let filed = 0;
 		const reasons: string[] = [];
@@ -3327,10 +3383,13 @@ export const timeEntriesService = {
 				date: true,
 				fillsDay: true,
 				calendarEventId: true,
+				projectId: true,
+				durationSeconds: true,
 			},
 		});
 		if (!existing) throw new Error("Time entry not found");
 		await assertNotSynced(ctx, [existing.id]);
+		await assertMayRelength(ctx, existing, input.durationSeconds);
 
 		// A fill block claims the rest of the working day, so its length is
 		// derived rather than entered — `recomputeDayFill` below would overwrite
@@ -3398,6 +3457,7 @@ export const timeEntriesService = {
 				calendarEventId: true,
 				syncedDate: true,
 				syncedDurationSeconds: true,
+				projectId: true,
 			},
 		});
 		if (!existing) throw new Error("Time entry not found");
@@ -3408,6 +3468,7 @@ export const timeEntriesService = {
 		) {
 			throw new Error("This entry is not linked to a calendar meeting");
 		}
+		await assertMayRelength(ctx, existing, existing.syncedDurationSeconds);
 		const date = existing.syncedDate;
 		const durationSeconds = existing.syncedDurationSeconds;
 		if (
@@ -3479,6 +3540,17 @@ export const timeEntriesService = {
 	/** Overtime is purely manual — this is the only thing that ever sets it. */
 	setOvertime: async (ctx: Ctx, input: SetTimeEntryOvertimeInput) => {
 		await assertNotSynced(ctx, [input.timeEntryId]);
+		const existing = await db.query.timeEntry.findFirst({
+			where: and(
+				eq(timeEntry.id, input.timeEntryId),
+				eq(timeEntry.organizationId, ctx.organizationId),
+				eq(timeEntry.userId, ctx.userId),
+			),
+			columns: { projectId: true },
+		});
+		if (existing?.projectId) {
+			(await ctxAccess(ctx)).assertCanTrackOn(existing.projectId);
+		}
 		const [updated] = await db
 			.update(timeEntry)
 			.set({ overtime: input.overtime, updatedAt: new Date() })
@@ -3635,6 +3707,10 @@ export const timeEntriesService = {
 
 			const tz = await ctxTimezone(txCtx);
 			const [primary, ...duplicates] = matches;
+			const held = matches.reduce((sum, row) => sum + row.durationSeconds, 0);
+			if (input.projectId && input.durationSeconds > held) {
+				await assertProjectActive(txCtx, input.projectId);
+			}
 
 			if (input.durationSeconds === 0) {
 				for (const row of matches) {
@@ -3794,6 +3870,7 @@ export const timeEntriesService = {
 					if (e.projectId) {
 						await assertProjectInOrg(txCtx, e.projectId);
 						access.assertCanTrackOn(e.projectId);
+						await assertProjectActive(txCtx, e.projectId);
 					}
 					await assertTaskAvailable(txCtx, e.taskId, e.projectId ?? undefined);
 				} catch (error) {

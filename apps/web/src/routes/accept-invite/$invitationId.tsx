@@ -9,6 +9,7 @@ import { z } from "zod";
 import { AuthSplitPanel } from "#/components/auth-split-panel.tsx";
 import { AuthHead, OrgMark } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
+import { disablePushBeforeSignOut } from "#/lib/push.ts";
 import { forgetEntered } from "#/queries/entered.ts";
 import { getSession } from "#/server/auth.ts";
 import { listMyPendingInvitations } from "#/server/organization.ts";
@@ -70,6 +71,7 @@ function AcceptInvitePage() {
 	};
 
 	const handleSignOutAndSwitch = async () => {
+		await disablePushBeforeSignOut();
 		await authClient.signOut();
 		forgetEntered(queryClient);
 		posthog.reset();

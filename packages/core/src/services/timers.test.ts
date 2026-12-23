@@ -14,7 +14,7 @@ import {
 	test,
 } from "bun:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
@@ -308,6 +308,44 @@ describe("a principal bound to one workspace", () => {
 		await expect(
 			timersService.start(bound(), { taskId: devTaskId }, { now: later(60) }),
 		).rejects.toThrow(/^A timer is already running\. Stop it first\.$/);
+	});
+
+	test("confirm names no other workspace", async () => {
+		await startDev();
+
+		await expect(
+			timersService.confirm(bound(), { overtime: false }),
+		).rejects.toThrow("No timer is running");
+	});
+});
+
+describe("a timer in a workspace the person has left", () => {
+	test("shows nothing, and a new start replaces it", async () => {
+		await startDev();
+		const left = and(
+			eq(member.organizationId, ORG_ID),
+			eq(member.userId, USER_ID),
+		);
+		const [row] = await db.select().from(member).where(left);
+		await db.delete(member).where(left);
+
+		expect(await timersService.get(otherCtx(), { now: later(60) })).toBeNull();
+		const [own] = await db
+			.insert(task)
+			.values({
+				organizationId: OTHER_ORG_ID,
+				scope: "organization",
+				name: "Elsewhere work",
+			})
+			.returning();
+		const view = await timersService.start(
+			otherCtx(),
+			{ taskId: present(own, "the task").id },
+			{ now: later(60) },
+		);
+		expect(view.here).toBe(true);
+
+		await db.insert(member).values(present(row, "the membership"));
 	});
 });
 

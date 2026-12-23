@@ -22,6 +22,7 @@ import {
 	organization,
 	user,
 } from "../db/schema/auth";
+import { projectMember } from "../db/schema/domain";
 import { importPendingPerson } from "../db/schema/import";
 import {
 	invitationEmail,
@@ -30,6 +31,7 @@ import {
 	memberTypeHistory,
 	teamLeadPerson,
 } from "../db/schema/people";
+import { runningTimer } from "../db/schema/timer";
 import { loggableError } from "../lib/loggable-error";
 import { dayKeyInTz, endOfMonthKey } from "../lib/time";
 import type {
@@ -42,6 +44,7 @@ import { shownEmail, shownImage, shownName, shownNameOf } from "./claim-name";
 import { ctxDb, ctxTimezone, requireAdmin } from "./context";
 import { emitEvent, memberWebhookPayload } from "./events";
 import { assertUserInOrg } from "./guards";
+import { publishTimerChange } from "./native-push";
 import { teamLeadsService } from "./team-leads.service";
 import type { Ctx } from "./types";
 
@@ -197,14 +200,9 @@ const memberTarget = async (ctx: Ctx, userId: string) => ({
 	label: await shownNameOf(db, ctx.organizationId, userId),
 });
 
-/** Refuse an act on the only active owner of the org. An archived owner does
- *  not count: the org must keep one owner who can still sign in. The People page hides these
- *  acts for that row; the REST routes have no page, so the service refuses. */
-const assertNotOnlyOwner = async (
-	ctx: Ctx,
-	userId: string,
-	message: string,
-) => {
+/** Whether the person is the only active owner of the org. An archived owner
+ *  does not count: the org must keep one owner who can still sign in. */
+export const isOnlyActiveOwner = async (ctx: Ctx, userId: string) => {
 	const owners = await db
 		.select({ userId: member.userId })
 		.from(member)
@@ -222,9 +220,17 @@ const assertNotOnlyOwner = async (
 				isNull(memberProfile.archivedAt),
 			),
 		);
-	if (owners.length <= 1 && owners.some((o) => o.userId === userId)) {
-		throw new Error(message);
-	}
+	return owners.length > 0 && owners.every((o) => o.userId === userId);
+};
+
+/** Refuse an act on that owner. The People page hides these acts for the row;
+ *  the REST routes have no page, so the service refuses. */
+const assertNotOnlyOwner = async (
+	ctx: Ctx,
+	userId: string,
+	message: string,
+) => {
+	if (await isOnlyActiveOwner(ctx, userId)) throw new Error(message);
 };
 
 /** The archive itself, with its side effects. No access check: the callers
@@ -248,6 +254,16 @@ const archiveMember = async (ctx: Ctx, userId: string) => {
 	// an archive and comes back to life when the same person is restored
 	// or a new person is invited into their old email.
 	await teamLeadsService.removeFromAllLists(ctx, userId);
+	// The phone's Live Activity ends. The row stays, so a restore shows it.
+	const live = await db.query.runningTimer.findFirst({
+		where: and(
+			eq(runningTimer.organizationId, ctx.organizationId),
+			eq(runningTimer.userId, userId),
+			isNull(runningTimer.droppedAt),
+		),
+		columns: { id: true },
+	});
+	if (live) publishTimerChange(userId, { type: "end" });
 	await emitEvent(ctx, "member.archived", () =>
 		memberWebhookPayload(ctx, userId),
 	);
@@ -260,7 +276,7 @@ const archiveMember = async (ctx: Ctx, userId: string) => {
 
 export const membersService = {
 	/** The caller's role in the org, or null when they may not enter it: no
-	 *  membership, or a membership with a pending claim (see
+	 *  membership, an archived one, or one with a pending claim (see
 	 *  `memberProfile.claimPendingSince`). The same answer
 	 *  `accessService.resolve` gives, so the guard that enters a workspace and
 	 *  the check under every server function cannot disagree. */
@@ -280,10 +296,49 @@ export const membersService = {
 					eq(member.organizationId, ctx.organizationId),
 					eq(member.userId, ctx.userId),
 					isNull(memberProfile.claimPendingSince),
+					isNull(memberProfile.archivedAt),
 				),
 			)
 			.limit(1);
 		return row?.role ?? null;
+	},
+
+	/** What must not outlive a membership, run after the removal. Project rows
+	 *  stay as history and grant nothing. The archive mark goes, so that a new
+	 *  invitation opens the workspace again. */
+	releaseRemoved: async (ctx: Ctx, userId: string): Promise<void> => {
+		await teamLeadsService.removeFromAllLists(ctx, userId);
+		await db
+			.update(projectMember)
+			.set({ active: false, updatedAt: new Date() })
+			.where(
+				and(
+					eq(projectMember.organizationId, ctx.organizationId),
+					eq(projectMember.userId, userId),
+				),
+			);
+		const timers = await db
+			.delete(runningTimer)
+			.where(
+				and(
+					eq(runningTimer.organizationId, ctx.organizationId),
+					eq(runningTimer.userId, userId),
+				),
+			)
+			.returning({ droppedAt: runningTimer.droppedAt });
+		// The phone's Live Activity ends with it.
+		if (timers.some((timer) => timer.droppedAt === null)) {
+			publishTimerChange(userId, { type: "end" });
+		}
+		await db
+			.update(memberProfile)
+			.set({ archivedAt: null, updatedAt: new Date() })
+			.where(
+				and(
+					eq(memberProfile.organizationId, ctx.organizationId),
+					eq(memberProfile.userId, userId),
+				),
+			);
 	},
 
 	/** The user id behind a membership row id, before the row disappears.

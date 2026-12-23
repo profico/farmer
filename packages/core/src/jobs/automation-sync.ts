@@ -1,10 +1,11 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 
 import { db } from "../db";
-import { member, organization } from "../db/schema/auth";
+import { member, organization, user } from "../db/schema/auth";
 import { recurringBlockRule } from "../db/schema/domain";
 import { memberProfile } from "../db/schema/people";
 import { integrationSettings } from "../db/schema/settings";
+import { isBanned } from "../lib/ban";
 import { durationFromEnv, withTimeout } from "../lib/http";
 import { loggableErrorLine } from "../lib/loggable-error";
 import { safeTimezone } from "../lib/time";
@@ -63,6 +64,9 @@ type Target = { organizationId: string; userId: string; timezone: string };
  * (`deliveryBlocks` in services/notify.ts): an archived person drops out of
  * everything forward-looking. A missing profile row is an active person, hence
  * the left join.
+ *
+ * A pending claim and a ban in force leave a person out too: neither of them
+ * can open the workspace.
  */
 const collectTargets = async (): Promise<Target[]> => {
 	const [integrationRows, ruleRows] = await Promise.all([
@@ -71,8 +75,11 @@ const collectTargets = async (): Promise<Target[]> => {
 				organizationId: integrationSettings.organizationId,
 				userId: integrationSettings.userId,
 				timezone: organization.timezone,
+				banned: user.banned,
+				banExpires: user.banExpires,
 			})
 			.from(integrationSettings)
+			.innerJoin(user, eq(user.id, integrationSettings.userId))
 			.innerJoin(
 				member,
 				and(
@@ -94,6 +101,7 @@ const collectTargets = async (): Promise<Target[]> => {
 			.where(
 				and(
 					isNull(memberProfile.archivedAt),
+					isNull(memberProfile.claimPendingSince),
 					or(
 						eq(integrationSettings.googleAutoSyncMeetings, true),
 						eq(integrationSettings.githubSyncCommitsAsWorkTime, true),
@@ -105,8 +113,11 @@ const collectTargets = async (): Promise<Target[]> => {
 				organizationId: recurringBlockRule.organizationId,
 				userId: recurringBlockRule.userId,
 				timezone: organization.timezone,
+				banned: user.banned,
+				banExpires: user.banExpires,
 			})
 			.from(recurringBlockRule)
+			.innerJoin(user, eq(user.id, recurringBlockRule.userId))
 			.innerJoin(
 				member,
 				and(
@@ -129,6 +140,7 @@ const collectTargets = async (): Promise<Target[]> => {
 				and(
 					eq(recurringBlockRule.active, true),
 					isNull(memberProfile.archivedAt),
+					isNull(memberProfile.claimPendingSince),
 				),
 			),
 	]);
@@ -138,7 +150,7 @@ const collectTargets = async (): Promise<Target[]> => {
 	const byKey = new Map<string, Target>();
 	for (const row of [...integrationRows, ...ruleRows]) {
 		const key = `${row.organizationId}:${row.userId}`;
-		if (byKey.has(key)) continue;
+		if (byKey.has(key) || isBanned(row)) continue;
 		byKey.set(key, {
 			organizationId: row.organizationId,
 			userId: row.userId,

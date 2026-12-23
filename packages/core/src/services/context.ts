@@ -157,6 +157,7 @@ export const withCtxTx = async <T>(
 			organizationId: ctx.organizationId,
 			userId: ctx.userId,
 			actor: ctx.actor,
+			boundToOrganization: ctx.boundToOrganization,
 		};
 		Object.defineProperty(txCtx, CTX_MEMO, {
 			value: {

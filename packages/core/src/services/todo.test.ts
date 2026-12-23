@@ -17,6 +17,7 @@ import {
 import { memberProfile, memberTypeHistory } from "../db/schema/people";
 import { monthlyHourFund } from "../db/schema/settings";
 import { createTestDb, present, type TestDb } from "../test/harness";
+import { NotAMemberError } from "./access.service";
 import { todoService } from "./todo.service";
 import type { Ctx } from "./types";
 
@@ -306,6 +307,6 @@ test("an archived person owes no day", async () => {
 			.where(eq(memberProfile.userId, ADMIN));
 	expect(await idsOf(ADMIN)).not.toEqual([]);
 	await archive(NOW);
-	expect(await idsOf(ADMIN)).toEqual([]);
+	await expect(idsOf(ADMIN)).rejects.toThrow(NotAMemberError);
 	await archive(null);
 });

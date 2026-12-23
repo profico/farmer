@@ -39,18 +39,16 @@ export const Route = createFileRoute("/api/slack/callback")({
 				const orgId = state ? verifyOrgState(state, session.user.id) : null;
 				if (!orgId) return redirectTo("/_");
 
-				const { db } = await import("@farmer/core/db");
-				const membership = await db.query.member.findFirst({
-					where: (m, { and, eq }) =>
-						and(eq(m.userId, session.user.id), eq(m.organizationId, orgId)),
+				const { membersService } = await import("@farmer/core/services");
+				const role = await membersService.getRole({
+					organizationId: orgId,
+					userId: session.user.id,
 				});
-				if (
-					!membership ||
-					(membership.role !== "owner" && membership.role !== "admin")
-				) {
+				if (role !== "owner" && role !== "admin") {
 					return redirectTo("/_");
 				}
 
+				const { db } = await import("@farmer/core/db");
 				const org = await db.query.organization.findFirst({
 					where: (o, { eq }) => eq(o.id, orgId),
 				});

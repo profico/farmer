@@ -957,7 +957,7 @@ describe("archived people", () => {
 		}
 	});
 
-	test("notify refuses every reminder kind, and still sends a non-reminder kind", async () => {
+	test("notify refuses every kind", async () => {
 		for (const kind of [
 			"log-reminder",
 			"compliance-nudge",
@@ -974,7 +974,7 @@ describe("archived people", () => {
 			{ organizationId: ORG, userId: ARCHIVED },
 			{ kind: "test", title: "Heads up", body: "detail" },
 		);
-		expect(wasDelivered(other)).toBe(true);
+		expect(wasDelivered(other)).toBe(false);
 	});
 });
 

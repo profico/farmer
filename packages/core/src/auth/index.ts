@@ -802,6 +802,7 @@ const buildAuth = () => {
 									// never pointed at one. With nothing else, they land on
 									// `/no-access`, which offers the claim.
 									isNull(memberProfile.claimPendingSince),
+									isNull(memberProfile.archivedAt),
 								),
 							)
 							// Oldest membership first, so a multi-org user lands in the same

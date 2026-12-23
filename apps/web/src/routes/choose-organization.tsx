@@ -15,6 +15,7 @@ import {
 	safeRedirectPath,
 	withOrgSlug,
 } from "#/lib/org-redirect.ts";
+import { disablePushBeforeSignOut } from "#/lib/push.ts";
 import { forgetEntered } from "#/queries/entered.ts";
 import { listMyOrganizations } from "#/server/organization.ts";
 
@@ -99,6 +100,7 @@ function ChooseOrganizationPage() {
 	};
 
 	const handleSignOut = async () => {
+		await disablePushBeforeSignOut();
 		await authClient.signOut();
 		forgetEntered(queryClient);
 		posthog.reset();

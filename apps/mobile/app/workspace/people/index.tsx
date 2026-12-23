@@ -152,7 +152,7 @@ function PeopleSection({
 		<SettingsSection
 			footer={
 				filter === "archived"
-					? "Archived people keep their entries and leave reminders and reports."
+					? "Archived people have no access. Their entries stay."
 					: undefined
 			}
 		>

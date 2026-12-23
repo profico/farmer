@@ -1,7 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, not, sql } from "drizzle-orm";
 
-import { organization } from "../db/schema/auth";
+import { member, organization } from "../db/schema/auth";
 import { project, task, timeEntry } from "../db/schema/domain";
+import { memberProfile } from "../db/schema/people";
 import { runningTimer, timerSettings } from "../db/schema/timer";
 import { descriptionRequiredFor } from "../lib/task-rules";
 import { dayKeyInTz, headStartTooLong, snapToQuarterHour } from "../lib/time";
@@ -123,6 +124,29 @@ const projectIdOf = sql<
 export const taskIdOf = sql<string>`coalesce(${timeEntry.taskId}, ${runningTimer.taskId})`;
 const descriptionOf = sql<string>`coalesce(${timeEntry.description}, ${runningTimer.description})`;
 
+/** True while the timer's owner is a member of the timer's workspace. */
+const stillThere = (ctx: Ctx) =>
+	exists(
+		ctxDb(ctx)
+			.select({ one: sql`1` })
+			.from(member)
+			.leftJoin(
+				memberProfile,
+				and(
+					eq(memberProfile.organizationId, member.organizationId),
+					eq(memberProfile.userId, member.userId),
+				),
+			)
+			.where(
+				and(
+					eq(member.organizationId, runningTimer.organizationId),
+					eq(member.userId, runningTimer.userId),
+					isNull(memberProfile.claimPendingSince),
+					isNull(memberProfile.archivedAt),
+				),
+			),
+	);
+
 const rowOf = async (ctx: Ctx, userId: string) =>
 	ctxDb(ctx)
 		.select({
@@ -153,6 +177,7 @@ const rowOf = async (ctx: Ctx, userId: string) =>
 		.where(
 			and(
 				eq(runningTimer.userId, userId),
+				stillThere(ctx),
 				// A bound principal sees only its own workspace's timer.
 				ctx.boundToOrganization
 					? eq(runningTimer.organizationId, ctx.organizationId)
@@ -247,6 +272,14 @@ const assertDrivable = async (
 	return running;
 };
 
+/** A timer can outlive the membership it was started under. It shows nothing,
+ *  and the next start replaces it: the index allows one row per person. */
+const dropLeftoverTimer = async (ctx: Ctx): Promise<void> => {
+	await ctxDb(ctx)
+		.delete(runningTimer)
+		.where(and(eq(runningTimer.userId, ctx.userId), not(stillThere(ctx))));
+};
+
 /** A bound principal's read hides a timer in another workspace. The unique
  *  index would still refuse the insert, so refuse it here, with no name. */
 const assertNoHiddenTimer = async (ctx: Ctx): Promise<void> => {
@@ -288,6 +321,7 @@ export const timersService = {
 		opts: { now?: Date } = {},
 	): Promise<TimerView> => {
 		const now = opts.now ?? new Date();
+		await dropLeftoverTimer(ctx);
 		const running = await read(ctx, now);
 		if (!running) await assertNoHiddenTimer(ctx);
 		if (running) {

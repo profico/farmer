@@ -4078,7 +4078,7 @@ export const OPERATIONS: Operation[] = [
 		operationId: "archivePerson",
 		summary: "Archive a person",
 		description:
-			"They keep every entry and leave every team lead list. Nobody archives themselves.",
+			"They lose access to the workspace, keep every entry and leave every team lead list. Nobody archives themselves.",
 		tag: "People",
 		response: apiArchiveResult,
 		who: "An admin.",

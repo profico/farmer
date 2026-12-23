@@ -362,6 +362,8 @@ const CSV_COLUMNS = [
 	"details",
 	"ip",
 	"user_agent",
+	// Last, so the older columns keep their place. A name can change, an id not.
+	"actor_id",
 ] as const;
 
 /** RFC 4180, plus a leading quote on anything a spreadsheet would read as a
@@ -461,6 +463,7 @@ export const auditService = {
 					row.details ? JSON.stringify(row.details) : null,
 					row.ip,
 					row.userAgent,
+					row.actorUserId,
 				]
 					.map(csvCell)
 					.join(","),

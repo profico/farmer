@@ -8,11 +8,15 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
+import { memberProfile } from "../db/schema/people";
 import { createTestDb, type TestDb } from "../test/harness";
+import { accessService, NotAMemberError } from "./access.service";
+import { memberJoined } from "./member-joined";
+import { membersService } from "./members.service";
 import { orgContextService } from "./org-context.service";
 
 let harness: TestDb;
@@ -180,5 +184,60 @@ describe("orgContextService.organizationOf", () => {
 				userId: "u-member",
 			}),
 		).toEqual({ slug: "ctx-org", name: "Ctx Org" });
+	});
+});
+
+describe("an archived membership", () => {
+	test("opens nothing until it is restored", async () => {
+		const where = and(
+			eq(memberProfile.organizationId, ORG),
+			eq(memberProfile.userId, "u-member"),
+		);
+		await db.insert(memberProfile).values({
+			organizationId: ORG,
+			userId: "u-member",
+			archivedAt: new Date(),
+		});
+		const ctx = { organizationId: ORG, userId: "u-member" };
+
+		await expect(accessService.resolve(ctx)).rejects.toThrow(NotAMemberError);
+		expect(await membersService.getRole(ctx)).toBeNull();
+		expect(await orgContextService.organizationsFor("u-member")).toEqual([]);
+		expect(
+			await orgContextService.resolveBySlug("u-member", "ctx-org"),
+		).toBeNull();
+
+		await db.update(memberProfile).set({ archivedAt: null }).where(where);
+		expect(
+			await orgContextService.resolveBySlug("u-member", "ctx-org"),
+		).not.toBeNull();
+	});
+});
+
+describe("joining with an archive mark left over", () => {
+	test("a new membership clears it, an accepted import claim keeps it", async () => {
+		const where = eq(memberProfile.userId, "u-member");
+		await db.update(memberProfile).set({ archivedAt: new Date() }).where(where);
+		const joined = {
+			organizationId: ORG,
+			userId: "u-member",
+			role: "member",
+		};
+		const ctx = { organizationId: ORG, userId: "u-member" };
+
+		await memberJoined(ctx, joined, "Person One", { keepArchive: true });
+		expect(await membersService.getRole(ctx)).toBeNull();
+
+		// A second row, from a left-over invitation, does not restore.
+		const second = { id: "m-second", organizationId: ORG, userId: "u-member" };
+		await db
+			.insert(member)
+			.values({ ...second, role: "member", createdAt: new Date() });
+		await memberJoined(ctx, joined, "Person One");
+		expect(await membersService.getRole(ctx)).toBeNull();
+		await db.delete(member).where(eq(member.id, second.id));
+
+		await memberJoined(ctx, joined, "Person One");
+		expect(await membersService.getRole(ctx)).toBe("member");
 	});
 });

@@ -208,6 +208,23 @@ describe("the automation sweep", () => {
 		expect(summary.eligible).toBe(0);
 		expect(await entriesFor(ARCHIVED)).toHaveLength(0);
 	});
+
+	test("leaves a banned person and a pending claim alone", async () => {
+		await dailyBlockFor(BLOCKS_ONLY);
+		const ban = (banned: boolean) =>
+			db.update(user).set({ banned }).where(eq(user.id, BLOCKS_ONLY));
+		await ban(true);
+		expect((await runAutomationSyncOnce()).eligible).toBe(0);
+		await ban(false);
+
+		await db.insert(memberProfile).values({
+			organizationId: ORG_ID,
+			userId: BLOCKS_ONLY,
+			claimPendingSince: new Date(),
+		});
+		expect((await runAutomationSyncOnce()).eligible).toBe(0);
+		await db.delete(memberProfile).where(eq(memberProfile.userId, BLOCKS_ONLY));
+	});
 });
 
 // "Sync now" and the sweep used to guard against themselves only, so a person
