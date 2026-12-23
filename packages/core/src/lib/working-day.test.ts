@@ -16,6 +16,17 @@ const fullWeek = (): WorkingHoursDay[] =>
 	Array.from({ length: 7 }, (_, d) => defaultDayRow(d));
 
 describe("dayDurationSeconds", () => {
+	test("is never longer than a day", () => {
+		expect(
+			dayDurationSeconds({
+				dayOfWeek: 1,
+				enabled: true,
+				startTime: "00:00",
+				endTime: "99:99",
+			}),
+		).toBe(24 * 3600);
+	});
+
 	test("measures the configured window", () => {
 		expect(
 			dayDurationSeconds({
