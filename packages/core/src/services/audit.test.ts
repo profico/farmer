@@ -331,6 +331,7 @@ describe("auditService", () => {
 			kind: "client.created",
 		});
 		expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+		expect(csv.split("\n")[1]?.trim().endsWith(`,${ADMIN}`)).toBe(true);
 		const exported = await db
 			.select()
 			.from(auditEvent)
