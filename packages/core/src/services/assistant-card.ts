@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { JsonRecord, JsonValue } from "../lib/json";
-import { dayKeyInTz } from "../lib/time";
+import { dayKeyInTz, snapToQuarterHour } from "../lib/time";
 import {
 	type ApprovalPreview,
 	type AssistantTool,
@@ -13,6 +13,7 @@ import {
 import { clientsService } from "./clients.service";
 import { ctxTimezone } from "./context";
 import { filingRulesService } from "./filing-rules.service";
+import { githubService } from "./github.service";
 import { recurringBlockRulesService } from "./recurring-block-rules.service";
 import { tasksService } from "./tasks.service";
 import { timeEntriesService } from "./time-entries.service";
@@ -76,6 +77,11 @@ const timerText: Resolve = async (ctx, id) => {
 	return `${view.taskName}, ${hours(view.elapsedSeconds)}`;
 };
 
+const repoName: Resolve = async (ctx, id, args) => {
+	const rows = await githubService.listLinkedRepos(ctx, String(args.projectId));
+	return rows.find((row) => row.id === id)?.fullName;
+};
+
 /** A field's name on the card, and how its id reads. */
 const FIELDS = new Map<string, { label: string; resolve?: Resolve }>([
 	["timeEntryId", { label: "Entry", resolve: entryText }],
@@ -99,6 +105,8 @@ const FIELDS = new Map<string, { label: string; resolve?: Resolve }>([
 	["description", { label: "Note" }],
 	["durationSeconds", { label: "Hours" }],
 	["headStartSeconds", { label: "Head start" }],
+	["measuredSeconds", { label: "Measured" }],
+	["projectGithubRepoId", { label: "Repository", resolve: repoName }],
 	["fundSeconds", { label: "Hours" }],
 ]);
 
@@ -167,9 +175,13 @@ const stopTimerArgs = async (
 ): Promise<JsonRecord> => {
 	const view = await timersService.get(ctx);
 	if (!view?.here) return args;
+	// A measured figure from a form is logged on top of the entry's own hours.
+	const measured = z.number().safeParse(args.measuredSeconds);
 	const logged: JsonRecord = {
 		date: view.entryDate ?? dayKeyInTz(view.startedAt, await ctxTimezone(ctx)),
-		durationSeconds: view.snappedSeconds,
+		durationSeconds: measured.success
+			? snapToQuarterHour(view.entrySeconds + measured.data)
+			: view.snappedSeconds,
 		projectId: view.projectId,
 		taskId: view.taskId,
 		description: view.description,
