@@ -8,7 +8,7 @@ import { CLI_CLIENT_ID } from "@farmer/core/api";
 import { z } from "zod";
 
 import { CliError } from "./errors";
-import { send, type Transport } from "./http";
+import { isWebUrl, send, type Transport } from "./http";
 
 const DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** RFC 8628 §3.5: on `slow_down`, the interval grows by 5 seconds for this
@@ -78,12 +78,18 @@ export const requestDeviceCode = async (
 	const body = parsed.data;
 	// The plugin is configured with a path (`/device`); resolving against the
 	// origin gives a URL a browser can open whichever form it answers with.
-	const verificationUri = new URL(
-		body.verification_uri,
-		transport.origin,
-	).toString();
+	const resolve = (value: string) => {
+		const url = new URL(value, transport.origin).toString();
+		if (!isWebUrl(url)) {
+			throw new CliError(
+				`${transport.origin} sent a sign-in page that is not an http or https address.`,
+			);
+		}
+		return url;
+	};
+	const verificationUri = resolve(body.verification_uri);
 	const complete = body.verification_uri_complete
-		? new URL(body.verification_uri_complete, transport.origin).toString()
+		? resolve(body.verification_uri_complete)
 		: `${verificationUri}?user_code=${encodeURIComponent(body.user_code)}`;
 	return {
 		deviceCode: body.device_code,

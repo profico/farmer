@@ -50,6 +50,13 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export const isLocalOrigin = (origin: string) =>
 	LOCAL_HOSTS.has(new URL(origin).hostname);
 
+/** Plain http to another machine: what is sent can be read on the way. */
+export const isPlainRemoteHttp = (origin: string) =>
+	new URL(origin).protocol === "http:" && !isLocalOrigin(origin);
+
+export const isWebUrl = (url: string) =>
+	/^https?:$/.test(URL.parse(url)?.protocol ?? "");
+
 /**
  * The origin of a server address as a person types it: `farmer.example.com`,
  * `https://farmer.example.com/acme/time`, `localhost:3000`. A bare host gets

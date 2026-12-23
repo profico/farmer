@@ -1,3 +1,5 @@
+import { isWebUrl } from "./http";
+
 /** How long to wait for the opener to report back. Some openers stay alive
  *  while the browser starts; past this, the attempt counts as a success. */
 const OPEN_TIMEOUT_MS = 5_000;
@@ -11,6 +13,8 @@ export const browserCommand = (
 	platform: NodeJS.Platform,
 	env: NodeJS.ProcessEnv,
 ): string[] | null => {
+	// Only web pages belong in the browser.
+	if (!isWebUrl(url)) return null;
 	if (platform === "darwin") return ["open", url];
 	// `start` runs through cmd.exe, which reads the `&` in a query string as a
 	// command separator and cuts the URL short. rundll32 passes the URL to the
