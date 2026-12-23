@@ -103,7 +103,10 @@ describe("update", () => {
 	});
 
 	test("stores a plain value as it is", async () => {
-		await instanceSettingsService.update(ADMIN, { SMTP_HOST: "smtp.example" });
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_HOST: "smtp.example",
+			SMTP_PASS: "hunter2-password",
+		});
 		expect(present(await storedRow("SMTP_HOST"), "row").value).toBe(
 			"smtp.example",
 		);
@@ -111,11 +114,70 @@ describe("update", () => {
 	});
 
 	test("null deletes the row, so the default answers again", async () => {
-		await instanceSettingsService.update(ADMIN, { SMTP_PORT: "587" });
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_PORT: "587",
+			SMTP_PASS: "hunter2-password",
+		});
 		expect(setting("SMTP_PORT")).toBe("587");
-		await instanceSettingsService.update(ADMIN, { SMTP_PORT: null });
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_PORT: null,
+			SMTP_PASS: "hunter2-password",
+		});
 		expect(await storedRow("SMTP_PORT")).toBeNull();
 		expect(setting("SMTP_PORT")).toBe("465");
+	});
+
+	test("asks for a stored secret again when its server changes", async () => {
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_PASS: "hunter2-password",
+			PUSH_RELAY_KEY: "relay-key",
+		});
+		const refused: [Record<string, string | null>, RegExp][] = [
+			[{ SMTP_HOST: "other.example" }, /SMTP password again/],
+			[{ SMTP_REQUIRE_TLS: "false" }, /SMTP password again/],
+			[{ PUSH_RELAY_URL: "https://relay.example" }, /relay server key again/],
+		];
+		for (const [changes, message] of refused) {
+			await expect(
+				instanceSettingsService.update(ADMIN, changes),
+			).rejects.toThrow(message);
+		}
+		// Clearing a relay URL moves to the default relay.
+		await instanceSettingsService.update(ADMIN, {
+			PUSH_RELAY_URL: "https://relay.example",
+			PUSH_RELAY_KEY: "relay-key",
+		});
+		await expect(
+			instanceSettingsService.update(ADMIN, { PUSH_RELAY_URL: null }),
+		).rejects.toThrow(/relay server key again/);
+		await instanceSettingsService.update(ADMIN, {
+			PUSH_RELAY_URL: null,
+			PUSH_RELAY_KEY: "relay-key",
+		});
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_PORT: "587",
+			SMTP_PASS: "hunter2-password",
+		});
+		await expect(
+			instanceSettingsService.update(ADMIN, { SMTP_PORT: null }),
+		).rejects.toThrow(/SMTP password again/);
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_PORT: null,
+			SMTP_PASS: "hunter2-password",
+		});
+		// The same value, and STARTTLS back on, send the secret nowhere new.
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_HOST: "smtp.example",
+			SMTP_REQUIRE_TLS: "true",
+		});
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_HOST: "other.example",
+			SMTP_PASS: null,
+		});
+		await instanceSettingsService.update(ADMIN, {
+			SMTP_HOST: null,
+			PUSH_RELAY_KEY: null,
+		});
 	});
 
 	test("refuses a name it does not know, and writes nothing", async () => {
@@ -442,6 +504,28 @@ describe("a provider's issuer", () => {
 			}),
 		).rejects.toThrow(/1 account is linked/);
 		expect((await row()).baseUrl).toBe("https://gitlab.example.com/");
+	});
+
+	test("a new base URL needs the client secret again", async () => {
+		await instanceSettingsService.createOAuthProvider({
+			...provider,
+			providerId: "unlinked",
+		});
+		const { id } = present(
+			await db.query.instanceOAuthProvider.findFirst({
+				where: eq(instanceOAuthProvider.providerId, "unlinked"),
+			}),
+			"the unlinked row",
+		);
+		const moved = { ...provider, id, baseUrl: "https://other.example.com" };
+		await expect(
+			instanceSettingsService.updateOAuthProvider({
+				...moved,
+				clientSecret: undefined,
+			}),
+		).rejects.toThrow(/client secret again/);
+		await instanceSettingsService.updateOAuthProvider(moved);
+		await instanceSettingsService.deleteOAuthProvider(id);
 	});
 
 	test("a delete removes the accounts linked through it", async () => {

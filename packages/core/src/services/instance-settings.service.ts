@@ -322,6 +322,39 @@ export const viewInstanceSettings = async (): Promise<
 	});
 };
 
+/** A stored secret belongs to the server that these name. A new server needs
+ *  the secret typed again. */
+const SECRET_TARGETS = [
+	{
+		secret: "SMTP_PASS",
+		names: ["SMTP_HOST", "SMTP_PORT", "SMTP_REQUIRE_TLS"],
+		message: "Enter the SMTP password again to change the server.",
+	},
+	{
+		secret: "PUSH_RELAY_KEY",
+		names: ["PUSH_RELAY_URL"],
+		message: "Enter the relay server key again to change the URL.",
+	},
+] as const;
+
+const guardSecretTargets = (changes: Record<string, string | null>) => {
+	for (const { secret, names, message } of SECRET_TARGETS) {
+		if (secret in changes || resolveSetting(secret).source !== "db") continue;
+		const moved = names.some((name) => {
+			const raw = changes[name];
+			if (raw === undefined) return false;
+			// A cleared name goes back to its default, which can be another server.
+			const value = raw?.trim() || settingDefinition(name)?.defaultValue;
+			// Turning STARTTLS on only protects the password.
+			if (!value || (name === "SMTP_REQUIRE_TLS" && value === "true")) {
+				return false;
+			}
+			return value !== resolveSetting(name).value;
+		});
+		if (moved) throw new UserFacingError(message);
+	}
+};
+
 /**
  * Write some settings. A string sets the value; `null` removes the row, so the
  * default answers again. A name that is not in the table is left alone.
@@ -381,6 +414,7 @@ export const updateInstanceSettings = async (
 			if (problem) throw new UserFacingError(`${name}: ${problem}`);
 		}
 	}
+	guardSecretTargets(changes);
 	// After the checks above, so a write that is refused anyway does not first
 	// ask the person to confirm a storage move.
 	await guardStorageMove(changes, options.confirmStorageMove === true);
@@ -535,6 +569,12 @@ export const updateOAuthProvider = async (
 				`${linked} ${linked === 1 ? "account is" : "accounts are"} linked through this provider, and a new base URL can be another identity provider. Delete the provider and add it again to change it.`,
 			);
 		}
+	}
+	// The stored secret belongs to the old issuer.
+	if (issuerOf(data.baseUrl) !== issuerOf(row.baseUrl) && !data.clientSecret) {
+		throw new UserFacingError(
+			"Enter the client secret again to change the base URL.",
+		);
 	}
 	const changes: Partial<typeof instanceOAuthProvider.$inferInsert> = {
 		name: data.name,
