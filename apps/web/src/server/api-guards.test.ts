@@ -7,14 +7,16 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { sessionCookieHeader } from "@farmer/core/auth";
 import { db } from "@farmer/core/db";
-import { session, user } from "@farmer/core/schema/auth";
+import { member, organization, session, user } from "@farmer/core/schema/auth";
 import { apiTokensService } from "@farmer/core/services";
 import { createTestDb, type TestDb } from "@farmer/core/test/harness";
 
+import { Route as mcpRoute } from "#/routes/api/mcp/$orgSlug.ts";
 import { Route as deviceRoute } from "#/routes/api/v1/me/devices/$installationId.ts";
 import { Route as devicesRoute } from "#/routes/api/v1/me/devices/index.ts";
 import { Route as sessionRoute } from "#/routes/api/v1/me/sessions/$id.ts";
 import { Route as sessionsRoute } from "#/routes/api/v1/me/sessions/index.ts";
+import { resetRateLimits } from "#/server/api-rate-limit.ts";
 
 const ME = "u-guards";
 const SESSION_TOKEN = "session-token-guards";
@@ -93,6 +95,19 @@ beforeAll(async () => {
 		emailVerified: true,
 		createdAt: now,
 		updatedAt: now,
+	});
+	await db.insert(organization).values({
+		id: "o-guards",
+		name: "Client One",
+		slug: "o-guards",
+		createdAt: now,
+	});
+	await db.insert(member).values({
+		id: "m-guards",
+		organizationId: "o-guards",
+		userId: ME,
+		role: "owner",
+		createdAt: now,
 	});
 	await db.insert(session).values({
 		id: "s-guards",
@@ -205,5 +220,54 @@ describe("a sign-in session token", () => {
 			params: { installationId: "install-guards" },
 		});
 		expect(response.status).not.toBe(403);
+	});
+});
+
+describe("the limits per address", () => {
+	test("answer 429 to bad tokens and still serve a good one", async () => {
+		resetRateLimits();
+		const statuses: number[] = [];
+		for (let i = 0; i < 31; i++) {
+			const bad = await call(sessionsRoute, "GET", {
+				headers: bearer("not-a-token"),
+			});
+			statuses.push(bad.status);
+		}
+		expect(statuses.slice(-2)).toEqual([401, 429]);
+		const good = await call(sessionsRoute, "GET", { headers: { cookie } });
+		expect(good.status).toBe(200);
+		resetRateLimits();
+	});
+});
+
+describe("the MCP endpoint", () => {
+	const mcp = (method: string, body?: { jsonrpc: string }[]) =>
+		call(mcpRoute, method, {
+			headers: { cookie, accept: "application/json, text/event-stream" },
+			params: { orgSlug: "o-guards" },
+			body,
+		});
+
+	test("has no stream to open", async () => {
+		const response = await mcp("GET");
+		expect(response.status).toBe(405);
+		expect(response.headers.get("allow")).toBe("POST");
+	});
+
+	test("counts each tool call of a batch against the person", async () => {
+		resetRateLimits();
+		const batch = Array.from({ length: 100 }, (_, id) => ({
+			jsonrpc: "2.0",
+			id,
+			method: "tools/call",
+			params: { name: "no_such_tool", arguments: {} },
+		}));
+		let body = "";
+		for (let i = 0; i < 4; i++) {
+			const response = await mcp("POST", batch);
+			body = await response.text();
+		}
+		expect(body).toContain("Too many requests");
+		resetRateLimits();
 	});
 });

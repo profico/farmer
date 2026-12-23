@@ -117,16 +117,15 @@ export const admitWrite = (
 // The per-user ceilings above need a user id, and a user id costs a session
 // lookup or a token lookup — database reads. So they only ever limited people
 // who had already authenticated: a caller with no credential, or a garbage
-// one, cost queries on every request with nothing counting them. These two run
-// first, keyed on the address the request came from, and need no I/O at all.
+// one, cost queries on every request with nothing counting them. These two are
+// keyed on the address the request came from and need no I/O at all.
 //
 // Two counters, because the two things they catch look different:
 //  * a flood — any request at all, with a ceiling well above one user's 300 so
 //    an office of agents behind one NAT address is not what it bites;
-//  * guessing — requests whose credential resolved to nobody. A real client
-//    fails exactly once (the 401 that starts its OAuth flow, or that tells the
-//    CLI to run `farmer login`), so a small budget here costs a legitimate
-//    caller nothing.
+//  * guessing — requests whose credential resolved to nobody. Past a small
+//    budget they get 429 instead of 401. A request with a valid credential is
+//    served, because many people can share one address.
 //
 // The address comes from the one header `TRUSTED_IP_HEADER` names, or from the
 // socket (`callerAddress` below). A deployment whose proxy does not overwrite
@@ -195,7 +194,7 @@ export const callerAddress = (request: Request): string =>
 
 /**
  * Count one request against its address, before anything is resolved, and say
- * whether it may proceed. Refuses once the address has spent either budget.
+ * whether it may proceed. Refuses once the address has spent its budget.
  */
 export const admitCaller = (
 	surface: RateLimitSurface,
@@ -204,20 +203,23 @@ export const admitCaller = (
 	const now = Date.now();
 	const bucket = addressBucketFor(surface, address, now);
 	bucket.requests += 1;
-	const over =
-		bucket.requests > MAX_REQUESTS_PER_ADDRESS ||
-		bucket.authFailures >= MAX_AUTH_FAILURES_PER_ADDRESS;
-	return over
+	return bucket.requests > MAX_REQUESTS_PER_ADDRESS
 		? { ok: false, retryAfterSeconds: retryAfter(bucket, now) }
 		: { ok: true };
 };
 
-/** Record that a request from this address presented no usable credential. */
+/** Record that a request from this address presented no usable credential, and
+ *  say whether it still gets the 401 rather than a 429. */
 export const recordAuthFailure = (
 	surface: RateLimitSurface,
 	address: string,
-): void => {
-	addressBucketFor(surface, address, Date.now()).authFailures += 1;
+): Admission => {
+	const now = Date.now();
+	const bucket = addressBucketFor(surface, address, now);
+	bucket.authFailures += 1;
+	return bucket.authFailures > MAX_AUTH_FAILURES_PER_ADDRESS
+		? { ok: false, retryAfterSeconds: retryAfter(bucket, now) }
+		: { ok: true };
 };
 
 /** Drop every counter on every surface. Tests only — nothing in the app resets
