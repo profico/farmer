@@ -326,9 +326,10 @@ function DeviceApproval({
 			return (
 				<>
 					<AuthHead title="Approve this sign-in?">
-						{text.who} wants to read and log time as you. Approve only if you
-						started this sign-in. Farmer never asks for this code by email or
-						chat.
+						{text.who} gets full access to your account in every workspace,
+						including admin rights. Approve only if you started this sign-in and{" "}
+						{text.place} names the server below. Farmer never asks for this code
+						by email or chat.
 					</AuthHead>
 					<div className="fm-auth-table">
 						<div>
@@ -340,6 +341,11 @@ function DeviceApproval({
 						<div>
 							<span className="fm-auth-table-label">Account</span>
 							{email}
+						</div>
+						<div>
+							<span className="fm-auth-table-label">Server</span>
+							{/* Client only: a code is opened after hydration. */}
+							<code className="fm-code">{window.location.origin}</code>
 						</div>
 					</div>
 					<div className="fm-auth-row">
