@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { absenceIoConnection } from "../db/schema/absence";
 import { disabledHoliday } from "../db/schema/schedule";
 import { orgCountry } from "../lib/org-country";
+import { MAX_HOLIDAY_YEAR, MIN_HOLIDAY_YEAR } from "../schema/holidays";
 import { recordAudit } from "./audit";
 import { ctxMemo, requireAdmin } from "./context";
 import { ctxDb } from "./db-ctx";
@@ -53,10 +54,8 @@ export type HolidayWithStatus = PublicHoliday & { disabled: boolean };
 // requests.
 //
 // The cache holds at most `HOLIDAY_YEAR_CACHE_LIMIT` entries and drops the
-// least recently used one past that. The year comes from the caller — the
-// Settings → Holidays server function takes any integer — so "countries x
-// years actually asked for" was a set a script could grow until the process
-// ran out of memory. The limit sits far above what the orgs on one instance ask
+// least recently used one past that, so the calendars of many countries do not
+// all stay in memory. The limit sits far above what the orgs on one instance ask
 // for (a few countries, a few years each), so a real calendar is not evicted by
 // ordinary use; a sweep of years only costs the next reader one re-evaluation.
 //
@@ -72,7 +71,29 @@ export const HOLIDAY_YEAR_CACHE_LIMIT = 1024;
 
 const yearCache = new Map<string, PublicHoliday[]>();
 
-const holidaysForYear = (country: string, year: number): PublicHoliday[] => {
+let knownCountries: Set<string> | null = null;
+
+const isKnownCountry = (country: string) => {
+	knownCountries ??= new Set(
+		holidaysService.listSupportedCountries().map((c) => c.code),
+	);
+	return knownCountries.has(country);
+};
+
+const holidaysForYear = (
+	countryCode: string,
+	year: number,
+): PublicHoliday[] => {
+	const country = countryCode.toUpperCase();
+	// Only the years and countries the calendar covers reach the library, which
+	// also keeps the number of cached instances small.
+	if (
+		year < MIN_HOLIDAY_YEAR ||
+		year > MAX_HOLIDAY_YEAR ||
+		!isKnownCountry(country)
+	) {
+		return [];
+	}
 	const key = `${country}:${String(year)}`;
 	const cached = yearCache.get(key);
 	if (cached) {
