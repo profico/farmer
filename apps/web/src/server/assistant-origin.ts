@@ -1,7 +1,6 @@
 /**
  * Whether the cookie-authenticated stream route may take this request: a JSON
- * body from this site's own page. A JSON content type needs a preflight from
- * another origin, and the route answers none.
+ * body from this site's own page.
  */
 export const isFromOwnPage = (request: Request) => {
 	const type = request.headers.get("content-type") ?? "";

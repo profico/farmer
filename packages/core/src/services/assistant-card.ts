@@ -29,7 +29,9 @@ type Resolve = (
 /** An absence of somebody else, which the caller may remove. */
 const absenceText: Resolve = async (ctx, id) => {
 	const row = await timeEntriesService.getRemovableAbsence(ctx, id);
-	return [row.person, row.date, hours(row.durationSeconds), row.task].join(", ");
+	return [row.person, row.date, hours(row.durationSeconds), row.task].join(
+		", ",
+	);
 };
 
 const entryText: Resolve = async (ctx, id, args) => {

@@ -1202,7 +1202,7 @@ const stringifyResult = (value: Serializable | void) => {
 
 type ToolResult = { ok: boolean; content: string; undo?: AssistantUndo | null };
 
-/** Result fields that hold stored text, which a third party may have written. */
+/** Result fields that hold stored text. */
 const FREE_TEXT = new Set([
 	"authorName",
 	"description",
@@ -1211,7 +1211,7 @@ const FREE_TEXT = new Set([
 	"title",
 ]);
 
-/** Only a read marks the turn, so no other result carries stored text back. */
+/** A write result is ids and figures; stored text comes from the reads. */
 const withoutFreeText = (value: Serializable | void): Serializable =>
 	JSON.parse(
 		JSON.stringify(value ?? null, (key, field) =>
