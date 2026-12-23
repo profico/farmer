@@ -2956,6 +2956,76 @@ describe("a message typed past an approval card", () => {
 	});
 });
 
+describe("a message sent while a turn still works", () => {
+	const entryCall = (id: string) => ({
+		id,
+		name: "create_time_entry",
+		arguments: JSON.stringify({
+			taskId: devTaskId,
+			projectId,
+			date: "2026-03-03",
+			durationSeconds: 3600,
+		}),
+	});
+
+	test("during a tool: the calls still queued never run or ask", async () => {
+		const chat = await startChat(ctxFor(WORKER));
+		const read = present(findTool("list_tasks"), "list_tasks");
+		const original = read.run;
+		read.run = async (ctx, args) => {
+			read.run = original;
+			await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				message: "stop, never mind",
+			});
+			return original(ctx, args);
+		};
+		script = [
+			turn({
+				toolCalls: [
+					{ id: "call-read", name: "list_tasks", arguments: "{}" },
+					entryCall("call-write"),
+				],
+			}),
+			turn({ content: "OK." }),
+		];
+		const events = await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "log an hour",
+		});
+
+		expect(await db.select().from(timeEntry)).toHaveLength(0);
+		expect(events.some((e) => e.type === "approval_required")).toBe(false);
+		// The older turn did not ask the model to answer the newer message.
+		expect(seen).toHaveLength(2);
+		expectPaired(seen.at(-1) ?? []);
+		const [answer] = await toolRowsFor(chat.id, "call-write");
+		expect(answer?.content).toMatch(/new message/i);
+	});
+
+	test("during a model call: its calls are dropped", async () => {
+		const chat = await startChat(ctxFor(WORKER));
+		const model = chatModel();
+		const stream = model.streamChatCompletion;
+		model.streamChatCompletion = async (opts) => {
+			model.streamChatCompletion = stream;
+			await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				message: "stop, never mind",
+			});
+			return turn({ toolCalls: [entryCall("call-late")] });
+		};
+		script = [turn({ content: "OK." })];
+		await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "log an hour",
+		});
+
+		expect(await db.select().from(timeEntry)).toHaveLength(0);
+		expect(await toolRowsFor(chat.id, "call-late")).toHaveLength(0);
+	});
+});
+
 describe("a turn that asks for more than one thing", () => {
 	test("the second card describes the second call, not the first", async () => {
 		const first = await seedOwn("code review");
