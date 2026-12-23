@@ -20175,7 +20175,7 @@
 					},
 					"calendarEventId": {
 						"type": "string",
-						"maxLength": 1024
+						"maxLength": 2048
 					}
 				},
 				"required": [
@@ -20224,7 +20224,7 @@
 					},
 					"calendarEventId": {
 						"type": "string",
-						"maxLength": 1024
+						"maxLength": 2048
 					}
 				},
 				"description": "Any subset of the entry's fields. Each one replaces the stored value; `null` clears an optional field."
@@ -21721,7 +21721,7 @@
 								},
 								"calendarEventId": {
 									"type": "string",
-									"maxLength": 1024
+									"maxLength": 2048
 								},
 								"commits": {
 									"maxItems": 200,

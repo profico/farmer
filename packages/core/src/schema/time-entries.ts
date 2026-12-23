@@ -9,8 +9,7 @@ import { httpUrlSchema } from "./http-url";
  *  measured hour reaches a timesheet as 2:12. */
 export const QUARTER_HOUR_SECONDS = 900;
 
-// The longest Google Calendar event id.
-export const calendarEventIdSchema = z.string().max(1024);
+export const calendarEventIdSchema = z.string().max(2048);
 
 const duration = z
 	.number()
