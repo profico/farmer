@@ -65,7 +65,13 @@ beforeAll(async () => {
 	harness = await createTestDb();
 
 	await db.insert(organization).values([
-		{ id: ORG, name: "Importer", slug: "importer", createdAt: new Date() },
+		{
+			id: ORG,
+			name: "Importer",
+			slug: "importer",
+			logo: "https://example.com/logo.png",
+			createdAt: new Date(),
+		},
 		{ id: HOME, name: "Home", slug: "home", createdAt: new Date() },
 	]);
 	await db.insert(user).values(

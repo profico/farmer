@@ -49,6 +49,7 @@ import {
 	teamLeadPerson,
 } from "../db/schema/people";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
+import { isUploadedFile } from "../lib/uploads";
 import { UserFacingError } from "../lib/user-facing-error";
 import { MAX_DAY_SECONDS } from "../lib/working-day";
 import { recordAudit } from "./audit";
@@ -628,10 +629,15 @@ export const importClaimsService = {
 			pendingPlaceholders(email),
 		]);
 		const seen = new Set(own.map((c) => c.organizationId));
-		return [
-			...own,
-			...placeholders.filter((c) => !seen.has(c.organizationId)),
-		].sort((a, b) => a.since.getTime() - b.since.getTime());
+		return (
+			[...own, ...placeholders.filter((c) => !seen.has(c.organizationId))]
+				// No external image from a workspace the person has not joined.
+				.map((c) => ({
+					...c,
+					logo: isUploadedFile(c.logo) ? c.logo : null,
+				}))
+				.sort((a, b) => a.since.getTime() - b.since.getTime())
+		);
 	},
 
 	/** Join: the membership the import made becomes the caller's own. Runs
