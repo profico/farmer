@@ -9,4 +9,4 @@ import { z } from "zod";
  * domain, which would refuse a meeting on an IP address or a self-hosted logo
  * on `localhost`.
  */
-export const httpUrlSchema = z.url({ protocol: /^https?$/ });
+export const httpUrlSchema = z.url({ protocol: /^https?$/ }).max(2048);

@@ -29,10 +29,12 @@ import {
 	spokenForSeconds,
 	targetSecondsFor,
 } from "../lib/working-day";
-import type {
-	ApplyDayAssemblyInput,
-	SuggestDayAssemblyInput,
+import {
+	type ApplyDayAssemblyInput,
+	MAX_ASSEMBLY_PULL_REQUESTS,
+	type SuggestDayAssemblyInput,
 } from "../schema/day-assembly";
+import { MAX_ATTACH_COMMITS } from "../schema/github";
 import { ctxAccess, ctxTimezone } from "./context";
 import { refusedCommitShas, refusedEventIds } from "./detach-tombstones";
 import { safeErrorMessage } from "./error-message";
@@ -922,6 +924,23 @@ const suggestFill = async (
 	};
 };
 
+/** Cut the evidence to what one `apply` accepts, so that the dialog can send a
+ *  proposal back as it is. */
+export const capEvidence = (suggestions: DaySuggestion[]): DaySuggestion[] => {
+	let commits = MAX_ATTACH_COMMITS;
+	let pullRequests = MAX_ASSEMBLY_PULL_REQUESTS;
+	return suggestions.map((s) => {
+		const capped = {
+			...s,
+			commits: s.commits.slice(0, commits),
+			pullRequests: s.pullRequests.slice(0, Math.min(pullRequests, 50)),
+		};
+		commits -= capped.commits.length;
+		pullRequests -= capped.pullRequests.length;
+		return capped;
+	});
+};
+
 // ── Filing rules: the person's standing answers ───────────────────────────
 //
 // Every row proposed without a project (a meeting, the break, the
@@ -1068,7 +1087,7 @@ export const dayAssemblyService = {
 			date,
 			targetSeconds,
 			loggedSeconds: loggedSeconds(existing),
-			suggestions,
+			suggestions: capEvidence(suggestions),
 			sources: {
 				calendar:
 					inputs.calendarLinked && inputs.calendarEvents !== null

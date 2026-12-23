@@ -156,6 +156,9 @@ export const unlinkCommitsInput = z.object({
 });
 export type UnlinkCommitsInput = z.infer<typeof unlinkCommitsInput>;
 
+/** Each commit is a call to GitHub. */
+export const MAX_ATTACH_COMMITS = 200;
+
 export const attachCommitsInput = z.object({
 	timeEntryId: z.uuid(),
 	commits: z
@@ -165,7 +168,8 @@ export const attachCommitsInput = z.object({
 				sha: commitSha,
 			}),
 		)
-		.min(1),
+		.min(1)
+		.max(MAX_ATTACH_COMMITS),
 });
 export type AttachCommitsInput = z.infer<typeof attachCommitsInput>;
 
