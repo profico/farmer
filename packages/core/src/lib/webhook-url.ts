@@ -31,11 +31,11 @@
 // self-hosted receiver on the same private network. Only the operator sets it,
 // never an organization. See `docs/domains/webhooks.md`.
 
-import { lookup } from "node:dns/promises";
+import { Resolver } from "node:dns/promises";
 import { isIP } from "node:net";
 
 import { MAX_WEBHOOK_URL_LENGTH } from "../api/webhooks";
-import { externalFetch } from "./http";
+import { externalFetch, withTimeout } from "./http";
 
 /** Whether this deployment lets webhooks reach a private address. An operator's
  *  switch, read at call time so a test can set it. */
@@ -207,6 +207,43 @@ export const isPublicIpAddress = (address: string): boolean => {
 	return false;
 };
 
+// ── The name lookup ─────────────────────────────────────────────────────────
+
+export const WEBHOOK_LOOKUP_TIMEOUT_MS = 5_000;
+
+type Query = (hostname: string) => Promise<string[]>;
+type Dns = { resolve4: Query; resolve6: Query };
+
+const systemDns = (): Dns => new Resolver({ timeout: 2_000, tries: 2 });
+let createDns = systemDns;
+let lookupTimeoutMs = WEBHOOK_LOOKUP_TIMEOUT_MS;
+
+/** Pass nothing to restore the system's name servers. */
+export const setWebhookResolverForTests = (
+	override?: Dns,
+	timeoutMs: number = WEBHOOK_LOOKUP_TIMEOUT_MS,
+): void => {
+	createDns = override ? () => override : systemDns;
+	lookupTimeoutMs = timeoutMs;
+};
+
+// Asks DNS, not `lookup`, and ends at its deadline. Each family has its own,
+// so one that gets no answer leaves the other's addresses usable.
+const queryDns = async (hostname: string) => {
+	const dns = createDns();
+	const family = (query: Promise<string[]>) =>
+		withTimeout(query, lookupTimeoutMs, () => new Error("Lookup timed out"));
+	const answers = await Promise.allSettled([
+		family(dns.resolve4(hostname)),
+		family(dns.resolve6(hostname)),
+	]);
+	return answers.flatMap((answer) =>
+		answer.status === "fulfilled"
+			? answer.value.map((address) => ({ address }))
+			: [],
+	);
+};
+
 // ── The URL itself ──────────────────────────────────────────────────────────
 
 /** The one refusal text for a private address and for a name that does not
@@ -284,13 +321,7 @@ export const resolveWebhookTarget = async (
 		: checked.url.hostname;
 	if (isIP(hostname) !== 0) return { ...checked, addresses: [hostname] };
 
-	let answers: { address: string }[];
-	try {
-		answers = await lookup(hostname, { all: true });
-	} catch {
-		console.warn(`[webhooks] ${hostname} does not resolve`);
-		return refuse(NOT_PUBLIC_REASON);
-	}
+	const answers = await queryDns(hostname);
 	if (answers.length === 0) {
 		console.warn(`[webhooks] ${hostname} does not resolve`);
 		return refuse(NOT_PUBLIC_REASON);

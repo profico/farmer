@@ -10,8 +10,13 @@ import {
 import { createCredentialStore } from "./credentials";
 import type { OrgClock } from "./dates";
 import { CliError, UsageError } from "./errors";
-import { ApiClient, normalizeOrigin, type Transport } from "./http";
-import { note, type Output } from "./output";
+import {
+	ApiClient,
+	isPlainRemoteHttp,
+	normalizeOrigin,
+	type Transport,
+} from "./http";
+import { note, type Output, warn } from "./output";
 import { pickOne } from "./prompts";
 import { defaultsNotice, loadDefaults } from "./repository-defaults";
 import type { Runtime } from "./runtime";
@@ -44,6 +49,12 @@ export const currentOrigin = (
 export const environmentToken = (runtime: Runtime): string | null =>
 	runtime.env.FARMER_TOKEN?.trim() || null;
 
+export const warnPlainHttp = (origin: string) => {
+	if (isPlainRemoteHttp(origin)) {
+		warn(`${origin} is not https, so your token travels unencrypted.`);
+	}
+};
+
 export type Session = {
 	runtime: Runtime;
 	out: Output;
@@ -64,12 +75,14 @@ export const connect = async (
 	const config = await readConfig(runtime.paths);
 	const origin = currentOrigin(runtime, config);
 	const fromEnvironment = environmentToken(runtime);
-	if (!origin) {
+	// An API token names no server, so the last login must not choose one.
+	if (fromEnvironment && !runtime.env.FARMER_URL) {
 		throw new CliError(
-			fromEnvironment
-				? "FARMER_TOKEN is set, but no server is. Set FARMER_URL as well."
-				: "You are not logged in. Run `farmer login`.",
+			"FARMER_TOKEN is set, but FARMER_URL is not. Set FARMER_URL, or unset FARMER_TOKEN to use your login.",
 		);
+	}
+	if (!origin) {
+		throw new CliError("You are not logged in. Run `farmer login`.");
 	}
 	const store = credentialStoreFor(runtime);
 	const token = fromEnvironment ?? (await store.get(origin));
@@ -78,6 +91,7 @@ export const connect = async (
 			`You are not logged in to ${origin}. Run \`farmer login\`.`,
 		);
 	}
+	warnPlainHttp(origin);
 	const api = new ApiClient({
 		transport: transportFor(runtime, origin),
 		token,

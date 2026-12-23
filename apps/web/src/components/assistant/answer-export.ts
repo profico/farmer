@@ -1,6 +1,8 @@
 // Pure helpers that turn a parsed table or chart into CSV or TSV text.
 // The input is the output of `parseBlocks`, never the DOM.
 
+import { guardFormula } from "#/lib/csv.ts";
+
 import type { ChartSpec } from "./answer-chart.tsx";
 
 const BOM = "﻿";
@@ -19,13 +21,9 @@ export const plainCell = (cell: string) =>
 const isPlainNumber = (value: string) =>
 	/^[-+]?(?:[$€£]?[\d.,]*\d%?|\d+:\d{2}(?::\d{2})?)$/.test(value);
 
-/** A spreadsheet runs a cell that starts with one of these as a formula. A
- *  plain number, such as `-2.5`, `-€5` or `-1:30`, stays as it is. */
-const guardFormula = (value: string) =>
-	/^[=+\-@]/.test(value) && !isPlainNumber(value) ? `'${value}` : value;
-
+// A plain number here may also be `-€5`, `-1:30` or `+12%`.
 const cleanRow = (row: string[]) =>
-	row.map((cell) => guardFormula(plainCell(cell)));
+	row.map((cell) => guardFormula(plainCell(cell), isPlainNumber));
 
 const quote = (field: string) =>
 	/[",\r\n]/.test(field) ? `"${field.replaceAll('"', '""')}"` : field;

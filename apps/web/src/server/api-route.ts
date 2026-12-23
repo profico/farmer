@@ -39,8 +39,8 @@ import {
  * this order:
  *
  *  1. `CLI_ENABLED`: 404 first, so a switched-off surface has no endpoint.
- *  2. The per-address limit, before any database read, so a flood of bad
- *     tokens costs no session or membership read.
+ *  2. The per-address limit, before any database read, so a flood of requests
+ *     from one address is refused without a session or membership read.
  *  3. The CLI version header: 426 for a binary that is too old. A request
  *     without the header (a browser or a script) passes.
  *  4. The credential. See `cookieUser` below for when the session cookie
@@ -347,11 +347,30 @@ const serve = async <
 		);
 	}
 
-	const principal = await authenticate();
+	let principal: TPrincipal | null;
+	try {
+		principal = await authenticate();
+	} catch (error) {
+		// Logged without the values of its query, answered with a plain sentence.
+		const { loggableError } = await import("@farmer/core/lib/loggable-error");
+		console.error("[api] sign-in failed", {
+			route: routeTemplate(report.pathname),
+			method: report.method,
+			error: loggableError(error),
+		});
+		return finish(
+			refuse(500, {
+				error: "The server failed. Try again in a moment.",
+				code: "server_error",
+			}),
+			error instanceof Error ? error : undefined,
+		);
+	}
 	// No credential, a bad or expired token, an unknown slug and an ex-member
 	// are one answer on purpose — see `orgContextService.resolveBySlug`.
 	if (!principal) {
-		recordAuthFailure("cli", address);
+		const byFailures = rateLimited(recordAuthFailure("cli", address));
+		if (byFailures) return finish(byFailures);
 		return finish(
 			refuse(401, {
 				error:

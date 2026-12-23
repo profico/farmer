@@ -16,7 +16,9 @@ irm https://farmer.example.com/cli | iex
 ```
 
 To update, run `farmer update`. It runs the same install script over the
-installed binary, so running the install command again does the same.
+installed binary, so running the install command again does the same. Over
+plain http to another machine, `farmer update` asks first, and it stops when
+there is no terminal to answer.
 
 ## Log in
 
@@ -43,7 +45,7 @@ The config is in `$XDG_CONFIG_HOME/farmer/config.json` (default
 ## Scripts and CI
 
 For a script, a scheduled job or CI, do not log in. Make an API token in
-Farmer at Preferences → API tokens, and set two environment variables:
+Farmer at Preferences → API tokens, and set both environment variables:
 
 ```sh
 export FARMER_URL=https://farmer.example.com

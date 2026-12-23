@@ -33,6 +33,7 @@ import {
 	projectGithubRepo,
 	timeEntryGithubCommit,
 	timeEntryGithubPrActivity,
+	orgGithubInstallation,
 } from "../db/schema/github";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
 import {
@@ -275,6 +276,12 @@ beforeAll(async () => {
 		.update(projectGithubRepo)
 		.set({ installationId: 100 })
 		.where(eq(projectGithubRepo.id, repoId));
+	await db.insert(orgGithubInstallation).values({
+		organizationId: ORG_ID,
+		installationId: 100,
+		accountLogin: "profico",
+		accountType: "Organization",
+	});
 	await db.insert(account).values({
 		id: "account-pr-activity",
 		accountId: "4242",

@@ -701,6 +701,20 @@ describe("the digest mentions people", () => {
 		expect(got?.body).toContain("• silent — 0h of 72h (72h short)");
 		expect(got?.body).not.toContain("<@");
 	});
+
+	test("keeps a name on one line", async () => {
+		const rename = (name: string) =>
+			db.update(user).set({ name }).where(eq(user.id, SLOW));
+		await rename("slow\r\n\u0007person");
+		try {
+			await slackAt(TUESDAY, "09:00");
+			const got = sentTo("admin-digest", ADMIN);
+			expect(got?.slack).toContain("• slow person — 40h");
+			expect(got?.body).toContain("• slow person — 40h");
+		} finally {
+			await rename("slow");
+		}
+	});
 });
 
 describe("the digest with no fund", () => {

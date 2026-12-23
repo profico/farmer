@@ -100,7 +100,7 @@ describe("FARMER_TOKEN", () => {
 	test("wins over the stored login", async () => {
 		const { runtime, requests } = await runtimeWith(
 			"wins",
-			{ FARMER_TOKEN: API_TOKEN },
+			{ FARMER_TOKEN: API_TOKEN, FARMER_URL: ORIGIN },
 			[me(["acme"])],
 		);
 		const session = await connect(runtime, out());
@@ -111,22 +111,21 @@ describe("FARMER_TOKEN", () => {
 		);
 	});
 
-	test("needs a server when there is no stored one", async () => {
+	test("needs FARMER_URL, even with a stored server", async () => {
 		const { runtime } = await runtimeWith(
 			"no-server",
 			{ FARMER_TOKEN: API_TOKEN },
 			[],
 		);
-		const config = await readConfig(runtime.paths);
-		config.lastServer = null;
-		await writeConfig(runtime.paths, config);
+		await expect(connect(runtime, out())).rejects.toThrow("FARMER_URL");
+		runtime.env.FARMER_URL = "";
 		await expect(connect(runtime, out())).rejects.toThrow("FARMER_URL");
 	});
 
 	test("a refused token names FARMER_TOKEN and keeps the stored login", async () => {
 		const { runtime } = await runtimeWith(
 			"refused",
-			{ FARMER_TOKEN: API_TOKEN },
+			{ FARMER_TOKEN: API_TOKEN, FARMER_URL: ORIGIN },
 			[jsonReply(401, { error: "Unauthorized", code: "unauthorized" })],
 		);
 		const session = await connect(runtime, out());
@@ -137,7 +136,7 @@ describe("FARMER_TOKEN", () => {
 	test("leaves the cached organizations and the default alone", async () => {
 		const { runtime } = await runtimeWith(
 			"config",
-			{ FARMER_TOKEN: API_TOKEN },
+			{ FARMER_TOKEN: API_TOKEN, FARMER_URL: ORIGIN },
 			[me(["beta"])],
 		);
 		const session = await connect(runtime, out());

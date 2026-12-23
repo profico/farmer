@@ -1,12 +1,17 @@
+import {
+	loggableError,
+	withoutQueryValues,
+} from "@farmer/core/lib/loggable-error";
+
 import type { ServerFnCall } from "./posthog-api";
 
 /**
  * Send the unexpected failure of a server function to PostHog error tracking.
  *
- * The error is always rethrown as it came, at once. TanStack hands the error
- * of `next()` back to the client, so the capture must not change it or delay
- * it: it runs after the throw and is never awaited. A failure of the capture
- * is logged and dropped. Only a fault is captured: see `isServerFnFault`. The
+ * The error is rethrown as it came, at once. A database error is answered with a
+ * plain sentence. The capture gets the original: it runs after the throw and is
+ * never awaited. A failure of the capture is logged and dropped. Only a fault is
+ * captured: see `isServerFnFault`. The
  * person is read from the session because the middleware runs before
  * `orgMiddleware`, so it has no `ctx`. A call that takes `SLOW_SERVER_FN_MS`
  * or more is reported in the same way, as a `server_fn_slow` event, also
@@ -47,7 +52,7 @@ export const captureFailure = async <T>(
 	} catch (thrown) {
 		threw = true;
 		if (thrown instanceof Error) error = thrown;
-		throw thrown;
+		throw error ? withoutSql(error) : thrown;
 	} finally {
 		clearTimeout(timer);
 		const durationMs = performance.now() - start;
@@ -65,6 +70,12 @@ export const captureFailure = async <T>(
 			readHeaders,
 		);
 	}
+};
+
+const withoutSql = (error: Error): Error => {
+	if (withoutQueryValues(error) === error) return error;
+	console.error("server function failed", loggableError(error));
+	return new Error("The server failed. Try again in a moment.");
 };
 
 /** A call at or over this duration is sent as a `server_fn_slow` event. */

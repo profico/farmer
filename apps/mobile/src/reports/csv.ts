@@ -23,12 +23,16 @@ export type Csv = { headers: string[]; rows: string[][] };
  *  number. */
 const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+/** A formula after a ";", a tab or a line break inside a cell gets the prefix
+ *  too. */
+const INNER_FORMULA = /([;\t\r\n]"*)(?=[=+\-@])/g;
 
-/** A formula cell gets a leading ' and opens as text. Then the quotes of
+/** A formula gets a leading ' and opens as text. Then the quotes of
  *  RFC 4180, only where a cell needs them. */
 export const escapeCell = (raw: string) => {
-	const value =
+	const start =
 		FORMULA_START.test(raw) && !PLAIN_NUMBER.test(raw) ? `'${raw}` : raw;
+	const value = start.replace(INNER_FORMULA, "$1'");
 	return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 };
 

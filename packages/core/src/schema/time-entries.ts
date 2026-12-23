@@ -83,7 +83,12 @@ export const createTimeEntryToolInput = z
 	.superRefine(entryRefinement);
 
 export const updateTimeEntryToolInput = z
-	.object({ timeEntryId: z.uuid(), ...toolBody })
+	.object({
+		timeEntryId: z.uuid(),
+		...toolBody,
+		// Null takes the entry off its project; left out keeps it.
+		projectId: toolBody.projectId.nullable(),
+	})
 	.superRefine(entryRefinement);
 
 // Patches only the note of an entry — used by inline editing, so it deliberately

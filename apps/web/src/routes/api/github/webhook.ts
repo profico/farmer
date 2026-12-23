@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/github/webhook")({
 				// `suspend` is treated as a removal: a suspended installation mints no
 				// tokens, so keeping the row would leave exactly the broken-but-
 				// connected state this endpoint exists to end. Unsuspending arrives as
-				// `installation.unsuspended`, which is not handled — the admin
+				// `installation.unsuspend`, which is not handled — the admin
 				// reconnects, which is one click and re-reads the account from GitHub
 				// rather than trusting a row we kept.
 				if (

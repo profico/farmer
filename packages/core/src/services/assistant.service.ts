@@ -52,6 +52,7 @@ import type {
 	UpdateAssistantSettingsInput,
 } from "../schema";
 import { reportGeneration, reportSpan } from "./ai-telemetry";
+import { argumentTable } from "./assistant-card";
 import {
 	type ApprovalPreview,
 	type AssistantTool,
@@ -998,10 +999,51 @@ const holdQuestion = async (
 	return Boolean(question);
 };
 
+/** Makes a new message and an answer of the same thread take turns. "No key
+ *  update", so the message inserts' foreign key locks are not blocked. */
+const lockThread = async (
+	tx: Pick<typeof db, "select">,
+	conversationId: string,
+) => {
+	await tx
+		.select({ id: assistantConversation.id })
+		.from(assistantConversation)
+		.where(eq(assistantConversation.id, conversationId))
+		.for("no key update");
+};
+
+/** The last user row of a thread: the question of its newest turn. */
+const lastQuestionId = async (
+	conversationId: string,
+): Promise<string | null> => {
+	const [row] = await db
+		.select({ id: assistantMessage.id })
+		.from(assistantMessage)
+		.where(
+			and(
+				eq(assistantMessage.conversationId, conversationId),
+				eq(assistantMessage.role, "user"),
+			),
+		)
+		.orderBy(desc(assistantMessage.createdAt))
+		.limit(1);
+	return row?.id ?? null;
+};
+
+/** Where the newest turn starts, and whether a newer message than `question`
+ *  started it. */
+const newestTurn = (history: StoredMessage[], question: string | null) => {
+	const start = history.map((row) => row.role).lastIndexOf("user");
+	return { start, superseded: history[start]?.id !== question };
+};
+
 /**
  * Store an assistant row, unless its question was removed meanwhile.
  * `replaceLastTurn` can delete the question while the model still writes.
  * A share lock on the question row makes the check and the insert one step.
+ *
+ * An answer to an older question keeps its text and loses its calls: a newer
+ * message ends the turn, so nothing of it may run or ask.
  */
 const insertAnswer = async (
 	ctx: Ctx,
@@ -1011,7 +1053,30 @@ const insertAnswer = async (
 ) =>
 	db.transaction(async (tx) => {
 		if (!(await holdQuestion(tx, questionRowId))) return null;
-		return insertMessage(ctx, conversationId, values, { client: tx });
+		await lockThread(tx, conversationId);
+		const history = await loadHistory(conversationId, tx);
+		if (!newestTurn(history, questionRowId).superseded) {
+			// After the lock, so the row sorts after a message that got in first.
+			return insertMessage(ctx, conversationId, values, {
+				client: tx,
+				sequenced: true,
+			});
+		}
+		if (!values.content?.trim()) return null;
+		// It sorts before the message that ended its turn, not under it.
+		const next = history
+			.slice(history.findIndex((row) => row.id === questionRowId) + 1)
+			.find((row) => row.role === "user");
+		return insertMessage(
+			ctx,
+			conversationId,
+			{
+				...values,
+				toolCalls: null,
+				createdAt: next && new Date(next.createdAt.getTime() - 1),
+			},
+			{ client: tx },
+		);
 	});
 
 /**
@@ -1091,6 +1156,9 @@ const NONE_SELECTED =
 const MOVED_ON =
 	"The user sent a new message instead of answering the approval card, so this was not done. Do not retry it unless they ask again.";
 
+const SUPERSEDED =
+	"Not run: the user sent a new message. Do not retry it unless they ask again.";
+
 const NOT_REACHED =
 	"Not run: it was queued behind an action the user did not approve.";
 
@@ -1142,6 +1210,23 @@ const stringifyResult = (value: Serializable | void) => {
 
 type ToolResult = { ok: boolean; content: string; undo?: AssistantUndo | null };
 
+/** Result fields that hold stored text. */
+const FREE_TEXT = new Set([
+	"description",
+	"meetingUrl",
+	"message",
+	"syncedDescription",
+	"title",
+]);
+
+/** A write result is ids and figures; stored text comes from the reads. */
+const withoutFreeText = (value: Serializable | void): Serializable =>
+	JSON.parse(
+		JSON.stringify(value ?? null, (key, field) =>
+			FREE_TEXT.has(key) ? undefined : field,
+		),
+	);
+
 /** Runs one tool and returns what the model should be told, including on
  *  failure — a thrown `AccessError` is information the model can act on
  *  ("you aren't assigned to that project"), not a reason to end the turn. */
@@ -1182,7 +1267,9 @@ const executeTool = async (
 		// Before the write: the inverse needs the state the write replaces.
 		const capture = await tool.undo?.(ctx, args).catch(() => null);
 		const value = await tool.run(ctx, args);
-		const text = stringifyResult(value);
+		const text = stringifyResult(
+			tool.kind === "read" ? value : withoutFreeText(value),
+		);
 		return {
 			ok: true,
 			content: taintsTurn(call.name) ? `${text}\n${UNTRUSTED_NOTE}` : text,
@@ -1238,18 +1325,22 @@ const describeCall = async (ctx: Ctx, call: AssistantToolCall) => {
 	}
 };
 
-/** The card's table, for a batch write. Same best-effort contract as
- *  `describeCall`: this runs on the way to asking, so a failure costs the rows
- *  and leaves the summary line, never the ability to answer. */
+/** The card's table: the rows of a batch write, or else every argument of the
+ *  call. Same best-effort contract as `describeCall`: this runs on the way to
+ *  asking, so a failure costs the rows and leaves the summary line, never the
+ *  ability to answer. */
 const previewCall = async (
 	ctx: Ctx,
 	call: AssistantToolCall,
-): Promise<ApprovalPreview | null> => {
+): Promise<(ApprovalPreview & { selectable: boolean }) | null> => {
 	const tool = findTool(call.name);
-	if (!tool?.preview) return null;
-	if (!(await isOffered(ctx, tool))) return null;
+	if (!tool || !(await isOffered(ctx, tool))) return null;
 	try {
-		return await tool.preview(ctx, JSON.parse(call.arguments || "{}"));
+		const args = JSON.parse(call.arguments || "{}");
+		const batch = await tool.preview?.(ctx, args).catch(() => null);
+		if (batch) return { ...batch, selectable: Boolean(tool.withSelection) };
+		const table = await argumentTable(ctx, tool, args);
+		return table && { ...table, selectable: false };
 	} catch {
 		return null;
 	}
@@ -1677,24 +1768,48 @@ const run = async (
  */
 const suspendOn = async (
 	ctx: Ctx,
+	conversationId: string,
 	assistantId: string,
 	call: AssistantToolCall,
 	onEvent: (event: AssistantEvent) => void,
 ) => {
 	const summary = await describeCall(ctx, call);
-	const preview = await previewCall(ctx, call);
-	const selectable = Boolean(findTool(call.name)?.withSelection);
-	await db
-		.update(assistantMessage)
-		.set({
-			pendingApproval: true,
-			// "Null while pending" (see the column): a decision recorded for an
-			// earlier call in this turn is not an answer to this one.
-			approvalDecision: null,
-			approvalSummary: summary,
-			approvalPreview: preview ? { ...preview, selectable } : null,
-		})
-		.where(eq(assistantMessage.id, assistantId));
+	const stored = await previewCall(ctx, call);
+	const selectable = Boolean(stored?.selectable);
+	const preview = stored && {
+		columns: stored.columns,
+		rows: stored.rows,
+		note: stored.note,
+	};
+	const waiting = await db.transaction(async (tx) => {
+		const where = eq(assistantMessage.id, assistantId);
+		await tx
+			.select({ id: assistantMessage.id })
+			.from(assistantMessage)
+			.where(where)
+			.for("update");
+		// A newer message may have answered the call while the turn still ran.
+		const history = await loadHistory(conversationId, tx);
+		const assistant = history.find((row) => row.id === assistantId);
+		if (!assistant) return false;
+		if (firstUnresolvedCall(assistant, history)?.id !== call.id) return false;
+		await tx
+			.update(assistantMessage)
+			.set({
+				pendingApproval: true,
+				// "Null while pending" (see the column): a decision recorded for an
+				// earlier call in this turn is not an answer to this one.
+				approvalDecision: null,
+				approvalSummary: summary,
+				approvalPreview: stored,
+			})
+			.where(where);
+		return true;
+	});
+	if (!waiting) {
+		onEvent({ type: "done" });
+		return;
+	}
 	onEvent({
 		type: "approval_required",
 		messageId: assistantId,
@@ -1885,8 +2000,8 @@ const runClaimedBatch = async (
  * approval branch, so a read queued behind a delete got a card of its own once
  * the delete was answered. A read is not something anybody consents to.
  *
- * True when the turn is now suspended on a card; false when every call has an
- * answer.
+ * True when this request's turn is over (suspended on a card, or taken from
+ * it); false when every call has an answer and the model may go on.
  */
 const runPendingCalls = async (
 	ctx: Ctx,
@@ -1915,7 +2030,7 @@ const runPendingCalls = async (
 		// After a read of third-party text, every write asks too: an injected
 		// sentence must not start a write unseen (`turnIsTainted`).
 		if (needsApproval(head.name, tainted)) {
-			await suspendOn(ctx, assistant.id, head, onEvent);
+			await suspendOn(ctx, conversationId, assistant.id, head, onEvent);
 			return true;
 		}
 		// A leading run of independent reads goes out together; everything else
@@ -1940,9 +2055,12 @@ const runPendingCalls = async (
 						head,
 						onEvent,
 					);
-		// Lost the claim: a new message answered this turn's calls while the
-		// approved one ran (`abandonPendingCalls`), and cleared the flag itself.
-		if (!ran) return false;
+		// Lost the claim: a new message answered this turn's calls
+		// (`abandonPendingCalls`), or another request took them. Not ours to go on.
+		if (!ran) {
+			onEvent({ type: "done" });
+			return true;
+		}
 		const count = together.length > 1 ? together.length : 1;
 		tainted ||= queue.slice(0, count).some((call) => taintsTurn(call.name));
 		queue = queue.slice(count);
@@ -1956,10 +2074,31 @@ const runPendingCalls = async (
 	return false;
 };
 
+/** The assistant rows a new message ends: a card that still waits, and the
+ *  turn that may still be running. */
+const openTurnIds = (history: StoredMessage[]) => {
+	const from = history.map((row) => row.role).lastIndexOf("user");
+	return history
+		.filter(
+			(row, index) =>
+				row.role === "assistant" && (row.pendingApproval || index > from),
+		)
+		.filter((row) => unresolvedCalls(row, history).length > 0)
+		.map((row) => row.id);
+};
+
+/** Why a call is answered without being run. */
+const abandonedResult = (waiting: boolean, index: number) => {
+	if (!waiting) return SUPERSEDED;
+	// The first is the one the card asked about; the rest were queued behind it
+	// and never reached.
+	return index === 0 ? MOVED_ON : NOT_REACHED;
+};
+
 /**
- * Answer, as declined, every call a suspended turn is still waiting on — so a
- * new message can join the thread after them rather than between a call and
- * its result.
+ * Answer every call an open turn is still waiting on, so a new message can
+ * join the thread after them rather than between a call and its result, and so
+ * the older turn cannot run or ask after it.
  *
  * A message typed past an approval card is what a person does when they have
  * moved on, so it is read as "no". The alternative readings are both worse:
@@ -1967,53 +2106,52 @@ const runPendingCalls = async (
  * and writing it anyway (what this used to do) put a user row between the
  * card's call and its eventual result, which 400s every later turn.
  *
- * Under the same row lock `claimCall` takes, so an approval racing the
+ * Under the same row lock `claimCalls` takes, so an approval racing the
  * message either claims the call first (and this finds it answered) or finds
  * it answered here.
  */
-const abandonPendingCalls = async (ctx: Ctx, conversationId: string) =>
-	db.transaction(async (tx) => {
-		const locked = await tx
-			.select({ id: assistantMessage.id })
-			.from(assistantMessage)
-			.where(
-				and(
-					eq(assistantMessage.conversationId, conversationId),
-					eq(assistantMessage.pendingApproval, true),
-				),
-			)
-			.for("update");
-		if (locked.length === 0) return;
-		const history = await loadHistory(conversationId, tx);
-		for (const { id } of locked) {
-			const assistant = history.find((row) => row.id === id);
-			if (!assistant) continue;
-			const calls = unresolvedCalls(assistant, history);
-			for (const [index, call] of calls.entries()) {
-				await insertMessage(
-					ctx,
-					conversationId,
-					{
-						role: "tool",
-						// The first is the one the card asked about; the rest were
-						// queued behind it and never reached.
-						content: index === 0 ? MOVED_ON : NOT_REACHED,
-						toolCallId: call.id,
-						toolName: call.name,
-					},
-					{ client: tx, sequenced: true },
-				);
-			}
-			await tx
-				.update(assistantMessage)
-				.set({
-					pendingApproval: false,
-					approvalDecision:
-						calls.length > 0 ? "rejected" : assistant.approvalDecision,
-				})
-				.where(eq(assistantMessage.id, id));
+const abandonPendingCalls = async (
+	ctx: Ctx,
+	conversationId: string,
+	tx: DbClient,
+) => {
+	const open = openTurnIds(await loadHistory(conversationId, tx));
+	if (open.length === 0) return;
+	await tx
+		.select({ id: assistantMessage.id })
+		.from(assistantMessage)
+		.where(inArray(assistantMessage.id, open))
+		.for("update");
+	// Read again: a claim may have committed while this waited for the lock.
+	const history = await loadHistory(conversationId, tx);
+	for (const id of open) {
+		const assistant = history.find((row) => row.id === id);
+		if (!assistant) continue;
+		const calls = unresolvedCalls(assistant, history);
+		for (const [index, call] of calls.entries()) {
+			await insertMessage(
+				ctx,
+				conversationId,
+				{
+					role: "tool",
+					content: abandonedResult(assistant.pendingApproval, index),
+					toolCallId: call.id,
+					toolName: call.name,
+				},
+				{ client: tx, sequenced: true },
+			);
 		}
-	});
+		if (!assistant.pendingApproval) continue;
+		await tx
+			.update(assistantMessage)
+			.set({
+				pendingApproval: false,
+				approvalDecision:
+					calls.length > 0 ? "rejected" : assistant.approvalDecision,
+			})
+			.where(eq(assistantMessage.id, id));
+	}
+};
 
 /**
  * Store what a turn wrote before it was stopped or cut, text only.
@@ -2074,11 +2212,16 @@ const recordUserMessage = async (
 	message: string,
 	onEvent: EmitEvent,
 ): Promise<string> => {
-	// Before the message, never after: see `abandonPendingCalls`.
-	await abandonPendingCalls(ctx, conversation.id);
-	const row = await insertMessage(ctx, conversation.id, {
-		role: "user",
-		content: message,
+	const row = await db.transaction(async (tx) => {
+		await lockThread(tx, conversation.id);
+		// Before the message, never after: see `abandonPendingCalls`.
+		await abandonPendingCalls(ctx, conversation.id, tx);
+		return insertMessage(
+			ctx,
+			conversation.id,
+			{ role: "user", content: message },
+			{ client: tx, sequenced: true },
+		);
 	});
 	onEvent({ type: "message", messageId: row.id, role: "user" });
 
@@ -2094,24 +2237,6 @@ const recordUserMessage = async (
 		onEvent({ type: "title", title });
 	}
 	return row.id;
-};
-
-/** The last user row of a thread: the question a resumed turn answers. */
-const lastQuestionId = async (
-	conversationId: string,
-): Promise<string | null> => {
-	const [row] = await db
-		.select({ id: assistantMessage.id })
-		.from(assistantMessage)
-		.where(
-			and(
-				eq(assistantMessage.conversationId, conversationId),
-				eq(assistantMessage.role, "user"),
-			),
-		)
-		.orderBy(desc(assistantMessage.createdAt))
-		.limit(1);
-	return row?.id ?? null;
 };
 
 /**
@@ -2215,6 +2340,7 @@ const resurfaceSuspended = async (
 	if (!suspended) return false;
 	const call = firstUnresolvedCall(suspended, history);
 	if (call) {
+		const preview = suspended.approvalPreview ?? (await previewCall(ctx, call));
 		onEvent({
 			type: "approval_required",
 			messageId: suspended.id,
@@ -2225,8 +2351,8 @@ const resurfaceSuspended = async (
 			// call's. Rebuilt only for a row that never stored any.
 			summary: suspended.approvalSummary ?? (await describeCall(ctx, call)),
 			arguments: call.arguments,
-			preview: suspended.approvalPreview ?? (await previewCall(ctx, call)),
-			selectable: Boolean(findTool(call.name)?.withSelection),
+			preview,
+			selectable: Boolean(preview?.selectable),
 		});
 		onEvent({ type: "done" });
 		return true;
@@ -2269,6 +2395,11 @@ const runStep = async (
 ): Promise<"continue" | "ended"> => {
 	const { conversation, signal, onEvent, questionRowId: question } = run;
 	const history = await loadHistory(conversation.id);
+	// A newer message has its own request. This turn must not answer it too.
+	if (newestTurn(history, question).superseded) {
+		onEvent({ type: "done" });
+		return "ended";
+	}
 	if (await resurfaceSuspended(ctx, history, onEvent)) return "ended";
 
 	let turn: ChatTurn;
@@ -2369,6 +2500,10 @@ const closeOutOfSteps = async (ctx: Ctx, run: TurnRun): Promise<void> => {
 
 	let closing: ChatTurn | null = null;
 	const history = await loadHistory(conversation.id);
+	if (newestTurn(history, question).superseded) {
+		onEvent({ type: "done" });
+		return;
+	}
 	try {
 		closing = await generate(ctx, run.trace, null, {
 			apiKey: run.config.apiKey,
@@ -2519,6 +2654,7 @@ const NOT_RUN_RESULTS = new Set([
 	DECLINED,
 	NONE_SELECTED,
 	MOVED_ON,
+	SUPERSEDED,
 	NOT_REACHED,
 ]);
 

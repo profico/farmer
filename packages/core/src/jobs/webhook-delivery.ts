@@ -10,7 +10,8 @@
  *
  *   1. Fan out. Turn each unsent event into one delivery row per endpoint that
  *      asked for its kind. `fanned_out_at` is the claim, and the unique index
- *      on (endpoint, event, attempt) is a second lock.
+ *      on (endpoint, event, attempt) is a second lock. Organizations take
+ *      turns, here and in the claim.
  *   2. Claim. Take the due rows with `update … returning`. With two processes,
  *      the loser's `claimed_at is null` fails on re-evaluation and it gets no
  *      row.
@@ -30,7 +31,18 @@
  *                                        (default: off; see lib/webhook-url.ts)
  */
 
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	eq,
+	getTableColumns,
+	inArray,
+	isNull,
+	lt,
+	lte,
+	or,
+	sql,
+} from "drizzle-orm";
 
 import type { WebhookEnvelope, WebhookEventKind } from "../api/webhooks";
 import { WEBHOOK_HEADERS, WEBHOOK_PAYLOAD_VERSION } from "../api/webhooks";
@@ -41,9 +53,14 @@ import {
 	webhookEndpoint,
 	webhookEvent,
 } from "../db/schema/webhooks";
+import { mapBounded } from "../lib/concurrency";
 import { durationFromEnv } from "../lib/http";
 import { webhookSignatureHeader } from "../lib/webhook-signature";
-import { fetchWebhookTarget, resolveWebhookTarget } from "../lib/webhook-url";
+import {
+	fetchWebhookTarget,
+	resolveWebhookTarget,
+	WEBHOOK_LOOKUP_TIMEOUT_MS,
+} from "../lib/webhook-url";
 import { notify } from "../services/notify";
 import { auditLabel } from "../services/webhooks.service";
 
@@ -84,6 +101,8 @@ export const WEBHOOK_LOG_RETENTION_DAYS = 14;
  *  A ceiling rather than a target: the tick ends and the next one continues. */
 const FAN_OUT_BATCH = 500;
 const SEND_BATCH = 200;
+/** So that one organization with slow receivers cannot make a tick long. */
+const SEND_PER_ORGANIZATION = 50;
 /** POSTs in flight at once. Enough that one slow receiver does not hold up
  *  another organization's events, small enough not to look like a flood. */
 const SEND_CONCURRENCY = 5;
@@ -131,6 +150,12 @@ const timeoutMs = (): number =>
  *  receiver answering with a 40 MB stack trace costs one small string. */
 const readSample = async (response: Response): Promise<string | null> => {
 	if (!response.body) return null;
+	// The body stays compressed (see `httpSender`), so it is not readable text.
+	const encoding = response.headers.get("content-encoding");
+	if (encoding && encoding !== "identity") {
+		await response.body.cancel().catch(() => undefined);
+		return null;
+	}
 	const reader = response.body.getReader();
 	const decoder = new TextDecoder();
 	let text = "";
@@ -138,7 +163,8 @@ const readSample = async (response: Response): Promise<string | null> => {
 		while (text.length < RESPONSE_SAMPLE_LIMIT) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			text += decoder.decode(value, { stream: true });
+			const head = value.subarray(0, RESPONSE_SAMPLE_LIMIT * 4);
+			text += decoder.decode(head, { stream: true });
 		}
 	} catch {
 		// A body that stops mid-read still leaves whatever arrived, which is more
@@ -164,21 +190,21 @@ const httpSender: WebhookSender = async (request) => {
 		};
 	}
 
+	// The body is read as sent, so the bounded read bounds what is held.
+	const init: BunFetchRequestInit & { headers: Record<string, string> } = {
+		method: "POST",
+		headers: { ...request.headers, "Accept-Encoding": "identity" },
+		body: request.body,
+		// Manual, and a 3xx is then counted as a failure below. Following one
+		// would post a signed payload to a host nothing checked.
+		redirect: "manual",
+		decompress: false,
+	};
+
 	try {
 		// To an address the check above accepted, not to a second lookup of the
 		// name, which a rebinding resolver could answer with 10.0.0.5.
-		const response = await fetchWebhookTarget(
-			target,
-			{
-				method: "POST",
-				headers: request.headers,
-				body: request.body,
-				// Manual, and a 3xx is then counted as a failure below. Following one
-				// would post a signed payload to a host nothing checked.
-				redirect: "manual",
-			},
-			timeoutMs(),
-		);
+		const response = await fetchWebhookTarget(target, init, timeoutMs());
 		const responseSample = await readSample(response);
 		const ok = response.status >= 200 && response.status < 300;
 		return {
@@ -214,16 +240,25 @@ export const setWebhookSenderForTests = (override?: WebhookSender): void => {
 type Logger = { warn: (message: string) => void };
 
 const fanOut = async (now: Date): Promise<number> => {
-	const events = await db
+	const waiting = db
 		.select({
-			id: webhookEvent.id,
-			organizationId: webhookEvent.organizationId,
-			kind: webhookEvent.kind,
-			endpointId: webhookEvent.endpointId,
+			...getTableColumns(webhookEvent),
+			turn: sql<number>`row_number() over (partition by ${webhookEvent.organizationId} order by ${webhookEvent.occurredAt})`.as(
+				"turn",
+			),
 		})
 		.from(webhookEvent)
 		.where(isNull(webhookEvent.fannedOutAt))
-		.orderBy(asc(webhookEvent.occurredAt))
+		.as("waiting");
+	const events = await db
+		.select({
+			id: waiting.id,
+			organizationId: waiting.organizationId,
+			kind: waiting.kind,
+			endpointId: waiting.endpointId,
+		})
+		.from(waiting)
+		.orderBy(asc(waiting.turn), asc(waiting.occurredAt))
 		.limit(FAN_OUT_BATCH);
 	if (events.length === 0) return 0;
 
@@ -305,10 +340,13 @@ type ClaimedDelivery = {
 
 /** How long a claim holds before another tick may take the row again. A tick
  *  sends `SEND_BATCH` rows `SEND_CONCURRENCY` at a time, and one send may take
- *  the request timeout twice (the POST, then the write). So the last row waits
- *  for every batch before it. Shorter than this, a live delivery goes out twice. */
+ *  the name lookup and then the request timeout twice (the POST, then the
+ *  write). So the last row waits for all rows before it. Shorter than this, a
+ *  live delivery goes out twice. */
 const claimTtlMs = (): number =>
-	Math.ceil(SEND_BATCH / SEND_CONCURRENCY) * 2 * timeoutMs() + 60_000;
+	Math.ceil(SEND_BATCH / SEND_CONCURRENCY) *
+		(2 * timeoutMs() + WEBHOOK_LOOKUP_TIMEOUT_MS) +
+	60_000;
 
 /** Not claimed, or claimed so long ago that the tick which took it is dead. */
 const claimable = (now: Date) =>
@@ -317,10 +355,17 @@ const claimable = (now: Date) =>
 		lt(webhookDelivery.claimedAt, new Date(now.getTime() - claimTtlMs())),
 	);
 
-/** Take the due rows, in a way two processes can both do at once. */
+/** Take the due rows, in a way two processes can both do at once. Each
+ *  organization's oldest row comes before any organization's second. */
 const claimDue = async (now: Date): Promise<ClaimedDelivery[]> => {
-	const due = await db
-		.select({ id: webhookDelivery.id })
+	const queued = db
+		.select({
+			id: webhookDelivery.id,
+			nextAttemptAt: webhookDelivery.nextAttemptAt,
+			turn: sql<number>`row_number() over (partition by ${webhookDelivery.organizationId} order by ${webhookDelivery.nextAttemptAt})`.as(
+				"turn",
+			),
+		})
 		.from(webhookDelivery)
 		.where(
 			and(
@@ -329,13 +374,18 @@ const claimDue = async (now: Date): Promise<ClaimedDelivery[]> => {
 				lte(webhookDelivery.nextAttemptAt, now),
 			),
 		)
-		.orderBy(asc(webhookDelivery.nextAttemptAt))
+		.as("queued");
+	const due = await db
+		.select({ id: queued.id })
+		.from(queued)
+		.where(lte(queued.turn, SEND_PER_ORGANIZATION))
+		.orderBy(asc(queued.turn), asc(queued.nextAttemptAt))
 		.limit(SEND_BATCH);
 	if (due.length === 0) return [];
 
 	// `claimed_at is null` is re-evaluated after the row lock is taken, so a
 	// second process updating the same row gets nothing back for it.
-	return db
+	const claimed = await db
 		.update(webhookDelivery)
 		.set({ claimedAt: now })
 		.where(
@@ -355,30 +405,26 @@ const claimDue = async (now: Date): Promise<ClaimedDelivery[]> => {
 			eventId: webhookDelivery.eventId,
 			attempt: webhookDelivery.attempt,
 		});
+	// `returning` keeps no order.
+	const place = new Map(due.map((row, index) => [row.id, index]));
+	return claimed.sort(
+		(a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0),
+	);
 };
 
-/** Run `work` over `items`, `limit` at a time. One item that throws is logged
- *  and does not stop the others: a stopped tick strands every claimed row. */
-const inBatches = async <T>(
-	items: T[],
-	limit: number,
-	work: (item: T) => Promise<void>,
-	logger: Logger,
-): Promise<void> => {
-	for (let index = 0; index < items.length; index += limit) {
-		const results = await Promise.allSettled(
-			items.slice(index, index + limit).map(work),
-		);
-		for (const result of results) {
-			if (result.status === "rejected") {
-				const cause = result.reason;
-				logger.warn(
-					`Webhook delivery failed to record: ${cause instanceof Error ? cause.name : "unknown error"}`,
-				);
-			}
+/** One item that throws is logged and does not stop the others: a stopped tick
+ *  strands every claimed row. */
+const logged =
+	<T>(work: (item: T) => Promise<void>, logger: Logger) =>
+	async (item: T): Promise<void> => {
+		try {
+			await work(item);
+		} catch (cause) {
+			logger.warn(
+				`Webhook delivery failed to record: ${cause instanceof Error ? cause.name : "unknown error"}`,
+			);
 		}
-	}
-};
+	};
 
 /** Postgres refuses U+0000 in a text column, and a receiver controls the text. */
 const withoutNul = (text: string | null): string | null =>
@@ -586,10 +632,10 @@ export const runWebhookDeliveryOnce = async (
 		const eventById = new Map(events.map((row) => [row.id, row]));
 		const orgById = new Map(organizations.map((row) => [row.id, row]));
 
-		await inBatches(
+		await mapBounded(
 			claimed,
 			SEND_CONCURRENCY,
-			async (delivery) => {
+			logged(async (delivery) => {
 				const endpoint = endpointById.get(delivery.endpointId);
 				const event = eventById.get(delivery.eventId);
 				const org = orgById.get(delivery.organizationId);
@@ -696,8 +742,7 @@ export const runWebhookDeliveryOnce = async (
 					// A doubled tick that somehow claimed the same row twice must not
 					// queue the same retry twice.
 					.onConflictDoNothing();
-			},
-			logger,
+			}, logger),
 		);
 	}
 

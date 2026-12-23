@@ -1,11 +1,12 @@
 // A Harvest import's pending claims, from the side of the PERSON they name.
 //
-// In multi-org mode the import makes a `member` row for a person whose address
-// had no account yet — usually a former employee — under a placeholder `user`
-// (see "A placeholder person" below), or under the existing user that holds
-// the address. Nobody had asked either person. The import marks such a membership
-// with `memberProfile.claimPendingSince` instead: the organization sees the
-// person as before (People, reports, the archived former employees), and the
+// In multi-org mode the import makes a `member` row for each person, usually a
+// former employee, under a placeholder `user` (see "A placeholder person"
+// below), whether or not an account holds the address. A claim from before
+// that rule sits under the account itself. Nobody had asked the person, so
+// the import marks such a membership with
+// `memberProfile.claimPendingSince`: the organization sees the person as
+// before (People, reports, the archived former employees), and the
 // person cannot open the organization until they accept here.
 //
 // Every refusal of a pending claim comes from one fact, read in three places:
@@ -34,9 +35,10 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { mayClaimInvitation } from "../auth/registration";
 import { type DbClient, db } from "../db";
-import { member, organization, user } from "../db/schema/auth";
+import { invitation, member, organization, user } from "../db/schema/auth";
 import {
 	projectMember,
+	projectShare,
 	recurringBlockRule,
 	timeEntry,
 } from "../db/schema/domain";
@@ -47,6 +49,7 @@ import {
 	teamLeadPerson,
 } from "../db/schema/people";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
+import { isUploadedFile } from "../lib/uploads";
 import { UserFacingError } from "../lib/user-facing-error";
 import { MAX_DAY_SECONDS } from "../lib/working-day";
 import { recordAudit } from "./audit";
@@ -162,9 +165,9 @@ const placeholderMembership = async (
 // a table not moved is deleted with the placeholder (the keys cascade).
 //
 // Moved (the org writes these for a person who has not signed in):
-//   member, member_profile, member_type_history, project_member, time_entry,
-//   team_lead_person (both columns), member_working_hours_day,
-//   recurring_block_rule.
+//   member, member_profile, member_type_history, project_member,
+//   project_share, time_entry, team_lead_person (both columns),
+//   member_working_hours_day, recurring_block_rule.
 // Not moved, because only a signed-in person writes them, and the placeholder
 // has no session, account or credential: running_timer, timer_settings,
 // member_slack_identity (matched by address, which a placeholder never has),
@@ -197,6 +200,11 @@ const MOVES: readonly Move[] = [
 		user: projectMember.userId,
 		org: projectMember.organizationId,
 		clash: [projectMember.projectId],
+	},
+	{
+		user: projectShare.userId,
+		org: projectShare.organizationId,
+		clash: [projectShare.projectId, projectShare.month],
 	},
 	{ user: timeEntry.userId, org: timeEntry.organizationId, clash: "none" },
 	{
@@ -330,7 +338,35 @@ const mergedFillDates = async (
 	return rows.map((r) => r.date);
 };
 
+/** Deletes the placeholder's entries that the caller's own entries already
+ *  stand for, which a unique index would refuse to move: a fill block on a day
+ *  the caller has one, and the same absence.io day. */
+const dropDoubles = async (
+	tx: DbClient,
+	org: string,
+	from: string,
+	to: string,
+) => {
+	await tx.execute(
+		sql`delete from time_entry where organization_id = ${org} and user_id = ${from} and exists (select 1 from time_entry x where x.organization_id = ${org} and x.user_id = ${to} and x.date = time_entry.date and ((x.fills_day and time_entry.fills_day) or x.absence_io_id = time_entry.absence_io_id))`,
+	);
+};
+
 type PlaceholderClaim = { userId: string; email: string };
+
+/** The caller's address when a provider vouched for it, else null. */
+const verifiedEmail = async (
+	client: DbClient,
+	userId: string,
+): Promise<string | null> => {
+	const [me] = await client
+		.select({ email: user.email, emailVerified: user.emailVerified })
+		.from(user)
+		.where(eq(user.id, userId));
+	return me && mayClaimInvitation(me.emailVerified)
+		? me.email.toLowerCase()
+		: null;
+};
 
 /** The placeholder in `ctx.organizationId` that the caller verifiably owns:
  *  the address matches and the provider vouched for it. Null otherwise, so
@@ -339,11 +375,8 @@ const ownedPlaceholder = async (
 	client: DbClient,
 	ctx: Ctx,
 ): Promise<PlaceholderClaim | null> => {
-	const [me] = await client
-		.select({ email: user.email, emailVerified: user.emailVerified })
-		.from(user)
-		.where(eq(user.id, ctx.userId));
-	if (!me || !mayClaimInvitation(me.emailVerified)) return null;
+	const email = await verifiedEmail(client, ctx.userId);
+	if (!email) return null;
 	const [row] = await client
 		.select({
 			userId: importPendingPerson.userId,
@@ -360,7 +393,7 @@ const ownedPlaceholder = async (
 		.where(
 			and(
 				eq(importPendingPerson.organizationId, ctx.organizationId),
-				eq(importPendingPerson.email, me.email.toLowerCase()),
+				eq(importPendingPerson.email, email),
 				eq(importPendingPerson.confirmed, true),
 				isNull(importPendingPerson.declinedAt),
 			),
@@ -418,6 +451,7 @@ const adoptPlaceholder = async (
 				),
 			),
 		);
+	await dropDoubles(tx, org, placeholder.userId, ctx.userId);
 	for (const m of MOVES) {
 		await moveRows(tx, m, org, placeholder.userId, ctx.userId);
 	}
@@ -464,13 +498,8 @@ const adoptPlaceholder = async (
 	};
 };
 
-/** The placeholder persons whose address the caller owns and has verified. */
-const pendingPlaceholders = async (userId: string): Promise<PendingClaim[]> => {
-	const [me] = await db
-		.select({ email: user.email, emailVerified: user.emailVerified })
-		.from(user)
-		.where(eq(user.id, userId));
-	if (!me || !mayClaimInvitation(me.emailVerified)) return [];
+/** The placeholder persons that hold the caller's verified address. */
+const pendingPlaceholders = async (email: string): Promise<PendingClaim[]> => {
 	const rows = await db
 		.select({
 			organizationId: organization.id,
@@ -500,10 +529,11 @@ const pendingPlaceholders = async (userId: string): Promise<PendingClaim[]> => {
 		)
 		.where(
 			and(
-				eq(importPendingPerson.email, me.email.toLowerCase()),
+				eq(importPendingPerson.email, email),
 				eq(importPendingPerson.confirmed, true),
 				isNull(importPendingPerson.declinedAt),
 				isNotNull(memberProfile.claimPendingSince),
+				isNull(memberProfile.archivedAt),
 			),
 		);
 	return rows.flatMap(({ since, ...rest }) =>
@@ -534,6 +564,7 @@ const pendingOwn = async (userId: string): Promise<PendingClaim[]> => {
 			and(
 				eq(memberProfile.userId, userId),
 				isNotNull(memberProfile.claimPendingSince),
+				isNull(memberProfile.archivedAt),
 			),
 		)
 		.orderBy(asc(memberProfile.claimPendingSince));
@@ -544,11 +575,53 @@ const pendingOwn = async (userId: string): Promise<PendingClaim[]> => {
 	);
 };
 
+/** An archived person has no access, so there is nothing to join. The rows
+ *  stay where they are, and a restore brings the offer back. */
+const assertNotArchived = async (
+	client: DbClient,
+	organizationId: string,
+	userId: string,
+) => {
+	const [archived] = await client
+		.select({ id: memberProfile.id })
+		.from(memberProfile)
+		.where(
+			and(
+				eq(memberProfile.organizationId, organizationId),
+				eq(memberProfile.userId, userId),
+				isNotNull(memberProfile.archivedAt),
+			),
+		);
+	if (archived) throw new NoPendingClaimError();
+};
+
+/** A claim is the way in, so an open invitation to the same address has
+ *  nothing left to do. */
+const cancelInvitations = async (tx: DbClient, ctx: Ctx) => {
+	await tx
+		.update(invitation)
+		.set({ status: "canceled" })
+		.where(
+			and(
+				eq(invitation.organizationId, ctx.organizationId),
+				eq(invitation.status, "pending"),
+				sql`lower(${invitation.email}) = (select lower(${user.email}) from ${user} where ${user.id} = ${ctx.userId})`,
+			),
+		);
+};
+
 /** Ends a claim as an accept: the caller's own pending membership, or the
  *  placeholder they own. `joined` is false when the caller was a member
  *  already. */
 const acceptClaim = async (tx: DbClient, ctx: Ctx): Promise<Adopted> => {
 	const placeholder = await ownedPlaceholder(tx, ctx);
+	await assertNotArchived(
+		tx,
+		ctx.organizationId,
+		placeholder?.userId ?? ctx.userId,
+	);
+	if (!(await verifiedEmail(tx, ctx.userId))) throw new NoPendingClaimError();
+	await cancelInvitations(tx, ctx);
 	if (placeholder) return adoptPlaceholder(tx, ctx, placeholder);
 	const pending = await pendingMembership(tx, ctx);
 	await clearClaim(tx, ctx.organizationId, ctx.userId);
@@ -577,6 +650,15 @@ const declineClaim = async (
 			),
 		);
 	await clearClaim(tx, ctx.organizationId, personId);
+	await tx
+		.update(projectMember)
+		.set({ active: false })
+		.where(
+			and(
+				eq(projectMember.organizationId, ctx.organizationId),
+				eq(projectMember.userId, personId),
+			),
+		);
 	if (placeholder) {
 		await tx
 			.update(importPendingPerson)
@@ -592,15 +674,22 @@ export const importClaimsService = {
 	 *  membership under the caller's own user, it lists a placeholder person
 	 *  whose address the caller owns and has verified. */
 	pendingFor: async (userId: string): Promise<PendingClaim[]> => {
+		const email = await verifiedEmail(db, userId);
+		if (!email) return [];
 		const [own, placeholders] = await Promise.all([
 			pendingOwn(userId),
-			pendingPlaceholders(userId),
+			pendingPlaceholders(email),
 		]);
 		const seen = new Set(own.map((c) => c.organizationId));
-		return [
-			...own,
-			...placeholders.filter((c) => !seen.has(c.organizationId)),
-		].sort((a, b) => a.since.getTime() - b.since.getTime());
+		return (
+			[...own, ...placeholders.filter((c) => !seen.has(c.organizationId))]
+				// No external image from a workspace the person has not joined.
+				.map((c) => ({
+					...c,
+					logo: isUploadedFile(c.logo) ? c.logo : null,
+				}))
+				.sort((a, b) => a.since.getTime() - b.since.getTime())
+		);
 	},
 
 	/** Join: the membership the import made becomes the caller's own. Runs
@@ -641,7 +730,7 @@ export const importClaimsService = {
 	/** Decline: the caller leaves the organization. Only the `member` row
 	 *  goes. The profile, the time entries and the assignments stay, because
 	 *  they are the organization's history of the person and not the person's
-	 *  account. The team lead lists go too, as they do when an admin removes
+	 *  account. The assignments become inactive. The team lead lists go too, as they do when an admin removes
 	 *  somebody (`removeMember` in `apps/web/src/server/members.ts`), so a
 	 *  later invitation does not bring an old list back in silence. The
 	 *  audit log records the decline as `member.claim_declined`. */
@@ -651,12 +740,21 @@ export const importClaimsService = {
 		);
 		// After the commit: this transaction is a raw `db.transaction`, and a
 		// second connection held inside it is the deadlock `ctxDb` warns about.
-		await recordAudit(ctx, {
-			kind: "member.claim_declined",
-			subjectUserId: personId,
-			target: { type: "member", id: personId, label: name },
-			details: { role },
-		});
+		// No person as the actor: the row is about the import's claim, not the
+		// account.
+		await recordAudit(
+			{
+				organizationId: ctx.organizationId,
+				userId: "",
+				actor: { via: ctx.actor?.via ?? "web" },
+			},
+			{
+				kind: "member.claim_declined",
+				subjectUserId: personId,
+				target: { type: "member", id: personId, label: name },
+				details: { role },
+			},
+		);
 		await teamLeadsService.removeFromAllLists(ctx, personId);
 	},
 };

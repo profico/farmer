@@ -19,6 +19,7 @@ import {
 	type Align,
 	type ChartSpec,
 	columnAlign,
+	hostAfterLabel,
 	parseBlocks,
 	parseInline,
 	printValue,
@@ -28,6 +29,16 @@ const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 
 /** The reading size of an answer. */
 const BODY: TextStyle = TYPE.bodyLarge;
+
+/** The host after a link's label, so it is part of the link that is read. */
+function LinkHost({ label, href }: { label: string; href: string }) {
+	const palette = usePalette();
+	const host = hostAfterLabel(label, href);
+	if (!host) return null;
+	return (
+		<RNText style={{ color: palette.onSurfaceVariant }}>{` (${host})`}</RNText>
+	);
+}
 
 /** The inline parts of one line, as nested text. */
 function Inline({ text, style }: { text: string; style?: TextStyle }) {
@@ -99,6 +110,7 @@ function Inline({ text, style }: { text: string; style?: TextStyle }) {
 								}}
 							>
 								{part.text}
+								<LinkHost label={part.text} href={part.href} />
 							</RNText>
 						) : (
 							<Fragment key={key}>{part.text}</Fragment>

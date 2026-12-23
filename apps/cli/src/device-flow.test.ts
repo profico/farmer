@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { browserCommand } from "./browser";
 import {
 	type DeviceCode,
 	formatUserCode,
@@ -16,6 +17,43 @@ const CODE: DeviceCode = {
 	expiresInSeconds: 600,
 	intervalSeconds: 5,
 };
+
+describe("requestDeviceCode", () => {
+	const answer = (verificationUri: string) =>
+		scriptedServer([
+			jsonReply(200, {
+				device_code: "device-123",
+				user_code: "ABCDEFGH",
+				verification_uri: "/device",
+				verification_uri_complete: verificationUri,
+				expires_in: 600,
+			}),
+		]).transport;
+
+	test("resolves a path against the server", async () => {
+		const code = await requestDeviceCode(answer("/device?user_code=A"));
+		expect(code.verificationUriComplete).toBe(
+			"https://farmer.test/device?user_code=A",
+		);
+	});
+
+	test("takes only an http or https page", async () => {
+		await expect(requestDeviceCode(answer("file:///tmp/x"))).rejects.toThrow(
+			"not an http or https address",
+		);
+		expect(browserCommand("file:///tmp/x", "darwin", {})).toBeNull();
+	});
+
+	test("takes only a page on the server's own origin", async () => {
+		await expect(
+			requestDeviceCode(answer("https://other.test/device")),
+		).rejects.toThrow("This server signs in at https://other.test.");
+		const code = await requestDeviceCode(
+			answer("https://FARMER.test:443/device"),
+		);
+		expect(code.verificationUriComplete).toBe("https://farmer.test/device");
+	});
+});
 
 const pending = () =>
 	jsonReply(400, {

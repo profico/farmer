@@ -140,6 +140,18 @@ const assertDeliverable = async (url: string): Promise<string> => {
 	return check.url.toString();
 };
 
+const assertRoom = async (ctx: Ctx, db: ReturnType<typeof ctxDb>) => {
+	const [existing] = await db
+		.select({ count: count() })
+		.from(webhookEndpoint)
+		.where(eq(webhookEndpoint.organizationId, ctx.organizationId));
+	if ((existing?.count ?? 0) >= MAX_WEBHOOK_ENDPOINTS) {
+		throw new Error(
+			`An organization may have at most ${String(MAX_WEBHOOK_ENDPOINTS)} webhook endpoints`,
+		);
+	}
+};
+
 /** What the log calls an endpoint: its description, else host and path. Never
  *  the query string, which may carry a token. */
 export const auditLabel = (endpoint: {
@@ -212,29 +224,28 @@ export const webhooksService = {
 		await requireAdmin(ctx);
 		const db = ctxDb(ctx);
 
-		const [existing] = await db
-			.select({ count: count() })
-			.from(webhookEndpoint)
-			.where(eq(webhookEndpoint.organizationId, ctx.organizationId));
-		if ((existing?.count ?? 0) >= MAX_WEBHOOK_ENDPOINTS) {
-			throw new Error(
-				`An organization may have at most ${String(MAX_WEBHOOK_ENDPOINTS)} webhook endpoints`,
-			);
-		}
-
+		// Before the lookup, so a full organization makes none.
+		await assertRoom(ctx, db);
 		const url = await assertDeliverable(input.url);
 		const secret = generateWebhookSecret();
-		const [row] = await db
-			.insert(webhookEndpoint)
-			.values({
-				organizationId: ctx.organizationId,
-				url,
-				description: input.description ?? null,
-				secret,
-				enabledEvents: input.enabledEvents,
-				createdBy: ctx.userId,
-			})
-			.returning({ id: webhookEndpoint.id });
+		const [row] = await db.transaction(async (tx) => {
+			// Two creates at once must not both count before either inserts.
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtext(${`webhooks:${ctx.organizationId}`}))`,
+			);
+			await assertRoom(ctx, tx);
+			return tx
+				.insert(webhookEndpoint)
+				.values({
+					organizationId: ctx.organizationId,
+					url,
+					description: input.description ?? null,
+					secret,
+					enabledEvents: input.enabledEvents,
+					createdBy: ctx.userId,
+				})
+				.returning({ id: webhookEndpoint.id });
+		});
 		if (!row) throw new Error("Could not create the webhook endpoint");
 
 		invalidateWebhookSubscriptions(ctx.organizationId);

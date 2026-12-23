@@ -325,6 +325,28 @@ export const printDayKey = (day: string) => {
 export const safeHref = (href: string) =>
 	/^(https?:\/\/|mailto:)/i.test(href.trim()) ? href.trim() : null;
 
+/** The host that an `http(s)` link goes to, or null for a `mailto:`. The
+ *  host is printed after the link's label. Read by hand: the app's `URL` has
+ *  no punycode, so a character that is not ASCII shows as its code. */
+export const externalHost = (href: string) => {
+	const authority = /^https?:[/\\]*([^/\\?#]*)/i.exec(href)?.[1];
+	if (authority === undefined) return null;
+	return authority
+		.slice(authority.lastIndexOf("@") + 1)
+		.toLowerCase()
+		.replace(/[^!-~]/gu, (char) => `%u${char.codePointAt(0)?.toString(16)}`);
+};
+
+/** The host to print after a link's label, or null when the label is an
+ *  address that already starts with it. */
+export const hostAfterLabel = (label: string, href: string) => {
+	const host = externalHost(href);
+	const written = /^(?:https?:\/\/)?([^/\\?#@\s]+)(?=[/?#]|$)/i.exec(
+		label,
+	)?.[1];
+	return written?.toLowerCase() === host ? null : host;
+};
+
 const INLINE =
 	/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[\[\d{4}-\d{2}-\d{2}\]\]|\[[^\]\n]+\]\([^)\s]+\))/g;
 

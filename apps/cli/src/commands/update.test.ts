@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import { compiledExecutable } from "../runtime";
+import { configPaths } from "../config";
+import { compiledExecutable, type Runtime, systemRuntime } from "../runtime";
 import {
 	installDirFor,
 	installerCommand,
 	installerEnv,
 	installScriptName,
 	parseVersionOutput,
+	update,
 } from "./update";
 
 const ORIGIN = "https://farmer.test";
@@ -89,6 +91,52 @@ describe("the installer", () => {
 			FARMER_NO_LOGIN: "1",
 			FARMER_UPDATE: "1",
 		});
+	});
+});
+
+const installedRuntime = (fetch: Runtime["fetch"]): Runtime => ({
+	...systemRuntime(),
+	env: {},
+	paths: configPaths({ XDG_CONFIG_HOME: "/nonexistent" }, "linux", "/home/a"),
+	platform: "linux",
+	executable: "/opt/farmer",
+	fetch,
+});
+
+test("update reports a redirect of the script and runs nothing", async () => {
+	const runtime = installedRuntime(async (_url, init) => {
+		expect(init.redirect).toBe("manual");
+		return new Response(null, {
+			status: 302,
+			headers: { location: "http://farmer.test/cli/install.sh" },
+		});
+	});
+	runtime.spawn = async () => {
+		throw new Error("spawned");
+	};
+	await expect(update.run([ORIGIN], runtime)).rejects.toThrow(
+		"It redirects to http://farmer.test/cli/install.sh.",
+	);
+});
+
+describe("update over plain http", () => {
+	test("fetches nothing without a terminal to confirm", async () => {
+		const fetched: string[] = [];
+		const runtime = installedRuntime(async (url) => {
+			fetched.push(url);
+			return new Response("");
+		});
+		// Run from a terminal, the command would prompt and wait.
+		const { isTTY } = process.stdin;
+		process.stdin.isTTY = false;
+		try {
+			await expect(update.run(["http://farmer.test"], runtime)).rejects.toThrow(
+				"Use the https address",
+			);
+		} finally {
+			process.stdin.isTTY = isTTY;
+		}
+		expect(fetched).toEqual([]);
 	});
 });
 

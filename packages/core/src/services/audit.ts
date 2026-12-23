@@ -367,10 +367,13 @@ const CSV_COLUMNS = [
 ] as const;
 
 /** RFC 4180, plus a leading quote on anything a spreadsheet would read as a
- *  formula: a name is typed by a person, and `=HYPERLINK(...)` is a name. */
+ *  formula: a name is typed by a person, and `=HYPERLINK(...)` is a name. A
+ *  spreadsheet with a ";" list separator also starts a cell inside our quotes,
+ *  so the same applies after a ";", a tab or a line break. */
 const csvCell = (value: string | null): string => {
 	if (value === null) return "";
-	const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+	const start = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+	const safe = start.replace(/([;\t\r\n]"*)(?=[=+\-@])/g, "$1'");
 	return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 

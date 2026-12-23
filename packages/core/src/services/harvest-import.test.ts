@@ -451,6 +451,41 @@ describe("harvest import", () => {
 		}
 	});
 
+	test("a workspace outside the single organization gets placeholders", async () => {
+		const envSlug = process.env.SINGLE_ORG_SLUG;
+		delete process.env.SINGLE_ORG_SLUG;
+		setInstanceSettingsForTests({ SINGLE_ORG_SLUG: OTHER_ORG });
+		const email = "leftover.person@example.com";
+		const input = plan();
+		input.clients = [];
+		input.tasks = [];
+		input.projects = [];
+		input.projectMembers = [];
+		input.people = [
+			{
+				action: "create",
+				sourceKey: "leftover",
+				name: "Leftover Person",
+				email,
+				emailListed: true,
+				emailConfirmed: true,
+				role: "member",
+				type: "employee_billable",
+				startDate: "2024-01-01",
+				archivedOn: null,
+			},
+		];
+		try {
+			const { runId: made } = await harvestImportService.start(admin, input);
+			expect(await userByEmail(email)).toBeUndefined();
+			await harvestImportService.undo(admin, { runId: made });
+			await db.delete(importRun).where(eq(importRun.id, made));
+		} finally {
+			setInstanceSettingsForTests(undefined);
+			if (envSlug !== undefined) process.env.SINGLE_ORG_SLUG = envSlug;
+		}
+	});
+
 	test("start writes the reference rows", async () => {
 		const workerBefore = present(
 			await db.query.user.findFirst({ where: eq(user.id, WORKER) }),

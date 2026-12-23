@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { ApiProject, ApiTaskList } from "@farmer/core/api";
@@ -36,6 +37,16 @@ const suggestedProjects = async (
 	} catch (error) {
 		if (error instanceof CliError) return new Set();
 		throw error;
+	}
+};
+
+/** A write through a link replaces the file it points to. */
+export const assertNotLink = async (path: string, shown: string) => {
+	const stats = await lstat(path).catch(() => null);
+	if (stats?.isSymbolicLink()) {
+		throw new CliError(
+			`${shown} is a link. Delete it, then run \`farmer init\` again.`,
+		);
 	}
 };
 
@@ -79,6 +90,7 @@ export const init: Command = {
 		const path = join(values.here ? runtime.cwd : root, DEFAULTS_FILE);
 		const shown = shownPath(runtime.cwd, path);
 
+		await assertNotLink(path, shown);
 		if ((await Bun.file(path).exists()) && values.yes !== true) {
 			requireInteractive(out, `${shown} exists. Pass --yes to replace it.`);
 			if (!(await askConfirm(`Replace ${shown}?`))) throw new CancelledError();
