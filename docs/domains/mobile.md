@@ -279,7 +279,7 @@ link carries a one-time code, not the session (ADR 0005). The code is in
 2. `expo()` adds `cookie=<Set-Cookie>` to the redirect. The `mobile-exchange`
    plugin comes after `expo()` in the plugin list, so its after hook sees
    that link. The hook runs on the same paths as the hook of `expo()`. It
-   removes `cookie` and `cc`. It does not add a code. It sends the browser
+   removes `cookie` and `cc`, and sets `iss` to the server's own origin on every `farmer://` link. It does not add a code. It sends the browser
    to the confirmation page (see "The confirmation page"). A `cc` that is
    not a 43-character challenge, no `cc`, or a callback with no new session,
    gives `error=exchange_failed` and no cookie. A callback that has an
@@ -301,6 +301,7 @@ link carries a one-time code, not the session (ADR 0005). The code is in
   60 seconds gives no token.
 - **No audit line of its own.** The exchange makes no session. The sign-in is
   recorded as `auth.signed_in` when the session is created, as for the web.
+- **The browser gets no web session.** The callback sends no session cookie, only a short-lived signed cookie that the confirmation page reads. A web session that the browser already holds stays.
 - **The exchange is the only path.** The link never carries the session, and
   the app reads a code and nothing else from it. The app always sends `cc`.
 - The password sign-in, the device flow and API tokens do not use the link

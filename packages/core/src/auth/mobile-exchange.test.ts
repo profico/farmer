@@ -199,7 +199,7 @@ describe("the redirect", () => {
 		expect(pending).toEqual({
 			challenge,
 			sessionId,
-			link: "farmer://auth-callback?flow=n-1",
+			link: `farmer://auth-callback?flow=n-1&iss=${encodeURIComponent(new URL(CONFIRM).origin)}`,
 		});
 	});
 
@@ -278,6 +278,16 @@ describe("the redirect", () => {
 		expect(url.searchParams.has("cookie")).toBe(false);
 		expect(url.searchParams.has("cc")).toBe(false);
 		expect(url.searchParams.has("code")).toBe(false);
+	});
+
+	test("names its own server, whatever the callback link said", async () => {
+		const out = await rewriteExchangeRedirect(
+			linkWith({ error: "refused", iss: "https://other.example" }),
+			null,
+			CONFIRM,
+		);
+		const url = new URL(present(out, "the rewritten link"));
+		expect(url.searchParams.getAll("iss")).toEqual([new URL(CONFIRM).origin]);
 	});
 
 	test("leaves a web redirect alone", async () => {

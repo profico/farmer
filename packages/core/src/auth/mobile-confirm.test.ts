@@ -12,21 +12,33 @@ import {
 	test,
 } from "bun:test";
 
+import { serializeSignedCookie } from "better-call";
 import { z } from "zod";
 
 import { db } from "../db";
 import { session, user, verification } from "../db/schema/auth";
 import { setInstanceSettingsForTests } from "../lib/instance-settings";
-import { createTestDb, present, type TestDb } from "../test/harness";
+import { at, createTestDb, present, type TestDb } from "../test/harness";
 import { auth } from "./index";
 import { confirmPage } from "./mobile-confirm";
 import {
 	challengeFor,
+	confirmCookie,
 	CONFIRMATION_TTL_MS,
 	redeemExchangeCode,
 	startConfirmation,
 } from "./mobile-exchange";
-import { sessionCookieHeader } from "./session-cookie";
+
+/** The cookie that the provider callback leaves for the confirmation page. */
+const confirmCookieHeader = async (sessionId: string) => {
+	const context = await auth.$context;
+	const serialized = await serializeSignedCookie(
+		confirmCookie(context).name,
+		sessionId,
+		context.secret,
+	);
+	return at(serialized.split(";"), 0);
+};
 
 let harness: TestDb;
 
@@ -103,7 +115,7 @@ describe("the confirmation", () => {
 
 	test("the page names the account and the server, and confirms nothing", async () => {
 		const id = await pending();
-		const cookie = await sessionCookieHeader(TOKEN);
+		const cookie = await confirmCookieHeader("s-confirm");
 		for (let i = 0; i < 2; i++) {
 			const response = await getPage(id, cookie);
 			expect(response.status).toBe(200);
@@ -121,7 +133,7 @@ describe("the confirmation", () => {
 
 	test("the page cannot be framed or cached", async () => {
 		const id = await pending();
-		const response = await getPage(id, await sessionCookieHeader(TOKEN));
+		const response = await getPage(id, await confirmCookieHeader("s-confirm"));
 		const csp = response.headers.get("content-security-policy") ?? "";
 		expect(csp).toContain("frame-ancestors 'none'");
 		expect(csp).not.toContain("script-src");
@@ -134,7 +146,7 @@ describe("the confirmation", () => {
 		const id = await pending();
 		await expectInvalid(await getPage(id));
 		await expectInvalid(
-			await getPage(id, await sessionCookieHeader(OTHER_TOKEN)),
+			await getPage(id, await confirmCookieHeader("s-other")),
 		);
 	});
 
@@ -142,7 +154,7 @@ describe("the confirmation", () => {
 		const id = await pending();
 		const sent = await postConfirm(
 			{ id, action: "continue" },
-			await sessionCookieHeader(TOKEN),
+			await confirmCookieHeader("s-confirm"),
 		);
 		expect(sent.status).toBe(302);
 		const location = new URL(present(sent.headers.get("location"), "location"));
@@ -155,7 +167,7 @@ describe("the confirmation", () => {
 		const id = await pending();
 		const sent = await postConfirm(
 			{ id, action: "cancel" },
-			await sessionCookieHeader(TOKEN),
+			await confirmCookieHeader("s-confirm"),
 		);
 		expect(sent.status).toBe(302);
 		const location = new URL(present(sent.headers.get("location"), "location"));
@@ -167,7 +179,7 @@ describe("the confirmation", () => {
 
 	test("the POST is refused without the id", async () => {
 		await pending();
-		const cookie = await sessionCookieHeader(TOKEN);
+		const cookie = await confirmCookieHeader("s-confirm");
 		const missing = await postConfirm({ action: "continue" }, cookie);
 		expect(missing.status).toBe(400);
 		expect(missing.headers.get("location")).toBeNull();
@@ -178,7 +190,7 @@ describe("the confirmation", () => {
 
 	test("an id works once", async () => {
 		const id = await pending();
-		const cookie = await sessionCookieHeader(TOKEN);
+		const cookie = await confirmCookieHeader("s-confirm");
 		expect((await postConfirm({ id, action: "continue" }, cookie)).status).toBe(
 			302,
 		);
@@ -190,13 +202,13 @@ describe("the confirmation", () => {
 		await expectInvalid(
 			await postConfirm(
 				{ id, action: "continue" },
-				await sessionCookieHeader(OTHER_TOKEN),
+				await confirmCookieHeader("s-other"),
 			),
 		);
 		await expectInvalid(
 			await postConfirm(
 				{ id, action: "continue" },
-				await sessionCookieHeader(TOKEN),
+				await confirmCookieHeader("s-confirm"),
 			),
 		);
 	});
@@ -208,7 +220,7 @@ describe("the confirmation", () => {
 		const previous = context.skipOriginCheck;
 		context.skipOriginCheck = false;
 		try {
-			const cookie = await sessionCookieHeader(TOKEN);
+			const cookie = await confirmCookieHeader("s-confirm");
 			const post = async (origin: string) =>
 				auth.handler(
 					new Request(CONFIRM_URL, {
@@ -246,7 +258,7 @@ describe("the confirmation", () => {
 		await expectInvalid(
 			await postConfirm(
 				{ id, action: "continue" },
-				await sessionCookieHeader(TOKEN),
+				await confirmCookieHeader("s-confirm"),
 			),
 		);
 	});
@@ -381,6 +393,15 @@ describe("the app sign-in, end to end", () => {
 		expect(location).not.toContain("cc=");
 		const [row] = await db.select().from(session);
 		expect(location).not.toContain(present(row, "the session").token);
+	});
+
+	test("the callback leaves a web session of the browser alone", async () => {
+		const callback = await throughCallback();
+		const names = callback.headers
+			.getSetCookie()
+			.map((line) => line.split("=")[0]);
+		expect(names).not.toContain("better-auth.session_token");
+		expect(names).toContain("better-auth.mobile_confirm");
 	});
 
 	test("start, proxy, callback, page, POST, link and exchange", async () => {
