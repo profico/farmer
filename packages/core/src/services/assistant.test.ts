@@ -3277,6 +3277,24 @@ describe("what an approval card shows", () => {
 		expect(cells).toContainEqual(["Client", missing]);
 	});
 
+	test("null takes an entry off its project", async () => {
+		const entry = await seedOwn("unfile me");
+		const tool = present(findTool("update_time_entry"), "update_time_entry");
+		await tool.run(ctxFor(WORKER), {
+			timeEntryId: entry.id,
+			date: entry.date,
+			projectId: null,
+			taskId: devTaskId,
+			durationSeconds: 3600,
+		});
+		const [row] = await db
+			.select()
+			.from(timeEntry)
+			.where(eq(timeEntry.id, entry.id));
+
+		expect(row?.projectId).toBeNull();
+	});
+
 	test("a commit names its repository", async () => {
 		const entry = await seedOwn("code review");
 		const [repo] = await db
@@ -3325,6 +3343,9 @@ describe("what an approval card shows", () => {
 		});
 		const tool = present(findTool("stop_timer"), "stop_timer");
 		const table = await argumentTable(ctxFor(WORKER), tool, {});
+		const sent = await argumentTable(ctxFor(WORKER), tool, {
+			durationSeconds: 7200,
+		});
 		await timersService.discard(ctxFor(WORKER));
 		const cells = table?.rows.map((row) => row.cells) ?? [];
 
@@ -3332,6 +3353,9 @@ describe("what an approval card shows", () => {
 		expect(cells).toContainEqual(["Project", "Product"]);
 		expect(cells).toContainEqual(["Task", "Development"]);
 		expect(cells).toContainEqual(["Note", "pairing"]);
+		const fields = sent?.rows.map((row) => row.cells[0]);
+		expect(fields).toContain("Hours");
+		expect(fields).not.toContain("Hours so far");
 	});
 });
 

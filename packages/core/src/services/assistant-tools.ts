@@ -1399,7 +1399,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "update_time_entry",
 		kind: "write",
 		description:
-			"Change an existing time entry of the current user. Send every field, not just the changed one, except that a project or note left out stays as it is. To change only the note, use update_entry_description.",
+			"Change an existing time entry of the current user. Send every field, not just the changed one, except that a project or note left out stays as it is. Send projectId null to take the entry off its project. To change only the note, use update_entry_description.",
 		schema: updateTimeEntryToolInput,
 		undo: undoUpdateEntry,
 		summarize: (_ctx, args) =>
@@ -1412,12 +1412,14 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 				timeEntriesService.getOwn(ctx, input.timeEntryId),
 				tasksService.absenceTaskIds(),
 			]);
-			const storedProject = absences.has(input.taskId)
+			const keptProject = absences.has(input.taskId)
 				? undefined
 				: stored?.projectId;
 			return timeEntriesService.update(ctx, {
 				...input,
-				projectId: input.projectId ?? storedProject ?? undefined,
+				projectId:
+					(input.projectId === undefined ? keptProject : input.projectId) ??
+					undefined,
 				description: input.description ?? stored?.description,
 			});
 		},

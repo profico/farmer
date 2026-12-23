@@ -1043,9 +1043,7 @@ const newestTurn = (history: StoredMessage[], question: string | null) => {
  * A share lock on the question row makes the check and the insert one step.
  *
  * An answer to an older question keeps its text and loses its calls: a newer
- * message ends the turn, so nothing of it may run or ask. Once the newer turn
- * has an answer it is dropped whole, because a row written now would sit among
- * that answer's tool rows.
+ * message ends the turn, so nothing of it may run or ask.
  */
 const insertAnswer = async (
 	ctx: Ctx,
@@ -1057,18 +1055,14 @@ const insertAnswer = async (
 		if (!(await holdQuestion(tx, questionRowId))) return null;
 		await lockThread(tx, conversationId);
 		const history = await loadHistory(conversationId, tx);
-		const { start, superseded } = newestTurn(history, questionRowId);
-		const late =
-			history.slice(start + 1).some((row) => row.role === "assistant") ||
-			!values.content?.trim();
-		if (!superseded) {
+		if (!newestTurn(history, questionRowId).superseded) {
 			// After the lock, so the row sorts after a message that got in first.
 			return insertMessage(ctx, conversationId, values, {
 				client: tx,
 				sequenced: true,
 			});
 		}
-		if (late) return null;
+		if (!values.content?.trim()) return null;
 		// It sorts before the message that ended its turn, not under it.
 		const next = history
 			.slice(history.findIndex((row) => row.id === questionRowId) + 1)

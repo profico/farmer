@@ -211,7 +211,7 @@ const stopTimerArgs = async (
 		: { hoursSoFarSeconds: view.snappedSeconds };
 	const logged: JsonRecord = {
 		date: view.entryDate ?? dayKeyInTz(view.startedAt, await ctxTimezone(ctx)),
-		...length,
+		...(args.durationSeconds === undefined && length),
 		projectId: view.projectId,
 		taskId: view.taskId,
 		description: view.description,
