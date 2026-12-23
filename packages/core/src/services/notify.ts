@@ -22,10 +22,11 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { db } from "../db";
-import { account, member } from "../db/schema/auth";
+import { account, member, user } from "../db/schema/auth";
 import { notificationSettings } from "../db/schema/notifications";
 import { memberProfile } from "../db/schema/people";
 import { reminderSettings } from "../db/schema/settings";
+import { isBanned } from "../lib/ban";
 import { loggableError } from "../lib/loggable-error";
 import { pushRelayUrl } from "../lib/push-relay";
 import { slackBlocks, slackEscape } from "../lib/slack-client";
@@ -247,8 +248,11 @@ export const deliveryBlocks = async (
 			.select({
 				userId: member.userId,
 				claimPendingSince: memberProfile.claimPendingSince,
+				banned: user.banned,
+				banExpires: user.banExpires,
 			})
 			.from(member)
+			.innerJoin(user, eq(user.id, member.userId))
 			.leftJoin(
 				memberProfile,
 				and(
@@ -303,7 +307,10 @@ export const deliveryBlocks = async (
 			: [],
 	]);
 
-	const memberIds = new Set(members.map((r) => r.userId));
+	// A ban closes every way in, so it reads as no membership here.
+	const memberIds = new Set(
+		members.filter((r) => !isBanned(r)).map((r) => r.userId),
+	);
 	const pendingIds = new Set(
 		members.filter((r) => r.claimPendingSince != null).map((r) => r.userId),
 	);

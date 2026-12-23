@@ -148,6 +148,27 @@ describe("the membership rule", () => {
 		expect(r.calls).toHaveLength(0);
 	});
 
+	test("a banned member is not, until the ban ends", async () => {
+		const r = recorder();
+		setNotifyAdaptersForTests({ slack: r.adapter("slack") });
+		const ban = (banned: boolean, banExpires: Date | null = null) =>
+			db.update(user).set({ banned, banExpires }).where(eq(user.id, MEMBER));
+		const send = () =>
+			notify(
+				{ organizationId: ORG, userId: MEMBER },
+				{ kind: "test", title: "Heads up", body: "detail" },
+			);
+
+		await ban(true);
+		await send();
+		expect(r.calls).toHaveLength(0);
+
+		await ban(true, new Date(Date.now() - 1000));
+		await send();
+		expect(r.calls).toHaveLength(1);
+		await ban(false);
+	});
+
 	test("a user who exists nowhere is not", async () => {
 		const r = recorder();
 		setNotifyAdaptersForTests({ slack: r.adapter("slack") });
