@@ -10,7 +10,10 @@ import { absenceIoService } from "../services/absence-io.service";
 import { setAbsenceSourceForTests } from "../services/ports";
 import type { Ctx } from "../services/types";
 import { createTestDb, present, type TestDb } from "../test/harness";
-import { runAbsenceSyncOnce } from "./absence-sync";
+import {
+	runAbsenceSyncOnce,
+	setAbsencePassTimeoutForTests,
+} from "./absence-sync";
 import { type JobFailure, setJobFailureSink } from "./job-failures";
 
 const GOOD = "aio-job-good";
@@ -116,5 +119,28 @@ describe("the absence sync sweep", () => {
 		]);
 		const rows = await db.select().from(timeEntry);
 		expect(rows.map((row) => row.organizationId)).toEqual([GOOD]);
+	});
+
+	test("gives up on a pass that does not end", async () => {
+		setAbsencePassTimeoutForTests(200);
+		setAbsenceSourceForTests({
+			...fake,
+			listUsers: (credentials) =>
+				credentials.keyId === BAD
+					? new Promise(() => undefined)
+					: fake.listUsers(credentials),
+		});
+		try {
+			const summary = await runAbsenceSyncOnce({ now: NOW });
+			expect(summary).toEqual({ organizations: 2, synced: 1, failed: 1 });
+			// The one that waited longest goes first, so the stopped pass is last.
+			expect(await absenceIoService.connectedOrganizationIds()).toEqual([
+				GOOD,
+				"aio-job-bad",
+			]);
+		} finally {
+			setAbsencePassTimeoutForTests();
+			setAbsenceSourceForTests(fake);
+		}
 	});
 });

@@ -570,8 +570,10 @@ const digestLines = (
 		total > DIGEST_LIST_LIMIT
 			? [`• and ${String(total - DIGEST_LIST_LIMIT)} more`]
 			: [];
+	// A name is one line of the list.
+	const oneLine = (text: string) => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
 	const line = (r: TrackingRow) =>
-		`• ${name(r)} — ${short(r.totalSeconds)} of ${short(r.targetSeconds ?? 0)} (${short(
+		`• ${name({ userId: r.userId, name: oneLine(r.name) })} — ${short(r.totalSeconds)} of ${short(r.targetSeconds ?? 0)} (${short(
 			(r.targetSeconds ?? 0) - r.totalSeconds,
 		)} short)`;
 	const lines: string[] = [];

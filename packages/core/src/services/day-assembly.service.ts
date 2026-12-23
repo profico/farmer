@@ -22,7 +22,11 @@ import {
 	type PullRequestActivityKind,
 } from "../lib/github-activity";
 import { loggableError } from "../lib/loggable-error";
-import { QUARTER_HOUR_SECONDS, snapToQuarterHour } from "../lib/time";
+import {
+	MAX_DAY_SECONDS,
+	QUARTER_HOUR_SECONDS,
+	snapToQuarterHour,
+} from "../lib/time";
 import {
 	loggedSeconds,
 	remainingSeconds,
@@ -426,7 +430,7 @@ const suggestMeetings = async (
 		const raw = Math.floor(
 			(new Date(event.end).getTime() - new Date(event.start).getTime()) / 1000,
 		);
-		if (raw <= 0) continue;
+		if (raw <= 0 || raw > MAX_DAY_SECONDS) continue;
 		const durationSeconds = snapToQuarterHour(raw);
 		step.seconds += durationSeconds;
 		step.suggestions.push({

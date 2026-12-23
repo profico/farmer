@@ -49,7 +49,8 @@ export const slackBlocks = (
 	const base = process.env.BETTER_AUTH_URL;
 	if (!link || !base) return [];
 	return [
-		{ type: "section", text: { type: "mrkdwn", text } },
+		// `verbatim`: Slack adds no links or mentions of its own.
+		{ type: "section", text: { type: "mrkdwn", text, verbatim: true } },
 		{
 			type: "actions",
 			elements: [
@@ -228,9 +229,7 @@ export const slackClient = {
 			// Not being in the workspace is an answer, not a failure: a re-match of
 			// a large organization used to log one error per such person.
 			if (result.error !== "users_not_found") {
-				console.error(
-					`[slack] lookupByEmail(${email}) failed: ${result.error}`,
-				);
+				console.error(`[slack] lookupByEmail failed: ${result.error}`);
 			}
 			return null;
 		}

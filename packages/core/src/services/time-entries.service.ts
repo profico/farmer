@@ -429,6 +429,9 @@ const meetingRowsFor = (
 		// duration could therefore never be false. The day assembler has always
 		// checked `raw <= 0`; this is the engine that writes.
 		if (rawSeconds <= 0) return [];
+		// A day holds 24 hours. The event stays in the list, so a row that
+		// already exists for it is left as it is.
+		if (rawSeconds > MAX_DAY_SECONDS) return [];
 		const rule = rules.get(ruleKeyFor(meetingTask.id, event.title));
 		const row = meetingRowFor(
 			ctx,

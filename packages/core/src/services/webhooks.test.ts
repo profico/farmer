@@ -243,6 +243,69 @@ describe("the URL rules reach the service", () => {
 	});
 });
 
+describe("creates that arrive together", () => {
+	test("stop at the cap", async () => {
+		const results = await Promise.allSettled(
+			Array.from({ length: 8 }, (_, index) =>
+				anEndpoint(adminCtx, `https://8.8.8.${String(index)}/hook`),
+			),
+		);
+		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+		expect(await webhooksService.list(adminCtx)).toHaveLength(5);
+	});
+});
+
+describe("a long queue of one organization", () => {
+	test("does not put another organization's event behind it", async () => {
+		await anEndpoint(adminCtx, "https://8.8.8.8/hook");
+		await anEndpoint(otherCtx, "https://8.8.4.4/hook");
+		for (let index = 0; index < 60; index += 1) {
+			await emitEvent(adminCtx, "client.created", () => ({
+				client: { id: `client-${String(index)}`, name: "Client One" },
+			}));
+		}
+		await emitEvent(otherCtx, "client.created", () => ({
+			client: { id: "client-other", name: "Client Two" },
+		}));
+		const sent = recorder();
+
+		const summary = await runWebhookDeliveryOnce();
+
+		// 50 of the first organization in one tick, and the other's one.
+		expect(summary.attempted).toBe(51);
+		expect(sent.slice(0, 2).map((request) => request.url)).toContain(
+			"https://8.8.4.4/hook",
+		);
+	});
+});
+
+describe("a compressed answer", () => {
+	test("is not inflated into the log", async () => {
+		process.env.WEBHOOK_ALLOW_PRIVATE_HOSTS = "true";
+		const server = Bun.serve({
+			port: 0,
+			fetch: () =>
+				new Response(Bun.gzipSync("x".repeat(100_000)), {
+					headers: { "Content-Encoding": "gzip" },
+				}),
+		});
+		try {
+			const { endpoint } = await anEndpoint(
+				adminCtx,
+				`http://127.0.0.1:${String(server.port)}/hook`,
+			);
+			await webhooksService.sendTest(adminCtx, endpoint.id);
+			await runWebhookDeliveryOnce();
+			const row = at(await deliveriesFor(endpoint.id), 0);
+			expect(row.statusCode).toBe(200);
+			expect(row.responseSample).toBeNull();
+		} finally {
+			delete process.env.WEBHOOK_ALLOW_PRIVATE_HOSTS;
+			await server.stop(true);
+		}
+	});
+});
+
 describe("what reaches the wire", () => {
 	test("the envelope, the headers, and a signature the receiver can check", async () => {
 		const { endpoint, secret } = await anEndpoint(

@@ -162,6 +162,14 @@ never the address it resolved to. A name that does not resolve and a name that
 resolves to a private address give one text, so the URL field cannot read out
 internal DNS. The specific cause goes to the server log only.
 
+**The lookup asks DNS directly** (`resolve4` and `resolve6`, not `lookup`), and
+each ends after 5 seconds. So a name in `/etc/hosts` only does not resolve,
+unless `WEBHOOK_ALLOW_PRIVATE_HOSTS` is on, which skips the lookup.
+
+**The response is read as sent.** The sender sets `decompress: false` and asks
+for `identity`, so the bounded read bounds what is held. A compressed answer
+counts by its status and has no sample.
+
 **A host with both an A and an AAAA record still gets delivered to** on a box
 with no IPv6 route. `fetchWebhookTarget` moves to the next checked address only
 when no socket was ever connected — Bun's `ConnectionRefused` and
@@ -182,13 +190,17 @@ One tick of `jobs/webhook-delivery.ts`:
 
 1. **Fan out** — each unsent event becomes one delivery row per endpoint that
    asked for its kind. Claimed on `fanned_out_at`; the unique index on
-   `(endpoint, event, attempt)` is the second lock on the same door.
+   `(endpoint, event, attempt)` is the second lock on the same door. Both this
+   step and the claim take organizations in turns (each one's oldest row before
+   any one's second), so a long queue does not delay another organization.
 2. **Claim** the due rows with an `update … returning`, which is what makes two
    processes running this job safe rather than merely unlikely.
    A claim older than `claimTtlMs` with no attempt (a dead tick) is claimable
    again. The receiver's text is stripped of U+0000 before it is stored, and
-   one failed write is logged and does not stop the tick.
-3. **Send**, five at a time, each with its own deadline.
+   one failed write is logged and does not stop the tick. One tick claims at
+   most 50 rows of one organization.
+3. **Send**, five at a time, each with its own deadline. A slow send holds one
+   of the five only.
 4. **Schedule the retry**, or give up on the endpoint.
 5. **Sweep** the retention windows.
 
@@ -210,7 +222,8 @@ about anybody. Once a payload is gone, Resend is refused rather than sending an
 empty body, and the button says so.
 
 **At most five endpoints per organization** (`MAX_WEBHOOK_ENDPOINTS`, issue #67,
-question 5). Stripe allows 16 per account; a time tracker sends to a payroll
+question 5). The create counts again under an advisory lock, so parallel creates
+stop at five. Stripe allows 16 per account; a time tracker sends to a payroll
 system, a dashboard and a chat bot.
 
 ## Who may do any of this
@@ -249,9 +262,9 @@ what a kind is.
 
 ## What is not covered by tests
 
-The real `httpSender` — the tests substitute a sender through
-`setWebhookSenderForTests`, so `redirect: "manual"` and the bounded response
-read are exercised by nothing. The address rules, the signature and
+Most of the real `httpSender` — the tests substitute a sender through
+`setWebhookSenderForTests`, so `redirect: "manual"` is exercised by nothing. One
+test runs it against a local receiver with a compressed answer. The address rules, the signature and
 `fetchWebhookTarget`'s connection to the checked address are tested directly
 and are the parts that matter; the TLS server name is not, because a test would
 need a certificate the runtime trusts.
