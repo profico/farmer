@@ -108,10 +108,10 @@ export type NotifyKind =
 // opt-out yet, and adding one is a column here plus a column there rather than
 // a hunt through the jobs.
 //
-// `reminder` marks the four scheduled nags about a timesheet. They carry two
-// extra gates (see `deliveryBlocks`): nobody archived gets one, and nobody who
-// has never signed in unless the org's reminder settings say so. A kind that is
-// not a reminder (the test notification) keeps the membership rule alone.
+// `reminder` marks the four scheduled nags about a timesheet. They carry one
+// extra gate (see `deliveryBlocks`): nobody who has never signed in gets one,
+// unless the org's reminder settings say so. A kind that is not a reminder
+// (the test notification) keeps the membership rule alone.
 //
 // `appInsteadOfSlack` marks the Slack kinds that the mobile app takes over
 // (ADR 0006). For a person with a phone that allows notifications, and whose
@@ -266,18 +266,16 @@ export const deliveryBlocks = async (
 					inArray(member.userId, userIds),
 				),
 			),
-		policy.reminder
-			? db
-					.select({ userId: memberProfile.userId })
-					.from(memberProfile)
-					.where(
-						and(
-							eq(memberProfile.organizationId, organizationId),
-							inArray(memberProfile.userId, userIds),
-							isNotNull(memberProfile.archivedAt),
-						),
-					)
-			: [],
+		db
+			.select({ userId: memberProfile.userId })
+			.from(memberProfile)
+			.where(
+				and(
+					eq(memberProfile.organizationId, organizationId),
+					inArray(memberProfile.userId, userIds),
+					isNotNull(memberProfile.archivedAt),
+				),
+			),
 		// Signed in at least once = has an `account` row. better-auth writes one
 		// on the first Google sign-in (and on a dev password signup); a person an
 		// import created has a `user` and a `member` row and nothing else.
