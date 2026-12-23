@@ -269,11 +269,15 @@ export const notificationsService = {
 							.catch(() => {});
 						return;
 					}
+					// Only the name and message: the endpoint stays out of the log.
 					console.error("[notifications] push send failed", {
 						userId,
-						endpoint: sub.endpoint,
+						subscriptionId: sub.id,
 						status,
-						error,
+						error:
+							error instanceof Error
+								? `${error.name}: ${error.message}`
+								: "unknown",
 					});
 				}
 			}),
