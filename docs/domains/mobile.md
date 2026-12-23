@@ -176,7 +176,8 @@ cannot send an old sealed value again.
 
 `timersService` tells the phones after each change of the timer: start,
 update, pause, resume, confirm and discard. `jobs/timer-sweep.ts` does the
-same when it drops a timer. The call is `publishTimerChange`. It returns at
+same when it drops a timer, and `membersService` when it archives or removes
+a person. The call is `publishTimerChange`. It returns at
 once, the send runs after the write commits, and a failure is logged and
 never thrown. A relay that is down cannot fail or slow a timer write. The
 sends of one person go in order, so a pause and a resume a second apart reach

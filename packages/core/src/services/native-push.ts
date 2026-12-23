@@ -7,8 +7,8 @@
 //    what; this module only knows phones. It is the sibling of
 //    `notificationsService.sendPush`, and like it, it is not a call site.
 //  * A timer change, for the Live Activity on iOS and the ongoing
-//    notification on Android. `timersService` and `jobs/timer-sweep.ts` call
-//    `publishTimerChange` after the write, and never wait for it.
+//    notification on Android. `timersService`, `jobs/timer-sweep.ts` and
+//    `membersService` call `publishTimerChange` after the write, and never wait for it.
 //
 // Nothing goes out while `PUSH_RELAY_ENABLED` is off, and nothing is read
 // either: the check comes before the first query.

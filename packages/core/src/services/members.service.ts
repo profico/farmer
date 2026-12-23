@@ -254,6 +254,16 @@ const archiveMember = async (ctx: Ctx, userId: string) => {
 	// an archive and comes back to life when the same person is restored
 	// or a new person is invited into their old email.
 	await teamLeadsService.removeFromAllLists(ctx, userId);
+	// The phone's Live Activity ends. The row stays, so a restore shows it.
+	const live = await db.query.runningTimer.findFirst({
+		where: and(
+			eq(runningTimer.organizationId, ctx.organizationId),
+			eq(runningTimer.userId, userId),
+			isNull(runningTimer.droppedAt),
+		),
+		columns: { id: true },
+	});
+	if (live) publishTimerChange(userId, { type: "end" });
 	await emitEvent(ctx, "member.archived", () =>
 		memberWebhookPayload(ctx, userId),
 	);

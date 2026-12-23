@@ -31,10 +31,12 @@ import {
 import { task } from "../db/schema/domain";
 import { mobileDevice } from "../db/schema/mobile";
 import { notificationSettings } from "../db/schema/notifications";
+import { memberProfile } from "../db/schema/people";
 import { runningTimer } from "../db/schema/timer";
 import { runTimerSweepOnce } from "../jobs/timer-sweep";
 import { type FakeRelay, startFakeRelay } from "../test/fake-relay";
 import { createTestDb, present, type TestDb } from "../test/harness";
+import { membersService } from "./members.service";
 import { appReach, settleNativePushForTests } from "./native-push";
 import {
 	type NotifyAdapter,
@@ -517,10 +519,18 @@ describe("the timer's Live Activity", () => {
 					});
 				},
 			],
+			[
+				"archive",
+				async () => {
+					await membersService.archiveForAnonymise(ctx(), ME);
+				},
+			],
+			["removal", () => membersService.releaseRemoved(ctx(), ME)],
 		];
 		for (const [name, end] of ending) {
 			await db.delete(mobileDevice);
 			await db.delete(runningTimer);
+			await db.delete(memberProfile);
 			await addDevice(IOS, iosPublic, {
 				liveActivityToken: "activity-token-2",
 			});
