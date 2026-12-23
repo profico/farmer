@@ -238,7 +238,7 @@ describe("an impersonation session", () => {
 			.insert(organization)
 			.values({ id: "org-g", name: "Guards", slug: "guards", createdAt });
 		await db.insert(member).values({
-			id: "m-guards",
+			id: "m-guards-client",
 			organizationId: "org-g",
 			userId: ME,
 			role: "admin",
@@ -261,7 +261,8 @@ describe("an impersonation session", () => {
 			body: { name: "Client One" },
 		});
 		expect(response.ok).toBe(true);
-		const [row] = await db.select().from(auditEvent);
+		const rows = await db.select().from(auditEvent);
+		const row = rows.find((event) => event.organizationId === "org-g");
 		expect(row?.impersonatorUserId).toBe("u-operator");
 	});
 });
