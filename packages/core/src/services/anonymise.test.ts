@@ -168,6 +168,14 @@ beforeAll(async () => {
 	const live = await db.query.session.findFirst({
 		where: eq(session.userId, leaverId),
 	});
+	await db.insert(session).values({
+		id: "s-an-as-owner",
+		token: "t-an-as-owner",
+		userId: OWNER,
+		impersonatedBy: leaverId,
+		expiresAt: new Date(Date.now() + 86_400_000),
+		updatedAt: new Date(),
+	});
 	await db.insert(mobileDevice).values({
 		userId: leaverId,
 		installationId: "install-1",
@@ -317,6 +325,11 @@ describe("anonymise", () => {
 	test("deletes the credentials and the personal rows", async () => {
 		expect(
 			await db.query.session.findMany({ where: eq(session.userId, leaverId) }),
+		).toEqual([]);
+		expect(
+			await db.query.session.findMany({
+				where: eq(session.impersonatedBy, leaverId),
+			}),
 		).toEqual([]);
 		expect(
 			await db.query.account.findMany({ where: eq(account.userId, leaverId) }),

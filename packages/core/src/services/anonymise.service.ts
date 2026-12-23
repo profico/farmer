@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { db } from "../db";
@@ -186,7 +186,12 @@ const scrubAccess = async (userId: string, oldEmail: string) => {
 				updatedAt: new Date(),
 			})
 			.where(eq(user.id, userId));
-		await tx.delete(session).where(eq(session.userId, userId));
+		// Also the sessions that this person opened as somebody else.
+		await tx
+			.delete(session)
+			.where(
+				or(eq(session.userId, userId), eq(session.impersonatedBy, userId)),
+			);
 		await tx.delete(account).where(eq(account.userId, userId));
 		await tx
 			.delete(oauthAccessToken)
