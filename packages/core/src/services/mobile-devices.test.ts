@@ -19,7 +19,10 @@ import { session, user } from "../db/schema/auth";
 import { mobileDevice } from "../db/schema/mobile";
 import { type FakeRelay, startFakeRelay } from "../test/fake-relay";
 import { createTestDb, type TestDb } from "../test/harness";
-import { mobileDevicesService } from "./mobile-devices.service";
+import {
+	MAX_PHONES_PER_PERSON,
+	mobileDevicesService,
+} from "./mobile-devices.service";
 
 const ME = "user-mobile-me";
 const OTHER = "user-mobile-other";
@@ -329,5 +332,26 @@ describe("update and remove", () => {
 				{ installationId: "install-0001" },
 			),
 		).toEqual({ removed: false });
+	});
+});
+
+describe("the phone limit", () => {
+	test("keeps the newest phones of a person", async () => {
+		const sessionToken = await addSession("s1", ME);
+		const ids = Array.from(
+			{ length: MAX_PHONES_PER_PERSON + 2 },
+			(_, i) => `install-${String(i).padStart(4, "0")}`,
+		);
+		for (const [i, installationId] of ids.entries()) {
+			const relayId = `relay-${String(i).padStart(16, "0")}`;
+			relay.registerDevice(relayId, secretOf(relayId));
+			await mobileDevicesService.register(
+				{ userId: ME },
+				input({ installationId, relayId }),
+				{ sessionToken },
+			);
+		}
+		const kept = (await rowsOf(ME)).map((row) => row.installationId).sort();
+		expect(kept).toEqual(ids.slice(-MAX_PHONES_PER_PERSON));
 	});
 });

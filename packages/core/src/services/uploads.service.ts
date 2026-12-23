@@ -1,4 +1,8 @@
-import { ObjectStoreFullError, objectStore } from "../lib/storage";
+import {
+	type ObjectStore,
+	ObjectStoreFullError,
+	objectStore,
+} from "../lib/storage";
 import {
 	contentTypeOf,
 	MAX_UPLOAD_BYTES,
@@ -21,6 +25,21 @@ export class UploadRejectedError extends UserFacingError {
 		this.name = "UploadRejectedError";
 	}
 }
+
+export const MAX_STORED_UPLOADS = 1000;
+
+// shortcut: lists the whole prefix on each upload and takes no lock, so the
+// limit is approximate. Count in the database if it must be exact.
+const assertUploadRoom = async (store: ObjectStore, organizationId: string) => {
+	let stored = 0;
+	for await (const _ of store.list(`orgs/${organizationId}/`)) {
+		if (++stored >= MAX_STORED_UPLOADS) {
+			throw new UploadRejectedError(
+				"This workspace has too many uploaded images.",
+			);
+		}
+	}
+};
 
 export const uploadsService = {
 	/**
@@ -65,6 +84,8 @@ export const uploadsService = {
 				"Upload a PNG, JPEG, GIF, WebP or SVG image.",
 			);
 		}
+
+		await assertUploadRoom(store, ctx.organizationId);
 
 		const key = uploadKey(
 			ctx.organizationId,

@@ -22,7 +22,11 @@ import { createTestDb, present, type TestDb } from "../test/harness";
 import { AccessError } from "./access.service";
 import { organizationService } from "./organization.service";
 import type { Ctx } from "./types";
-import { UploadRejectedError, uploadsService } from "./uploads.service";
+import {
+	MAX_STORED_UPLOADS,
+	UploadRejectedError,
+	uploadsService,
+} from "./uploads.service";
 
 const ORG_A = "up-a";
 const ORG_B = "up-b";
@@ -196,5 +200,29 @@ describe("saving an upload", () => {
 		await expect(
 			organizationService.updateSettings(ctx(ADMIN), { logo: url }),
 		).rejects.toThrow(UploadRejectedError);
+	});
+});
+
+describe("the upload limit", () => {
+	test("refuses an upload to a full workspace", async () => {
+		setObjectStoreForTests({
+			...memoryStore,
+			list: async function* (prefix) {
+				expect(prefix).toBe(`orgs/${ORG_A}/`);
+				for (let i = 0; i < MAX_STORED_UPLOADS; i++) {
+					yield { key: `${prefix}${i}`, lastModified: new Date() };
+				}
+			},
+		});
+		try {
+			await expect(
+				uploadsService.uploadImage(ctx(ADMIN), {
+					purpose: "org-logo",
+					bytes: PNG,
+				}),
+			).rejects.toThrow(/too many/);
+		} finally {
+			setObjectStoreForTests(memoryStore);
+		}
 	});
 });

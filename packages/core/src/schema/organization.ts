@@ -49,11 +49,7 @@ export const updateOrganizationSettingsInput = z.object({
 	// The org's own logo, shown in the app chrome in place of the Profico
 	// fallback: a URL somebody pasted, or the path of an uploaded image. An
 	// empty string clears it (→ null).
-	logo: httpUrlSchema
-		.max(2048)
-		.or(uploadedFilePath)
-		.or(z.literal(""))
-		.nullish(),
+	logo: httpUrlSchema.or(uploadedFilePath).or(z.literal("")).nullish(),
 });
 export type UpdateOrganizationSettingsInput = z.infer<
 	typeof updateOrganizationSettingsInput

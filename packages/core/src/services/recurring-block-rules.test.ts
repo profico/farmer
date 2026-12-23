@@ -44,7 +44,10 @@ import {
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { AccessError } from "./access.service";
 import { holidaysService } from "./holidays.service";
-import { recurringBlockRulesService } from "./recurring-block-rules.service";
+import {
+	MAX_RULES_PER_PERSON,
+	recurringBlockRulesService,
+} from "./recurring-block-rules.service";
 import { tasksService } from "./tasks.service";
 import type { Ctx } from "./types";
 
@@ -968,5 +971,25 @@ describe("listing a member's rules", () => {
 			"the listed project",
 		);
 		expect(Object.keys(listed).sort()).toEqual(["code", "id", "name"]);
+	});
+});
+
+describe("the rule limit", () => {
+	test("refuses a rule past the limit, inactive ones counted", async () => {
+		await db.insert(recurringBlockRule).values(
+			Array.from({ length: MAX_RULES_PER_PERSON }, () => ({
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				taskId: devTaskId,
+				daysOfWeek: WEEKDAYS,
+				description: "",
+				durationSeconds: 1800,
+				active: false,
+			})),
+		);
+		await expect(breakRuleFrom()).rejects.toThrow(/at most 100/);
+		await expect(recurringBlockRulesService.enableBreak(ctx)).rejects.toThrow(
+			/at most 100/,
+		);
 	});
 });

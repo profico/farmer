@@ -55,7 +55,7 @@ const ruleWeekdays = z
 export const createRecurringBlockRuleInput = z.object({
 	taskId: z.uuid(),
 	projectId: z.uuid().optional(),
-	description: z.string().optional(),
+	description: z.string().max(10_000).optional(),
 	daysOfWeek: ruleWeekdays,
 	duration: ruleDuration,
 	effectiveFrom: dayKeySchema.optional(),
@@ -73,7 +73,7 @@ export const updateRecurringBlockRuleInput = z.object({
 	// a project to a rule but never detach one, and the break block — which has no
 	// project by design — would be a one-way door.
 	projectId: z.uuid().nullable().optional(),
-	description: z.string().optional(),
+	description: z.string().max(10_000).optional(),
 	daysOfWeek: ruleWeekdays.optional(),
 	duration: ruleDuration.optional(),
 	effectiveFrom: dayKeySchema.optional(),

@@ -1327,3 +1327,33 @@ describe("connecting an installation", () => {
 		expect(await connected()).toEqual([]);
 	});
 });
+
+describe("attachCommits over many commits", () => {
+	test("reads each commit once, a few at a time", async () => {
+		let running = 0;
+		let peak = 0;
+		setGithubClientForTests({
+			getInstallationToken: async () => "installation-token",
+			getCommit: async (_token, _owner, _repo, sha) => {
+				fetched.push(sha);
+				peak = Math.max(peak, ++running);
+				await Bun.sleep(1);
+				running--;
+				return fakeCommit(sha);
+			},
+			listInstallationRepos: async () => [],
+		});
+		const shas = Array.from({ length: 20 }, (_, i) =>
+			i.toString(16).padStart(7, "0"),
+		);
+		await githubService.attachCommits(memberCtx(), {
+			timeEntryId: entryId,
+			commits: [...shas, ...shas].map((sha) => ({
+				projectGithubRepoId: ownRepoId,
+				sha,
+			})),
+		});
+		expect(fetched.sort()).toEqual(shas);
+		expect(peak).toBeLessThanOrEqual(4);
+	});
+});

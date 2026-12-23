@@ -47,10 +47,11 @@ import {
 	pullRequestReviewTombstone,
 	syncedMeetingTombstone,
 } from "../db/schema/settings";
+import { applyDayAssemblyInput } from "../schema/day-assembly";
 import { emptyCalendar, fakeCalendar } from "../test/calendar";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { findTool } from "./assistant-tools";
-import { dayAssemblyService } from "./day-assembly.service";
+import { capEvidence, dayAssemblyService } from "./day-assembly.service";
 import {
 	pullRequestActivityRow,
 	setGithubClientForTests,
@@ -1092,5 +1093,37 @@ describe("which sources the assembler could read", () => {
 		const assembly = await dayAssemblyService.suggest(ctx, { date: MONDAY });
 
 		expect(assembly.sources.calendar).toBe("unavailable");
+	});
+});
+
+describe("capEvidence", () => {
+	test("leaves a proposal that apply accepts", () => {
+		const id = "3f0c6a52-9c1d-4a6e-8a2f-1d2b7c9e4a10";
+		const suggestion = {
+			commits: Array.from({ length: 150 }, () => ({
+				projectGithubRepoId: id,
+				sha: "abcdef0",
+				message: "",
+				repoFullName: "",
+			})),
+			pullRequests: Array.from({ length: 60 }, (_, i) => ({
+				projectGithubRepoId: id,
+				number: i + 1,
+				title: "",
+				url: "",
+				repoFullName: "",
+				kinds: [],
+			})),
+		};
+		const capped = capEvidence([suggestion, suggestion, suggestion]);
+		const parsed = applyDayAssemblyInput.safeParse({
+			date: "2026-09-01",
+			entries: capped.map((s) => ({
+				taskId: id,
+				commits: s.commits,
+				pullRequests: s.pullRequests,
+			})),
+		});
+		expect(parsed.success).toBe(true);
 	});
 });

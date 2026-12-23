@@ -8,7 +8,7 @@
 // job. They previously carried four copies of this, one of which looked the
 // day up differently from the other three.
 
-import { snapToQuarterHour, weekdayInTz } from "./time";
+import { MAX_DAY_SECONDS, snapToQuarterHour, weekdayInTz } from "./time";
 
 export type WorkingHoursDay = {
 	dayOfWeek: number;
@@ -53,10 +53,10 @@ const timeToMinutes = (time: string): number => {
 /** Expected working seconds for a day row — 0 if disabled or times are unset. */
 export const dayDurationSeconds = (day: WorkingHoursDay): number => {
 	if (!day.enabled || !day.startTime || !day.endTime) return 0;
-	return Math.max(
-		0,
-		(timeToMinutes(day.endTime) - timeToMinutes(day.startTime)) * 60,
-	);
+	const seconds =
+		(timeToMinutes(day.endTime) - timeToMinutes(day.startTime)) * 60;
+	// A row stored before times were checked can span more than a day.
+	return Math.min(MAX_DAY_SECONDS, Math.max(0, seconds));
 };
 
 /** The row for a weekday, looked up BY `dayOfWeek` rather than by array index.

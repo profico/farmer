@@ -9,6 +9,8 @@ import { httpUrlSchema } from "./http-url";
  *  measured hour reaches a timesheet as 2:12. */
 export const QUARTER_HOUR_SECONDS = 900;
 
+export const calendarEventIdSchema = z.string().max(2048);
+
 const duration = z
 	.number()
 	.int()
@@ -33,7 +35,7 @@ const entryBody = {
 	overtime: z.boolean().default(false),
 	fillsDay: z.boolean().default(false),
 	meetingUrl: httpUrlSchema.optional(),
-	calendarEventId: z.string().optional(),
+	calendarEventId: calendarEventIdSchema.optional(),
 };
 
 // The mandatory description is not checked here: whether an entry needs one

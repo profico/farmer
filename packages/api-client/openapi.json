@@ -20170,10 +20170,12 @@
 					},
 					"meetingUrl": {
 						"type": "string",
+						"maxLength": 2048,
 						"format": "uri"
 					},
 					"calendarEventId": {
-						"type": "string"
+						"type": "string",
+						"maxLength": 2048
 					}
 				},
 				"required": [
@@ -20217,10 +20219,12 @@
 					},
 					"meetingUrl": {
 						"type": "string",
+						"maxLength": 2048,
 						"format": "uri"
 					},
 					"calendarEventId": {
-						"type": "string"
+						"type": "string",
+						"maxLength": 2048
 					}
 				},
 				"description": "Any subset of the entry's fields. Each one replaces the stored value; `null` clears an optional field."
@@ -20477,11 +20481,11 @@
 					},
 					"startTime": {
 						"type": "string",
-						"pattern": "^\\d{2}:\\d{2}$"
+						"pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
 					},
 					"endTime": {
 						"type": "string",
-						"pattern": "^\\d{2}:\\d{2}$"
+						"pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$"
 					}
 				},
 				"required": [
@@ -20503,7 +20507,8 @@
 						"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
 					},
 					"description": {
-						"type": "string"
+						"type": "string",
+						"maxLength": 10000
 					},
 					"daysOfWeek": {
 						"minItems": 1,
@@ -20554,7 +20559,8 @@
 						]
 					},
 					"description": {
-						"type": "string"
+						"type": "string",
+						"maxLength": 10000
 					},
 					"daysOfWeek": {
 						"minItems": 1,
@@ -21694,7 +21700,8 @@
 									"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
 								},
 								"description": {
-									"type": "string"
+									"type": "string",
+									"maxLength": 10000
 								},
 								"durationSeconds": {
 									"type": "integer",
@@ -21709,12 +21716,15 @@
 								},
 								"meetingUrl": {
 									"type": "string",
+									"maxLength": 2048,
 									"format": "uri"
 								},
 								"calendarEventId": {
-									"type": "string"
+									"type": "string",
+									"maxLength": 2048
 								},
 								"commits": {
+									"maxItems": 200,
 									"type": "array",
 									"items": {
 										"type": "object",
@@ -21774,6 +21784,7 @@
 				"properties": {
 					"commits": {
 						"minItems": 1,
+						"maxItems": 200,
 						"type": "array",
 						"items": {
 							"type": "object",

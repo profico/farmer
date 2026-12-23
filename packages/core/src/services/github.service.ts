@@ -36,6 +36,7 @@ import {
 	type DisconnectInstallationInput,
 	commitSha,
 	type LinkProjectRepoInput,
+	MAX_ATTACH_COMMITS,
 	type SuggestCommitsInput,
 	type SuggestPullRequestsInput,
 } from "../schema/github";
@@ -1314,9 +1315,13 @@ export const githubService = {
 			},
 		);
 
-		return perRepo
-			.flat()
-			.sort((a, b) => b.committedAt.getTime() - a.committedAt.getTime());
+		return (
+			perRepo
+				.flat()
+				.sort((a, b) => b.committedAt.getTime() - a.committedAt.getTime())
+				// The newest ones: the dialog attaches all it picks in one call.
+				.slice(0, MAX_ATTACH_COMMITS)
+		);
 	},
 
 	// Cross-repo commit scan for the "sync commits as work time" engine
@@ -1518,8 +1523,18 @@ export const githubService = {
 			),
 		);
 
-		const fetched = await Promise.all(
-			input.commits.map(async (commit) => {
+		const commits = [
+			...new Map(
+				input.commits.map((c) => [
+					`${c.projectGithubRepoId}:${c.sha.toLowerCase()}`,
+					c,
+				]),
+			).values(),
+		];
+		const fetched = await mapBounded(
+			commits,
+			REPO_SCAN_CONCURRENCY,
+			async (commit) => {
 				const repo = repoById.get(commit.projectGithubRepoId);
 				if (!repo || !repo.installationId) return null;
 				const instToken = tokenByInstallation.get(repo.installationId);
@@ -1532,7 +1547,7 @@ export const githubService = {
 				);
 				if (!fresh) return null;
 				return { repo, fresh };
-			}),
+			},
 		);
 
 		const rows = fetched

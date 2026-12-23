@@ -1,4 +1,4 @@
-import { and, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 
 import { db } from "../db";
 import { session } from "../db/schema/auth";
@@ -50,6 +50,8 @@ const viewOf = (row: typeof mobileDevice.$inferSelect): MobileDeviceView => ({
 	createdAt: row.createdAt,
 	updatedAt: row.updatedAt,
 });
+
+export const MAX_PHONES_PER_PERSON = 10;
 
 const NOT_A_SESSION =
 	"Register a phone from the app's own sign-in, not with an API token.";
@@ -108,6 +110,9 @@ export const mobileDevicesService = {
 	 * token, is refused. An installation that registers again (a new relay id
 	 * after the relay forgot the phone, a new key, a new sign-in) replaces its
 	 * row in full, the session included.
+	 *
+	 * A person keeps `MAX_PHONES_PER_PERSON` phones. The ones updated
+	 * longest ago are deleted.
 	 *
 	 * One phone has one relay id. A row of any other person or installation
 	 * with the same relay id is deleted, so a phone that changed hands does not
@@ -176,6 +181,18 @@ export const mobileDevicesService = {
 					set: { ...fields, updatedAt: now },
 				})
 				.returning();
+			const others = tx
+				.select({ id: mobileDevice.id })
+				.from(mobileDevice)
+				.where(
+					and(
+						eq(mobileDevice.userId, ctx.userId),
+						ne(mobileDevice.installationId, input.installationId),
+					),
+				)
+				.orderBy(desc(mobileDevice.updatedAt))
+				.offset(MAX_PHONES_PER_PERSON - 1);
+			await tx.delete(mobileDevice).where(inArray(mobileDevice.id, others));
 			return saved;
 		});
 		if (!row) throw new Error("Failed to register the phone");
