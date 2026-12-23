@@ -94,24 +94,38 @@ describe("the installer", () => {
 	});
 });
 
+const installedRuntime = (fetch: Runtime["fetch"]): Runtime => ({
+	...systemRuntime(),
+	env: {},
+	paths: configPaths({ XDG_CONFIG_HOME: "/nonexistent" }, "linux", "/home/a"),
+	platform: "linux",
+	executable: "/opt/farmer",
+	fetch,
+});
+
+test("update reports a redirect of the script and runs nothing", async () => {
+	const runtime = installedRuntime(async (_url, init) => {
+		expect(init.redirect).toBe("manual");
+		return new Response(null, {
+			status: 302,
+			headers: { location: "http://farmer.test/cli/install.sh" },
+		});
+	});
+	runtime.spawn = async () => {
+		throw new Error("spawned");
+	};
+	await expect(update.run([ORIGIN], runtime)).rejects.toThrow(
+		"It redirects to http://farmer.test/cli/install.sh.",
+	);
+});
+
 describe("update over plain http", () => {
 	test("fetches nothing without a terminal to confirm", async () => {
 		const fetched: string[] = [];
-		const runtime: Runtime = {
-			...systemRuntime(),
-			env: {},
-			paths: configPaths(
-				{ XDG_CONFIG_HOME: "/nonexistent" },
-				"linux",
-				"/home/a",
-			),
-			platform: "linux",
-			executable: "/opt/farmer",
-			fetch: async (url) => {
-				fetched.push(url);
-				return new Response("");
-			},
-		};
+		const runtime = installedRuntime(async (url) => {
+			fetched.push(url);
+			return new Response("");
+		});
 		// Run from a terminal, the command would prompt and wait.
 		const { isTTY } = process.stdin;
 		process.stdin.isTTY = false;

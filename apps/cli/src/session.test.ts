@@ -118,6 +118,8 @@ describe("FARMER_TOKEN", () => {
 			[],
 		);
 		await expect(connect(runtime, out())).rejects.toThrow("FARMER_URL");
+		runtime.env.FARMER_URL = "";
+		await expect(connect(runtime, out())).rejects.toThrow("FARMER_URL");
 	});
 
 	test("a refused token names FARMER_TOKEN and keeps the stored login", async () => {
