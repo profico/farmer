@@ -291,7 +291,8 @@ function CreateApiTokenDialog() {
 							</code>
 							<p className="text-sm text-muted-foreground">
 								The CLI reads it from{" "}
-								<code className="font-mono">FARMER_TOKEN</code>. The{" "}
+								<code className="font-mono">FARMER_TOKEN</code> and needs{" "}
+								<code className="font-mono">FARMER_URL</code>. The{" "}
 								<a
 									href="/api-docs"
 									target="_blank"
