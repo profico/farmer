@@ -1,12 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "../db";
-import { member } from "../db/schema/auth";
+import { invitation, member, user } from "../db/schema/auth";
 import type { InviteMemberInput, SetMemberRoleInput } from "../schema/members";
 import { AccessError } from "../services/access.service";
 import { requireAdmin } from "../services/context";
-import { membersService } from "../services/members.service";
-import { teamLeadsService } from "../services/team-leads.service";
+import { isOnlyActiveOwner, membersService } from "../services/members.service";
 import type { Ctx } from "../services/types";
 import { auth } from "./index";
 import { viaBetterAuth } from "./via-better-auth";
@@ -33,17 +32,42 @@ import { viaBetterAuth } from "./via-better-auth";
  * here because a REST caller has no page.
  */
 
-/** The membership row of `userId` in the caller's organization. */
-const membershipOf = async (ctx: Ctx, userId: string) => {
-	const row = await db.query.member.findFirst({
+/** The membership rows of `userId` in the caller's organization. Nothing
+ *  keeps it to one row, so each write here acts on all of them. */
+const membershipsOf = async (ctx: Ctx, userId: string) => {
+	const rows = await db.query.member.findMany({
 		where: and(
 			eq(member.organizationId, ctx.organizationId),
 			eq(member.userId, userId),
 		),
 		columns: { id: true, role: true },
 	});
-	if (!row) throw new Error("Person not found");
-	return row;
+	if (rows.length === 0) throw new Error("Person not found");
+	return rows;
+};
+
+/** An invitation still pending would let a removed person straight back in. */
+const cancelInvitationsOf = async (
+	ctx: Ctx,
+	headers: Headers,
+	userId: string,
+) => {
+	const rows = await db
+		.select({ id: invitation.id })
+		.from(invitation)
+		.innerJoin(user, sql`lower(${user.email}) = lower(${invitation.email})`)
+		.where(
+			and(
+				eq(user.id, userId),
+				eq(invitation.organizationId, ctx.organizationId),
+				eq(invitation.status, "pending"),
+			),
+		);
+	for (const { id: invitationId } of rows) {
+		await viaBetterAuth(() =>
+			auth.api.cancelInvitation({ body: { invitationId }, headers }),
+		);
+	}
 };
 
 /** The caller's session headers, or a function that makes them (and can
@@ -123,54 +147,49 @@ export const memberAdmin = {
 		if (input.userId === ctx.userId) {
 			throw new AccessError("You cannot change your own role");
 		}
-		const target = await membershipOf(ctx, input.userId);
-		if (target.role === "owner") {
+		const targets = await membershipsOf(ctx, input.userId);
+		if (targets.some((target) => target.role === "owner")) {
 			throw new AccessError("You cannot change the owner's role");
 		}
 		const headers = await headersOf(sessionHeaders);
-		await viaBetterAuth(() =>
-			auth.api.updateMemberRole({
-				body: {
-					memberId: target.id,
-					role: input.role,
-					organizationId: ctx.organizationId,
-				},
-				headers,
-			}),
-		);
+		for (const target of targets) {
+			await viaBetterAuth(() =>
+				auth.api.updateMemberRole({
+					body: {
+						memberId: target.id,
+						role: input.role,
+						organizationId: ctx.organizationId,
+					},
+					headers,
+				}),
+			);
+		}
 	},
 
-	/** Removes the membership, then the person's rows on every team lead
-	 *  list. A stale list row let a person who came back reappear on a list,
-	 *  or a lead regain their old people. */
+	/** Removes the membership and the pending invitations to that address,
+	 *  then what must not outlive them (`releaseRemoved`). */
 	remove: async (ctx: Ctx, sessionHeaders: SessionHeaders, userId: string) => {
 		await requireAdmin(ctx);
 		if (userId === ctx.userId) {
 			throw new AccessError("You cannot remove yourself");
 		}
-		const target = await membershipOf(ctx, userId);
-		if (target.role === "owner") {
-			const owners = await db.query.member.findMany({
-				where: and(
-					eq(member.organizationId, ctx.organizationId),
-					eq(member.role, "owner"),
-				),
-				columns: { id: true },
-			});
-			if (owners.length <= 1) {
-				throw new AccessError("You cannot remove the only owner");
-			}
+		const targets = await membershipsOf(ctx, userId);
+		if (await isOnlyActiveOwner(ctx, userId)) {
+			throw new AccessError("You cannot remove the only owner");
 		}
 		const headers = await headersOf(sessionHeaders);
-		await viaBetterAuth(() =>
-			auth.api.removeMember({
-				body: {
-					memberIdOrEmail: target.id,
-					organizationId: ctx.organizationId,
-				},
-				headers,
-			}),
-		);
-		await teamLeadsService.removeFromAllLists(ctx, userId);
+		for (const target of targets) {
+			await viaBetterAuth(() =>
+				auth.api.removeMember({
+					body: {
+						memberIdOrEmail: target.id,
+						organizationId: ctx.organizationId,
+					},
+					headers,
+				}),
+			);
+		}
+		await cancelInvitationsOf(ctx, headers, userId);
+		await membersService.releaseRemoved(ctx, userId);
 	},
 };

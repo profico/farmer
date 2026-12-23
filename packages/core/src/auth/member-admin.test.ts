@@ -7,13 +7,15 @@
 // browser hold on the server.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { auditEvent } from "../db/schema/audit";
 import { invitation, member, organization, user } from "../db/schema/auth";
-import { teamLeadPerson } from "../db/schema/people";
+import { client, project, projectMember } from "../db/schema/domain";
+import { memberProfile, teamLeadPerson } from "../db/schema/people";
 import { UserFacingError } from "../lib/user-facing-error";
 import { AccessError } from "../services/access.service";
 import type { Ctx } from "../services/types";
@@ -304,6 +306,88 @@ describe("memberAdmin", () => {
 			.from(teamLeadPerson)
 			.where(eq(teamLeadPerson.personUserId, CAROL));
 		expect(lists).toHaveLength(0);
+	});
+
+	test("a removal takes every row, invitation and project role", async () => {
+		const DAN = "u-ma-dan";
+		const now = new Date();
+		const email = `${DAN}@example.com`;
+		await db.insert(user).values({
+			id: DAN,
+			name: DAN,
+			email,
+			createdAt: now,
+			updatedAt: now,
+		});
+		await db.insert(member).values(
+			["a", "b"].map((n) => ({
+				id: `m-${DAN}-${n}`,
+				organizationId: orgId,
+				userId: DAN,
+				role: "member",
+				createdAt: now,
+			})),
+		);
+		await db.insert(invitation).values({
+			id: "i-ma-dan",
+			organizationId: orgId,
+			email,
+			role: "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 86_400_000),
+			inviterId: ownerId,
+			createdAt: now,
+		});
+		await db
+			.insert(memberProfile)
+			.values({ organizationId: orgId, userId: DAN, archivedAt: now });
+		const clientId = randomUUID();
+		const projectId = randomUUID();
+		await db.insert(client).values({
+			id: clientId,
+			organizationId: orgId,
+			name: "Client One",
+		});
+		await db.insert(project).values({
+			id: projectId,
+			organizationId: orgId,
+			clientId,
+			name: "Project A",
+			type: "internal",
+		});
+		await db.insert(projectMember).values({
+			organizationId: orgId,
+			projectId,
+			userId: DAN,
+			role: "pm",
+		});
+
+		await memberAdmin.setRole(ctx(ownerId), headers, {
+			userId: DAN,
+			role: "admin",
+		});
+		const roles = await db.query.member.findMany({
+			where: eq(member.userId, DAN),
+		});
+		expect(roles.map((r) => r.role)).toEqual(["admin", "admin"]);
+
+		await memberAdmin.remove(ctx(ownerId), headers, DAN);
+
+		expect(await roleOf(DAN)).toBeNull();
+		const invited = await db.query.invitation.findFirst({
+			where: eq(invitation.id, "i-ma-dan"),
+		});
+		expect(invited?.status).toBe("canceled");
+		const [assignment] = await db
+			.select()
+			.from(projectMember)
+			.where(eq(projectMember.userId, DAN));
+		expect(assignment?.active).toBe(false);
+		const [profile] = await db
+			.select()
+			.from(memberProfile)
+			.where(eq(memberProfile.userId, DAN));
+		expect(profile?.archivedAt).toBeNull();
 	});
 
 	test("nobody removes themselves or the only owner", async () => {

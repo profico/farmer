@@ -139,6 +139,8 @@ const SERVICES = {
 				archiveForAnonymise: { via: "archiveMember" },
 			},
 			exempt: {
+				releaseRemoved:
+					"a side effect of removing a member, which is recorded as member.removed",
 				recordInvitationEmail:
 					"delivery state of an invitation; the invitation itself is recorded by the better-auth hook",
 			},

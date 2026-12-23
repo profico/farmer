@@ -26,3 +26,5 @@ A Member sees strictly their own entries and gets every report scoped to themsel
 `server/auth.ts`'s `getMyAccess` flattens this for the client to gate UI with. It is **not** authorization — every service re-resolves `Access` server-side and asserts.
 
 Two gates that read as one and are not: `assertTaskAvailable` (guards.ts) asks whether a TASK may be used on a project; `assertCanTrackOn` asks whether this PERSON may write there. Anything that creates time entries needs both. `recurringBlockRulesService` runs both at create **and on every materializing pass** (plus project status and task archival), because a rule outlives the assignment, project and task that made it valid; a rule that no longer applies is skipped, not deleted.
+
+**A removal releases what hangs on the membership.** `memberAdmin.remove` acts on every member row of the person, cancels their pending invitations, then runs `membersService.releaseRemoved`: team lead lists, project assignments (set inactive), a running timer and the archive mark. A new invitation therefore starts a plain membership.
