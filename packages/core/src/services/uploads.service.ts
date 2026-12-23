@@ -28,8 +28,8 @@ export class UploadRejectedError extends UserFacingError {
 
 export const MAX_STORED_UPLOADS = 1000;
 
-// shortcut: lists the whole prefix on each upload, and parallel uploads can pass
-// the limit by a few. Count in the database if either starts to matter.
+// shortcut: lists the whole prefix on each upload and takes no lock, so the
+// limit is approximate. Count in the database if it must be exact.
 const assertUploadRoom = async (store: ObjectStore, organizationId: string) => {
 	let stored = 0;
 	for await (const _ of store.list(`orgs/${organizationId}/`)) {
