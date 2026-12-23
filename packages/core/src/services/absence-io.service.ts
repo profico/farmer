@@ -953,12 +953,20 @@ export const absenceIoService = {
 		return { connected: Boolean(row), manualMode: row?.manualMode ?? null };
 	},
 
-	/** The organizations the scheduler job runs for. */
+	/** The organizations the scheduler job runs for, the longest waiting first. */
 	connectedOrganizationIds: async (): Promise<string[]> => {
 		const rows = await db
 			.select({ id: absenceIoConnection.organizationId })
-			.from(absenceIoConnection);
+			.from(absenceIoConnection)
+			.orderBy(sql`${absenceIoConnection.lastRunAt} asc nulls first`);
 		return rows.map((row) => row.id);
+	},
+
+	/** Stamp a pass that the job stopped waiting for, so it goes to the back of
+	 *  the queue and the settings card says why. */
+	recordTimeout: async (ctx: Ctx): Promise<void> => {
+		const row = await readConnection(ctx);
+		if (row) await recordFailure(ctx, row, "The sync took too long.");
 	},
 
 	/** The absence.io holiday set the last pass cached. `fetched` is false until

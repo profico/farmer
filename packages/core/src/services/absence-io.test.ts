@@ -651,6 +651,28 @@ describe("the mass-removal guards", () => {
 		expect([first.ok, second.ok]).toEqual([true, true]);
 		expect(await rows()).toHaveLength(3);
 	});
+
+	// The job stops waiting for a slow pass, which can then write after a later one.
+	test("the next pass corrects what a late pass wrote from old data", async () => {
+		remote.absences = [absence("a1", "ref-admin", TWO_WEEKS.slice(0, 3))];
+		const read = Promise.withResolvers<void>();
+		const release = Promise.withResolvers<void>();
+		remote.beforeCommit = async () => {
+			remote.beforeCommit = null;
+			read.resolve();
+			await release.promise;
+		};
+		const late = absenceIoService.syncOrganization(ctx, { now: NOW });
+		await read.promise;
+		remote.absences = [];
+		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		release.resolve();
+		await late;
+		expect(await rows()).toHaveLength(3);
+
+		await absenceIoService.syncOrganization(ctx, { now: NOW });
+		expect(await rows()).toHaveLength(0);
+	});
 });
 
 describe("the preview", () => {
