@@ -20,7 +20,13 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
-import { client, project, task, timeEntry } from "../db/schema/domain";
+import {
+	client,
+	project,
+	projectMember,
+	task,
+	timeEntry,
+} from "../db/schema/domain";
 import { createTestDb, present, type TestDb } from "../test/harness";
 import { DayCapacityError, timeEntriesService } from "./time-entries.service";
 import type { Ctx } from "./types";
@@ -123,6 +129,9 @@ beforeAll(async () => {
 		})
 		.returning();
 	projectId = present(p, "project").id;
+	await db
+		.insert(projectMember)
+		.values({ organizationId: ORG_ID, projectId, userId: USER_ID });
 
 	const [dev] = await db
 		.insert(task)
@@ -262,5 +271,77 @@ describe("the day's fill block follows", () => {
 			}),
 		).rejects.toThrow("comes from the day's remaining hours");
 		expect((await reread(block.id)).durationSeconds).toBe(WORKDAY_SECONDS);
+	});
+});
+
+describe("a project that takes no more hours", () => {
+	const archived = async (run: () => Promise<void>) => {
+		const set = (status: "active" | "archived") =>
+			db.update(project).set({ status }).where(eq(project.id, projectId));
+		await set("archived");
+		try {
+			await run();
+		} finally {
+			await set("active");
+		}
+	};
+
+	test("an archived one can lose hours, and gains none", () =>
+		archived(async () => {
+			const entry = await addEntry({ durationSeconds: 2 * HOUR });
+			const length = (durationSeconds: number) =>
+				timeEntriesService.updateDuration(ctx(), {
+					timeEntryId: entry.id,
+					durationSeconds,
+				});
+			const cell = (durationSeconds: number) =>
+				timeEntriesService.setWeekCell(ctx(), {
+					projectId,
+					taskId: devTaskId,
+					date: DAY,
+					durationSeconds,
+				});
+
+			await expect(length(3 * HOUR)).rejects.toThrow("archived");
+			await expect(cell(3 * HOUR)).rejects.toThrow("archived");
+			await expect(
+				timeEntriesService.create(ctx(), {
+					projectId,
+					taskId: devTaskId,
+					date: DAY,
+					description: "Work",
+					durationSeconds: HOUR,
+					overtime: false,
+					fillsDay: false,
+				}),
+			).rejects.toThrow("archived");
+			expect(
+				await timeEntriesService.copyDay(ctx(), {
+					fromDate: DAY,
+					toDate: "2026-08-11",
+				}),
+			).toEqual({ copied: 0, skipped: 1 });
+
+			await length(HOUR);
+			expect((await reread(entry.id)).durationSeconds).toBe(HOUR);
+		}));
+
+	test("after the person is taken off it, the length is closed to them", async () => {
+		const entry = await addEntry({ durationSeconds: HOUR });
+		const set = (active: boolean) =>
+			db
+				.update(projectMember)
+				.set({ active })
+				.where(eq(projectMember.userId, USER_ID));
+		await set(false);
+
+		await expect(
+			timeEntriesService.updateDuration(ctx(), {
+				timeEntryId: entry.id,
+				durationSeconds: 2 * HOUR,
+			}),
+		).rejects.toThrow("You are not assigned to this project");
+
+		await set(true);
 	});
 });
