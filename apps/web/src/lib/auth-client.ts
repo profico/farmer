@@ -28,6 +28,7 @@ export const authClient = createAuthClient({
 					additionalFields: {
 						timezone: { type: "string", required: true },
 						country: { type: "string", required: true },
+						weekStartsOn: { type: "number", required: true },
 					},
 				},
 			},
