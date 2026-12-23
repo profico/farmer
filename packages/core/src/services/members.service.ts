@@ -287,8 +287,8 @@ export const membersService = {
 	},
 
 	/** The user id behind a membership row id, before the row disappears.
-	 *  `team_lead_person` is keyed on user id. Not by address: a lookup on
-	 *  `user.email` would tell an imported address from an account. */
+	 *  `team_lead_person` is keyed on user id. By row id only: an imported
+	 *  person's `user.email` is not the address the org sees. */
 	resolveUserId: async (ctx: Ctx, memberId: string): Promise<string | null> => {
 		const row = await db.query.member.findFirst({
 			where: and(
