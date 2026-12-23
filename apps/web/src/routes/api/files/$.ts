@@ -40,6 +40,10 @@ export const Route = createFileRoute("/api/files/$")({
 					"content-security-policy":
 						"default-src 'none'; style-src 'unsafe-inline'; sandbox",
 				});
+				// An <img> ignores this, and a direct visit downloads the drawing.
+				if (contentType === "image/svg+xml") {
+					headers.set("content-disposition", "attachment");
+				}
 				if (object.size !== null) {
 					headers.set("content-length", String(object.size));
 				}
