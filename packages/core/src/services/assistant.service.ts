@@ -52,6 +52,7 @@ import type {
 	UpdateAssistantSettingsInput,
 } from "../schema";
 import { reportGeneration, reportSpan } from "./ai-telemetry";
+import { argumentTable } from "./assistant-card";
 import {
 	type ApprovalPreview,
 	type AssistantTool,
@@ -1286,18 +1287,22 @@ const describeCall = async (ctx: Ctx, call: AssistantToolCall) => {
 	}
 };
 
-/** The card's table, for a batch write. Same best-effort contract as
- *  `describeCall`: this runs on the way to asking, so a failure costs the rows
- *  and leaves the summary line, never the ability to answer. */
+/** The card's table: the rows of a batch write, or else every argument of the
+ *  call. Same best-effort contract as `describeCall`: this runs on the way to
+ *  asking, so a failure costs the rows and leaves the summary line, never the
+ *  ability to answer. */
 const previewCall = async (
 	ctx: Ctx,
 	call: AssistantToolCall,
-): Promise<ApprovalPreview | null> => {
+): Promise<(ApprovalPreview & { selectable: boolean }) | null> => {
 	const tool = findTool(call.name);
-	if (!tool?.preview) return null;
-	if (!(await isOffered(ctx, tool))) return null;
+	if (!tool || !(await isOffered(ctx, tool))) return null;
 	try {
-		return await tool.preview(ctx, JSON.parse(call.arguments || "{}"));
+		const args = JSON.parse(call.arguments || "{}");
+		const batch = await tool.preview?.(ctx, args).catch(() => null);
+		if (batch) return { ...batch, selectable: Boolean(tool.withSelection) };
+		const table = await argumentTable(ctx, tool, args);
+		return table && { ...table, selectable: false };
 	} catch {
 		return null;
 	}
@@ -1730,8 +1735,13 @@ const suspendOn = async (
 	onEvent: (event: AssistantEvent) => void,
 ) => {
 	const summary = await describeCall(ctx, call);
-	const preview = await previewCall(ctx, call);
-	const selectable = Boolean(findTool(call.name)?.withSelection);
+	const stored = await previewCall(ctx, call);
+	const selectable = Boolean(stored?.selectable);
+	const preview = stored && {
+		columns: stored.columns,
+		rows: stored.rows,
+		note: stored.note,
+	};
 	await db
 		.update(assistantMessage)
 		.set({
@@ -1740,7 +1750,7 @@ const suspendOn = async (
 			// earlier call in this turn is not an answer to this one.
 			approvalDecision: null,
 			approvalSummary: summary,
-			approvalPreview: preview ? { ...preview, selectable } : null,
+			approvalPreview: stored,
 		})
 		.where(eq(assistantMessage.id, assistantId));
 	onEvent({
@@ -2010,7 +2020,7 @@ const runPendingCalls = async (
 /** The assistant rows a new message ends: a card that still waits, and the
  *  turn that may still be running. */
 const openTurnIds = (history: StoredMessage[]) => {
-	const from = history.findLastIndex((row) => row.role === "user");
+	const from = history.map((row) => row.role).lastIndexOf("user");
 	return history
 		.filter(
 			(row, index) =>
@@ -2273,6 +2283,7 @@ const resurfaceSuspended = async (
 	if (!suspended) return false;
 	const call = firstUnresolvedCall(suspended, history);
 	if (call) {
+		const preview = suspended.approvalPreview ?? (await previewCall(ctx, call));
 		onEvent({
 			type: "approval_required",
 			messageId: suspended.id,
@@ -2283,8 +2294,8 @@ const resurfaceSuspended = async (
 			// call's. Rebuilt only for a row that never stored any.
 			summary: suspended.approvalSummary ?? (await describeCall(ctx, call)),
 			arguments: call.arguments,
-			preview: suspended.approvalPreview ?? (await previewCall(ctx, call)),
-			selectable: Boolean(findTool(call.name)?.withSelection),
+			preview,
+			selectable: Boolean(preview?.selectable),
 		});
 		onEvent({ type: "done" });
 		return true;
@@ -2328,7 +2339,7 @@ const runStep = async (
 	const { conversation, signal, onEvent, questionRowId: question } = run;
 	const history = await loadHistory(conversation.id);
 	// A newer message has its own request. This turn must not answer it too.
-	if (history.findLast((row) => row.role === "user")?.id !== question) {
+	if (history.filter((row) => row.role === "user").at(-1)?.id !== question) {
 		onEvent({ type: "done" });
 		return "ended";
 	}

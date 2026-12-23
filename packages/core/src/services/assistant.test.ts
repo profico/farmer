@@ -61,6 +61,7 @@ import { at, createTestDb, present, type TestDb } from "../test/harness";
 import { type Access, AccessError, accessService } from "./access.service";
 import type { AiGeneration } from "./ai-telemetry";
 import { setAiTelemetrySink } from "./ai-telemetry";
+import { argumentTable } from "./assistant-card";
 import { findTool, toolDefinitions, toolsFor } from "./assistant-tools";
 import {
 	type AssistantEvent,
@@ -74,6 +75,7 @@ import {
 import { clientsService } from "./clients.service";
 import { hourFundService } from "./hour-fund.service";
 import { projectsService } from "./projects.service";
+import { timersService } from "./timers.service";
 import type { Ctx } from "./types";
 
 const ORG = "ai-org";
@@ -3007,7 +3009,7 @@ describe("a message sent while a turn still works", () => {
 		const chat = await startChat(ctxFor(WORKER));
 		const model = chatModel();
 		const stream = model.streamChatCompletion;
-		model.streamChatCompletion = async (opts) => {
+		model.streamChatCompletion = async () => {
 			model.streamChatCompletion = stream;
 			await collect(ctxFor(WORKER), {
 				conversationId: chat.id,
@@ -3023,6 +3025,81 @@ describe("a message sent while a turn still works", () => {
 
 		expect(await db.select().from(timeEntry)).toHaveLength(0);
 		expect(await toolRowsFor(chat.id, "call-late")).toHaveLength(0);
+	});
+});
+
+describe("what an approval card shows", () => {
+	test("a write with no rows of its own lists every value", async () => {
+		const entry = await seedOwn("old note");
+		const chat = await startChat(ctxFor(WORKER));
+		const note = `new note ${"x".repeat(200)}`;
+		script = [
+			turn({
+				toolCalls: [
+					{
+						id: "call-read",
+						name: "list_time_entries",
+						arguments: JSON.stringify({
+							from: "2026-03-03",
+							to: "2026-03-03",
+						}),
+					},
+					{
+						id: "call-note",
+						name: "update_entry_description",
+						arguments: JSON.stringify({
+							timeEntryId: entry.id,
+							description: note,
+						}),
+					},
+				],
+			}),
+		];
+		const events = await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "tidy my note",
+		});
+		const card = events.find((e) => e.type === "approval_required");
+		if (card?.type !== "approval_required") throw new Error("no card");
+
+		expect(card.selectable).toBe(false);
+		const cells = card.preview?.rows.map((row) => row.cells) ?? [];
+		expect(cells[0]?.[0]).toBe("Entry");
+		expect(cells[0]?.[1]).toContain("2026-03-03, 2.00h, Development, Product");
+		expect(cells[0]?.[1]).toContain("old note");
+		expect(cells[1]).toEqual(["Note", note]);
+	});
+
+	test("ids read as names, and an unknown one as it is", async () => {
+		const tool = present(findTool("update_project"), "update_project");
+		const missing = crypto.randomUUID();
+		const table = await argumentTable(ctxFor(ADMIN), tool, {
+			projectId,
+			hourlyPrice: 5,
+			clientId: missing,
+		});
+		const cells = table?.rows.map((row) => row.cells) ?? [];
+
+		expect(cells).toContainEqual(["Project", "Product"]);
+		expect(cells).toContainEqual(["Hourly price", "5"]);
+	});
+
+	test("stop_timer with no arguments shows what it will log", async () => {
+		await timersService.start(ctxFor(WORKER), {
+			taskId: devTaskId,
+			projectId,
+			description: "pairing",
+			headStartSeconds: 3600,
+		});
+		const tool = present(findTool("stop_timer"), "stop_timer");
+		const table = await argumentTable(ctxFor(WORKER), tool, {});
+		await timersService.discard(ctxFor(WORKER));
+		const cells = table?.rows.map((row) => row.cells) ?? [];
+
+		expect(cells).toContainEqual(["Hours", "1.00h"]);
+		expect(cells).toContainEqual(["Project", "Product"]);
+		expect(cells).toContainEqual(["Task", "Development"]);
+		expect(cells).toContainEqual(["Note", "pairing"]);
 	});
 });
 

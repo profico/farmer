@@ -314,7 +314,7 @@ export type AssistantTool = {
  *  The argument comes off an unvalidated tool-call payload, so it is PARSED
  *  here rather than hand-narrowed: a card is shown before the tool's own schema
  *  has run, and "?" is the honest rendering of an argument the model got wrong. */
-const hours = (seconds: JsonValue | undefined) => {
+export const hours = (seconds: JsonValue | undefined) => {
 	const parsed = z.number().safeParse(seconds);
 	return parsed.success ? `${(parsed.data / 3600).toFixed(2)}h` : "?";
 };
@@ -376,7 +376,7 @@ const WEEKDAY_NAMES = [
 
 /** `daysOfWeek` (0 = Sunday) as day names, or "?" for an argument the model
  *  got wrong. */
-const weekdayNames = (value: JsonValue | undefined) => {
+export const weekdayNames = (value: JsonValue | undefined) => {
 	const parsed = z.array(z.number().int().min(0).max(6)).safeParse(value);
 	return parsed.success
 		? parsed.data.map((day) => WEEKDAY_NAMES[day]).join(", ")
@@ -390,17 +390,72 @@ const ROLE_NAMES = {
 	pm: "PM",
 } as const;
 
-/** A person's name from the roster, for a card. Never throws. */
-const personNameFor = (ctx: Ctx, userId: JsonValue | undefined) =>
-	nameOr(
-		async () =>
-			(await membersService.list(ctx)).find((row) => row.userId === userId),
-		"someone",
-	);
+/** A person's name from the roster, for a card, with the email when another
+ *  person shares the name. Never throws. */
+export const personNameFor = (
+	ctx: Ctx,
+	userId: JsonValue | undefined,
+	fallback = "someone",
+) =>
+	nameOr(async () => {
+		const rows = await membersService.list(ctx);
+		const person = rows.find((row) => row.userId === userId);
+		if (!person) return null;
+		const email = emailWhereNameClashes(rows)(person);
+		return { name: email ? `${person.name} (${email})` : person.name };
+	}, fallback);
 
 /** A project's name, for a card. Never throws. */
-const projectNameFor = (ctx: Ctx, projectId: JsonValue | undefined) =>
-	nameOr(() => projectsService.get(ctx, String(projectId ?? "")), "a project");
+export const projectNameFor = (
+	ctx: Ctx,
+	projectId: JsonValue | undefined,
+	fallback = "a project",
+) => nameOr(() => projectsService.get(ctx, String(projectId ?? "")), fallback);
+
+/** The card line for the project that unmatched meetings go to. */
+const fallbackProjectLine = async (ctx: Ctx, projectId: string | null) =>
+	projectId === null
+		? "Stop filing other meetings to a project"
+		: `File other meetings to ${await projectNameFor(ctx, projectId)}`;
+
+/** `file_time_entries` can also retask the batch and make filing rules. */
+const fileExtras = async (ctx: Ctx, args: JsonRecord) => {
+	const task = args.taskId
+		? ` as ${await nameOr(async () => {
+				const tasks = await tasksService.listSelectable(ctx);
+				return tasks.find((row) => row.id === args.taskId);
+			}, "another task")}`
+		: "";
+	const rule = args.remember
+		? ", and file these meetings there from now on"
+		: "";
+	return `${task}${rule}`;
+};
+
+/** The cells of one assembled entry. */
+const assemblyCells = (
+	row: z.infer<typeof assemblyRow>,
+	taskName: ReadonlyMap<string, string>,
+	projectName: ReadonlyMap<string, string>,
+) => {
+	// An id that is in no list shows as it is, not as "No project".
+	const named = (names: ReadonlyMap<string, string>, id: string) =>
+		names.get(id) ?? id;
+	// A fill block carries no duration: it claims whatever is left of the day,
+	// and printing "0h" for it would be a lie the person is asked to agree to.
+	const length = row.fillsDay ? "rest of day" : hours(row.durationSeconds);
+	const note = [
+		String(row.description ?? "") || "—",
+		row.calendarEventId ? "(replaces the synced meeting)" : "",
+		String(row.meetingUrl ?? ""),
+	];
+	return [
+		row.taskId ? named(taskName, String(row.taskId)) : "—",
+		row.projectId ? named(projectName, String(row.projectId)) : "No project",
+		row.overtime ? `${length}, overtime` : length,
+		note.filter(Boolean).join(" "),
+	];
+};
 
 // ── availability predicates ──────────────────────────────────────────────────
 //
@@ -1386,7 +1441,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 				() => projectsService.get(ctx, String(args.projectId ?? "")),
 				"a project",
 			);
-			return `File ${count === 1 ? "1 entry" : `${count} entries`} to ${project}`;
+			const what = count === 1 ? "1 entry" : `${count} entries`;
+			return `File ${what} to ${project}${await fileExtras(ctx, args)}`;
 		},
 		// The rows are the entries themselves, read back one by one through the
 		// caller's own `getOwn` — which filters on ownership rather than throwing,
@@ -1538,22 +1594,10 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 			const shown = entries.slice(0, MAX_PREVIEW_ROWS);
 			return {
 				columns: ["Task", "Project", "Hours", "Description"],
-				rows: shown.map((entry, index) => {
-					const row = assemblyRow.parse(entry);
-					const seconds = row.durationSeconds;
-					return {
-						id: String(index),
-						cells: [
-							taskName.get(String(row.taskId)) ?? "—",
-							projectName.get(String(row.projectId)) ?? "No project",
-							// A fill block carries no duration: it claims whatever is left
-							// of the day, and printing "0h" for it would be a lie the person
-							// is being asked to agree to.
-							row.fillsDay ? "rest of day" : hours(seconds),
-							String(row.description ?? "") || "—",
-						],
-					};
-				}),
+				rows: shown.map((entry, index) => ({
+					id: String(index),
+					cells: assemblyCells(assemblyRow.parse(entry), taskName, projectName),
+				})),
 				note: hiddenRowsNote(entries.length - shown.length),
 			};
 		},
@@ -2208,7 +2252,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		description:
 			"Change the current user's OWN integration switches, one or more: googleAutoSyncMeetings (sync Google Calendar meetings as unfiled entries), githubAutoLoadCommits (load commits into the suggestions of the entry dialog) and githubSyncCommitsAsWorkTime (write work-time blocks from commits). Send only the switches to change. A switch that goes on starts from today: it never backfills the days before. Switching it off and on again moves that day forward. Read the current state with integration_status first. When a switch that writes goes on, the answer has synced true if the first sync ended in time, and false if it is still running or none was due. These are the person's own settings and no one else's.",
 		schema: updateIntegrationSettingsInput,
-		summarize: (_ctx, args) => {
+		summarize: async (ctx, args) => {
 			const parsed = updateIntegrationSettingsInput.safeParse(args);
 			if (!parsed.success) return "Change the integration switches";
 			const lines = Object.entries(parsed.data).flatMap(([key, value]) => {
@@ -2221,6 +2265,10 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 						]
 					: [];
 			});
+			const fallback = parsed.data.googleMeetingFallbackProjectId;
+			if (fallback !== undefined) {
+				lines.push(await fallbackProjectLine(ctx, fallback));
+			}
 			return lines.length > 0
 				? lines.join("; ")
 				: "Change the integration switches";

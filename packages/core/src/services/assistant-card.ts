@@ -1,0 +1,205 @@
+import { z } from "zod";
+
+import type { JsonRecord, JsonValue } from "../lib/json";
+import { dayKeyInTz } from "../lib/time";
+import {
+	type ApprovalPreview,
+	type AssistantTool,
+	hours,
+	personNameFor,
+	projectNameFor,
+	weekdayNames,
+} from "./assistant-tools";
+import { clientsService } from "./clients.service";
+import { ctxTimezone } from "./context";
+import { filingRulesService } from "./filing-rules.service";
+import { recurringBlockRulesService } from "./recurring-block-rules.service";
+import { tasksService } from "./tasks.service";
+import { timeEntriesService } from "./time-entries.service";
+import { timersService } from "./timers.service";
+import type { Ctx } from "./types";
+
+type Resolve = (
+	ctx: Ctx,
+	value: string,
+	args: JsonRecord,
+) => Promise<string | null | undefined>;
+
+const entryText: Resolve = async (ctx, id) => {
+	const row = await timeEntriesService.getOwnDetailed(ctx, id);
+	if (!row) return null;
+	return [
+		row.date,
+		hours(row.durationSeconds),
+		row.task?.name,
+		row.project?.name,
+		row.description,
+	]
+		.filter(Boolean)
+		.join(", ");
+};
+
+const taskName: Resolve = async (ctx, id) => {
+	const live = await tasksService.listSelectable(ctx);
+	const found =
+		live.find((row) => row.id === id) ??
+		(await tasksService.listAbsenceTasks()).find((row) => row.id === id);
+	return found?.name;
+};
+
+const clientName: Resolve = async (ctx, id) =>
+	(await clientsService.listAll(ctx)).find((row) => row.id === id)?.name;
+
+const projectName: Resolve = (ctx, id) => projectNameFor(ctx, id, id);
+
+const recurringText: Resolve = async (ctx, id) => {
+	const rules = await recurringBlockRulesService.list(ctx);
+	const rule = rules.find((row) => row.id === id);
+	return rule && (rule.description?.trim() || rule.task?.name);
+};
+
+/** `id` of `unarchive` (with a `kind`) or of a filing rule. */
+const namedById: Resolve = async (ctx, id, args) => {
+	if (args.kind === "project") return projectName(ctx, id, args);
+	if (args.kind === "client") return clientName(ctx, id, args);
+	if (args.kind === "task") {
+		const tasks = await tasksService.listManaged(ctx);
+		return tasks.find((row) => row.id === id)?.name;
+	}
+	const rules = await filingRulesService.list(ctx);
+	return rules.find((row) => row.id === id)?.title;
+};
+
+const timerText: Resolve = async (ctx, id) => {
+	const view = await timersService.get(ctx);
+	if (view?.id !== id || !view.here) return null;
+	return `${view.taskName}, ${hours(view.elapsedSeconds)}`;
+};
+
+/** A field's name on the card, and how its id reads. */
+const FIELDS = new Map<string, { label: string; resolve?: Resolve }>([
+	["timeEntryId", { label: "Entry", resolve: entryText }],
+	["timeEntryIds", { label: "Entry", resolve: entryText }],
+	["changedEntryId", { label: "Changes entry", resolve: entryText }],
+	["projectId", { label: "Project", resolve: projectName }],
+	[
+		"googleMeetingFallbackProjectId",
+		{ label: "Project for other meetings", resolve: projectName },
+	],
+	["taskId", { label: "Task", resolve: taskName }],
+	["targetTaskId", { label: "Task", resolve: taskName }],
+	["clientId", { label: "Client", resolve: clientName }],
+	[
+		"userId",
+		{ label: "Person", resolve: (ctx, id) => personNameFor(ctx, id, id) },
+	],
+	["ruleId", { label: "Rule", resolve: recurringText }],
+	["id", { label: "Name", resolve: namedById }],
+	["timerId", { label: "Timer", resolve: timerText }],
+	["description", { label: "Note" }],
+	["durationSeconds", { label: "Hours" }],
+	["headStartSeconds", { label: "Head start" }],
+	["fundSeconds", { label: "Hours" }],
+]);
+
+/** "hourlyPrice" as "Hourly price". */
+const humanized = (key: string) => {
+	const words = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+	return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const commitRef = z.object({ sha: z.string() });
+const pullRequestRef = z.object({ number: z.number() });
+
+/** One value that is not an id. */
+const plainText = (key: string, value: JsonValue) => {
+	if (value === null) return "None";
+	if (value === "") return "Empty";
+	const flag = z.boolean().safeParse(value);
+	if (flag.success) return flag.data ? "Yes" : "No";
+	if (key.endsWith("Seconds")) return hours(value);
+	const commit = commitRef.safeParse(value);
+	if (commit.success) return commit.data.sha.slice(0, 7);
+	const pullRequest = pullRequestRef.safeParse(value);
+	if (pullRequest.success) return `#${pullRequest.data.number}`;
+	const scalar = z.union([z.string(), z.number()]).safeParse(value);
+	return scalar.success ? String(scalar.data) : JSON.stringify(value);
+};
+
+/** A value as text. An id that cannot be resolved shows as it is. */
+const cellText = async (
+	ctx: Ctx,
+	key: string,
+	value: JsonValue,
+	args: JsonRecord,
+) => {
+	const resolve = FIELDS.get(key)?.resolve;
+	const id = z.string().min(1).safeParse(value);
+	if (!resolve || !id.success) return plainText(key, value);
+	const name = await resolve(ctx, id.data, args).catch(() => null);
+	return name ?? id.data;
+};
+
+/** The rows of one argument: one per item of a list. */
+const argumentRows = async (
+	ctx: Ctx,
+	key: string,
+	value: JsonValue,
+	args: JsonRecord,
+): Promise<ApprovalPreview["rows"]> => {
+	const label = FIELDS.get(key)?.label ?? humanized(key);
+	if (key === "daysOfWeek") {
+		return [{ id: key, cells: [label, weekdayNames(value)] }];
+	}
+	const items = Array.isArray(value) && value.length > 0 ? value : [value];
+	return Promise.all(
+		items.map(async (item, index) => ({
+			id: `${key}-${index}`,
+			cells: [label, await cellText(ctx, key, item, args)],
+		})),
+	);
+};
+
+/** `stop_timer` is often called with nothing: what it will log is in the timer. */
+const stopTimerArgs = async (
+	ctx: Ctx,
+	args: JsonRecord,
+): Promise<JsonRecord> => {
+	const view = await timersService.get(ctx);
+	if (!view?.here) return args;
+	const logged: JsonRecord = {
+		date: view.entryDate ?? dayKeyInTz(view.startedAt, await ctxTimezone(ctx)),
+		durationSeconds: view.snappedSeconds,
+		projectId: view.projectId,
+		taskId: view.taskId,
+		description: view.description,
+	};
+	if (view.timeEntryId) logged.changedEntryId = view.timeEntryId;
+	return { ...logged, ...args };
+};
+
+const record = z.record(z.string(), z.json());
+
+/**
+ * Every argument of a call as a table, for a card whose tool has no rows of its
+ * own. The schema's output is used where it parses, so defaults show too.
+ */
+export const argumentTable = async (
+	ctx: Ctx,
+	tool: AssistantTool,
+	args: JsonRecord,
+): Promise<ApprovalPreview | null> => {
+	const parsed = record.safeParse(tool.schema.safeParse(args).data);
+	const given = parsed.success ? parsed.data : args;
+	const shown =
+		tool.name === "stop_timer"
+			? await stopTimerArgs(ctx, given).catch(() => given)
+			: given;
+	const rows = await Promise.all(
+		Object.entries(shown).map(([key, value]) =>
+			argumentRows(ctx, key, value, shown),
+		),
+	);
+	if (rows.length === 0) return null;
+	return { columns: ["Field", "Value"], rows: rows.flat() };
+};
