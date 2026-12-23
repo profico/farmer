@@ -12,6 +12,16 @@ import type { Ctx } from "./types";
 
 export { dayDurationSeconds, type WorkingHoursDay } from "../lib/working-day";
 
+/** A row stored before times were checked can hold one the input refuses, and
+ *  the clients send both times back with each save. */
+const clampTime = (time: string | null, max: number): string | null => {
+	if (time === null) return null;
+	const [hours = 0, minutes = 0] = time.split(":").map(Number);
+	const total = Math.min(hours * 60 + minutes, max);
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+};
+
 export const workingHoursService = {
 	// Always returns all 7 days (0=Sun..6=Sat) for the requesting user.
 	//
@@ -36,8 +46,8 @@ export const workingHoursService = {
 				? {
 						dayOfWeek: existing.dayOfWeek,
 						enabled: existing.enabled,
-						startTime: existing.startTime,
-						endTime: existing.endTime,
+						startTime: clampTime(existing.startTime, 24 * 60 - 1),
+						endTime: clampTime(existing.endTime, 24 * 60),
 					}
 				: defaultDayRow(dayOfWeek);
 		});

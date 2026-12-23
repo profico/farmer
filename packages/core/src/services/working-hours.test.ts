@@ -182,3 +182,19 @@ describe("listForOrg", () => {
 		);
 	});
 });
+
+test("reads a stored time that the input refuses as one it takes", async () => {
+	await db.insert(memberWorkingHoursDay).values({
+		organizationId: ORG_B,
+		userId: ME,
+		dayOfWeek: SATURDAY,
+		enabled: false,
+		startTime: "12:75",
+		endTime: "99:99",
+	});
+
+	expect(await dayOf(ctx(ME, ORG_B), SATURDAY)).toMatchObject({
+		startTime: "13:15",
+		endTime: "24:00",
+	});
+});
