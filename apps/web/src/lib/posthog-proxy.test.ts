@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { upstreamUrl } from "./posthog-proxy";
+import { proxyPostHog, upstreamUrl } from "./posthog-proxy";
 
 const EU = "https://eu.i.posthog.com";
 
@@ -66,5 +66,36 @@ describe("upstreamUrl", () => {
 			"static/%2E%2e/admin",
 		])
 			expect(upstreamUrl(EU, splat, "")).toBeNull();
+	});
+});
+
+describe("proxyPostHog", () => {
+	test("refuses a large body that declares no length", async () => {
+		const saved = { ...process.env };
+		process.env.NODE_ENV = "production";
+		process.env.POSTHOG_PROJECT_TOKEN = "phc_test";
+		process.env.POSTHOG_HOST = EU;
+		const chunk = new Uint8Array(1024 * 1024);
+		let sent = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull: (controller) => {
+				if (sent++ < 60) controller.enqueue(chunk);
+				else controller.close();
+			},
+		});
+		try {
+			const response = await proxyPostHog(
+				new Request("https://farmer.example/api/k7v2q9/e/", {
+					method: "POST",
+					body,
+				}),
+				"e/",
+			);
+			expect(response.status).toBe(413);
+			// The stream is left once it passes the limit, not read to its end.
+			expect(sent).toBeLessThan(10);
+		} finally {
+			process.env = saved;
+		}
 	});
 });

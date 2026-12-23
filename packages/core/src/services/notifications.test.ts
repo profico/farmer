@@ -82,6 +82,24 @@ afterAll(async () => {
 });
 
 describe("push subscriptions", () => {
+	test("keeps only the newest devices of a person", async () => {
+		const endpoint = (n: number) =>
+			`https://fcm.googleapis.com/fcm/send/cap-${n}`;
+		const save = (n: number) =>
+			notificationsService.saveSubscription(ctx(ME), {
+				endpoint: endpoint(n),
+				keys: { p256dh: "p", auth: "a" },
+			});
+		for (let n = 0; n < 20; n++) await save(n);
+		// Subscribing again makes the oldest one the newest.
+		await save(0);
+		await save(20);
+		expect(await subscriptionsAt(endpoint(0))).toHaveLength(1);
+		expect(await subscriptionsAt(endpoint(1))).toHaveLength(0);
+		expect(await subscriptionsAt(endpoint(20))).toHaveLength(1);
+		await db.delete(pushSubscription).where(eq(pushSubscription.userId, ME));
+	});
+
 	test("saving binds the endpoint to the caller", async () => {
 		await notificationsService.saveSubscription(ctx(ME), {
 			endpoint: ENDPOINT,

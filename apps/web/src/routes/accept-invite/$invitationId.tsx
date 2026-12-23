@@ -11,6 +11,7 @@ import { AuthHead, OrgMark } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { forgetEntered } from "#/queries/entered.ts";
 import { getSession } from "#/server/auth.ts";
+import { listMyPendingInvitations } from "#/server/organization.ts";
 
 export const Route = createFileRoute("/accept-invite/$invitationId")({
 	validateSearch: z.object({
@@ -19,9 +20,13 @@ export const Route = createFileRoute("/accept-invite/$invitationId")({
 		orgSlug: z.string().optional(),
 		role: z.string().optional(),
 	}),
-	beforeLoad: async () => {
+	// A signed-in person is shown the stored invitation, not the link's `org`,
+	// `role` and `email`.
+	beforeLoad: async ({ params }) => {
 		const session = await getSession();
-		return { session };
+		const pending = session ? await listMyPendingInvitations() : [];
+		const invitation = pending.find((row) => row.id === params.invitationId);
+		return { session, invitation };
 	},
 	component: AcceptInvitePage,
 });
@@ -29,7 +34,7 @@ export const Route = createFileRoute("/accept-invite/$invitationId")({
 function AcceptInvitePage() {
 	const { invitationId } = Route.useParams();
 	const { email, org, orgSlug, role } = Route.useSearch();
-	const { session } = Route.useRouteContext();
+	const { session, invitation } = Route.useRouteContext();
 	const navigate = useNavigate();
 	const posthog = usePostHog();
 	const queryClient = useQueryClient();
@@ -42,29 +47,26 @@ function AcceptInvitePage() {
 	// still render its context once the visitor lands back here post-auth.
 	const inviteContext = { email, org, orgSlug, role };
 
-	const emailMismatch =
-		!!email &&
-		!!session &&
-		session.user.email.toLowerCase() !== email.toLowerCase();
+	const unavailable = !!session && !invitation;
 
 	const handleAccept = async () => {
 		setAccepting(true);
 		const { error } = await authClient.organization.acceptInvitation({
 			invitationId,
 		});
-		setAccepting(false);
 		if (error) {
+			setAccepting(false);
 			toast.error(error.message ?? "Could not accept invitation");
 			return;
 		}
-		// Straight into the workspace the button names. `/` sends a person
-		// with a second workspace to the chooser instead. The slug comes from
-		// the link, so the `/$orgSlug` guard still checks the membership.
-		if (orgSlug) {
-			await navigate({ to: "/$orgSlug", params: { orgSlug } });
-			return;
-		}
-		await navigate({ to: "/$orgSlug", params: { orgSlug: "_" } });
+		// Straight into the joined workspace. `/_` sends a person with a second
+		// workspace to the chooser instead.
+		const { data } = await authClient.organization.list();
+		const joined = data?.find((row) => row.id === invitation?.organizationId);
+		await navigate({
+			to: "/$orgSlug",
+			params: { orgSlug: joined?.slug ?? "_" },
+		});
 	};
 
 	const handleSignOutAndSwitch = async () => {
@@ -77,7 +79,9 @@ function AcceptInvitePage() {
 		});
 	};
 
-	const orgName = org ?? "the workspace";
+	// Signed out, only the link can name the workspace.
+	const named = session ? invitation?.organizationName : org;
+	const orgName = named ?? "the workspace";
 	const who = session
 		? { label: "Signed in as", value: session.user.email }
 		: email
@@ -86,35 +90,20 @@ function AcceptInvitePage() {
 
 	return (
 		<AuthSplitPanel>
-			<AuthHead title="You've been invited">
-				You're invited to track time in {org ? <b>{org}</b> : "a workspace"}.
-			</AuthHead>
+			{unavailable ? (
+				<AuthHead title="Invitation not found" />
+			) : (
+				<AuthHead title="You've been invited">
+					You're invited to track time in{" "}
+					{named ? <b>{named}</b> : "a workspace"}.
+				</AuthHead>
+			)}
 
-			<div className="fm-auth-list">
-				<div className="fm-auth-org-card-head">
-					<OrgMark name={orgName} size="lg" />
-					<div className="fm-auth-org-card-name">{orgName}</div>
-				</div>
-				<div className="fm-auth-facts" data-single={who ? undefined : ""}>
-					<div>
-						<div className="fm-auth-fact-label">Role</div>
-						{roleLabel(role)}
-					</div>
-					{who ? (
-						<div>
-							<div className="fm-auth-fact-label">{who.label}</div>
-							{who.value}
-						</div>
-					) : null}
-				</div>
-			</div>
-
-			{session && emailMismatch ? (
+			{unavailable ? (
 				<div className="fm-auth-actions">
 					<p className="fm-auth-note">
-						You're signed in as{" "}
-						<b className="fm-auth-strong">{session.user.email}</b>, but this
-						invite is for <b className="fm-auth-strong">{email}</b>.
+						No open invitation for{" "}
+						<b className="fm-auth-strong">{session.user.email}</b>.
 					</p>
 					<button
 						type="button"
@@ -124,7 +113,26 @@ function AcceptInvitePage() {
 						Sign out and use a different account
 					</button>
 				</div>
-			) : null}
+			) : (
+				<div className="fm-auth-list">
+					<div className="fm-auth-org-card-head">
+						<OrgMark name={orgName} size="lg" />
+						<div className="fm-auth-org-card-name">{orgName}</div>
+					</div>
+					<div className="fm-auth-facts" data-single={who ? undefined : ""}>
+						<div>
+							<div className="fm-auth-fact-label">Role</div>
+							{roleLabel(session ? invitation?.role : role)}
+						</div>
+						{who ? (
+							<div>
+								<div className="fm-auth-fact-label">{who.label}</div>
+								{who.value}
+							</div>
+						) : null}
+					</div>
+				</div>
+			)}
 
 			<div className="fm-auth-row">
 				{/* One button, because signing in with a provider also signs up: a
@@ -138,7 +146,7 @@ function AcceptInvitePage() {
 						Sign in to accept
 					</Link>
 				) : null}
-				{session && !emailMismatch ? (
+				{invitation ? (
 					<button
 						type="button"
 						className="fm-btn fm-auth-grow"
@@ -146,14 +154,14 @@ function AcceptInvitePage() {
 						disabled={accepting}
 					>
 						<CheckIcon size={16} aria-hidden />
-						{org ? `Accept and open ${org}` : "Accept invitation"}
+						Accept and open {orgName}
 					</button>
 				) : null}
 				<Link
 					to="/$orgSlug"
 					params={{ orgSlug: "_" }}
 					className={
-						session && emailMismatch
+						unavailable
 							? "fm-btn fm-btn-outline fm-auth-grow"
 							: "fm-btn fm-btn-outline"
 					}
@@ -166,7 +174,7 @@ function AcceptInvitePage() {
 }
 
 /** "member" → "Member": the role as a person reads it. */
-const roleLabel = (role: string | undefined) => {
+const roleLabel = (role: string | null | undefined) => {
 	const value = role ?? "member";
 	return value.charAt(0).toUpperCase() + value.slice(1);
 };

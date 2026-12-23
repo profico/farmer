@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, notInArray } from "drizzle-orm";
 import webpush from "web-push";
 
 import { db } from "../db";
@@ -81,6 +81,9 @@ const settingsFor = async (
 	};
 };
 
+/** Devices kept per person, far more than anyone has. */
+const MAX_SUBSCRIPTIONS = 20;
+
 export const notificationsService = {
 	// Store a device's push subscription. Keyed on the unique endpoint, so
 	// re-subscribing the same device (e.g. after the browser rotated its
@@ -111,8 +114,24 @@ export const notificationsService = {
 					p256dh: input.keys.p256dh,
 					auth: input.keys.auth,
 					userAgent: input.userAgent ?? null,
+					// A device that subscribes again is the newest one.
+					createdAt: new Date(),
 				},
 			});
+		const newest = db
+			.select({ id: pushSubscription.id })
+			.from(pushSubscription)
+			.where(eq(pushSubscription.userId, ctx.userId))
+			.orderBy(desc(pushSubscription.createdAt))
+			.limit(MAX_SUBSCRIPTIONS);
+		await db
+			.delete(pushSubscription)
+			.where(
+				and(
+					eq(pushSubscription.userId, ctx.userId),
+					notInArray(pushSubscription.id, newest),
+				),
+			);
 	},
 
 	removeSubscription: async (ctx: Ctx, endpoint: string): Promise<void> => {
@@ -216,10 +235,17 @@ export const notificationsService = {
 	// don't accumulate.
 	sendPush: async (userId: string, payload: PushPayload): Promise<void> => {
 		if (!configureVapid()) return;
-		let subs: (typeof pushSubscription.$inferSelect)[];
+		let subs: Pick<
+			typeof pushSubscription.$inferSelect,
+			"id" | "endpoint" | "p256dh" | "auth"
+		>[];
 		try {
+			// Bounded here too, for rows stored before the limit.
 			subs = await db.query.pushSubscription.findMany({
+				columns: { id: true, endpoint: true, p256dh: true, auth: true },
 				where: eq(pushSubscription.userId, userId),
+				orderBy: desc(pushSubscription.createdAt),
+				limit: MAX_SUBSCRIPTIONS,
 			});
 		} catch (error) {
 			console.error("[notifications] failed to load subscriptions", {
@@ -269,11 +295,15 @@ export const notificationsService = {
 							.catch(() => {});
 						return;
 					}
+					// Only the name and message: the endpoint stays out of the log.
 					console.error("[notifications] push send failed", {
 						userId,
-						endpoint: sub.endpoint,
+						subscriptionId: sub.id,
 						status,
-						error,
+						error:
+							error instanceof Error
+								? `${error.name}: ${error.message}`
+								: "unknown",
 					});
 				}
 			}),

@@ -324,6 +324,10 @@ describe("auditService", () => {
 			kind: "client.created",
 			target: { type: "client", id: "c1", label: '=HYPERLINK("x")' },
 		});
+		await recordAudit(ctx(ADMIN), {
+			kind: "client.created",
+			target: { type: "client", id: "c2", label: "Client One;=1+1" },
+		});
 		const today = new Date().toISOString().slice(0, 10);
 		const { csv } = await auditService.exportCsv(ctx(ADMIN), {
 			from: today,
@@ -331,6 +335,7 @@ describe("auditService", () => {
 			kind: "client.created",
 		});
 		expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+		expect(csv).toContain("Client One;'=1+1");
 		const exported = await db
 			.select()
 			.from(auditEvent)
