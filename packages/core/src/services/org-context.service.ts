@@ -88,7 +88,7 @@ export const orgContextService = {
 	 *
 	 * A membership with a pending claim is left out: it is not the person's
 	 * workspace until they accept it (`importClaimsService`), so no chooser, no
-	 * switcher and no `farmer login` offers it.
+	 * switcher and no `farmer login` offers it. An archived one is left out too.
 	 */
 	organizationsFor: async (
 		userId: string,
@@ -121,7 +121,11 @@ export const orgContextService = {
 				),
 			)
 			.where(
-				and(eq(member.userId, userId), isNull(memberProfile.claimPendingSince)),
+				and(
+					eq(member.userId, userId),
+					isNull(memberProfile.claimPendingSince),
+					isNull(memberProfile.archivedAt),
+				),
 			)
 			.orderBy(asc(member.createdAt));
 		// A stored zone can be invalid. The web app and the CLI use it in Intl.

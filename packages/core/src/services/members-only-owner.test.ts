@@ -92,6 +92,7 @@ describe("the only owner", () => {
 	});
 
 	test("an archived owner does not count as an owner", async () => {
+		await membersService.setArchived(ctx(OWNER), ADMIN, false);
 		await expect(
 			membersService.setArchived(ctx(ADMIN), OWNER, true),
 		).rejects.toThrow("You cannot archive the only owner");

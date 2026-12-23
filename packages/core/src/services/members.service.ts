@@ -260,7 +260,7 @@ const archiveMember = async (ctx: Ctx, userId: string) => {
 
 export const membersService = {
 	/** The caller's role in the org, or null when they may not enter it: no
-	 *  membership, or a membership with a pending claim (see
+	 *  membership, an archived one, or one with a pending claim (see
 	 *  `memberProfile.claimPendingSince`). The same answer
 	 *  `accessService.resolve` gives, so the guard that enters a workspace and
 	 *  the check under every server function cannot disagree. */
@@ -280,6 +280,7 @@ export const membersService = {
 					eq(member.organizationId, ctx.organizationId),
 					eq(member.userId, ctx.userId),
 					isNull(memberProfile.claimPendingSince),
+					isNull(memberProfile.archivedAt),
 				),
 			)
 			.limit(1);
