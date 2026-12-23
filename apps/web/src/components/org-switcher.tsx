@@ -61,6 +61,7 @@ export function OrgSwitcher({
 			slug,
 			timezone,
 			country: "US",
+			weekStartsOn: 1,
 		});
 		setSubmitting(false);
 		if (error) {

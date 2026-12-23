@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { and, asc, count, eq, isNull, lt, or } from "drizzle-orm";
+import { and, asc, count, eq, isNull, lt, or, sql } from "drizzle-orm";
 
 import { API_TOKEN_PREFIX, type ApiTokenScope } from "../api/tokens";
 import { db } from "../db";
@@ -10,6 +10,7 @@ import { isBanned } from "../lib/ban";
 import { loggableError } from "../lib/loggable-error";
 import { UserFacingError } from "../lib/user-facing-error";
 import type { CreateApiTokenInput } from "../schema/api-tokens";
+import { AccessError } from "./access.service";
 import { recordSecurityEvent } from "./audit";
 import type { Ctx, CtxActor } from "./types";
 
@@ -140,12 +141,9 @@ export const apiTokensService = {
 		input: CreateApiTokenInput,
 		{ now = new Date() }: { now?: Date } = {},
 	): Promise<{ token: string; apiToken: MyApiToken }> => {
-		const [held] = await db
-			.select({ n: count() })
-			.from(apiToken)
-			.where(eq(apiToken.userId, ctx.userId));
-		if ((held?.n ?? 0) >= MAX_API_TOKENS_PER_USER) {
-			throw new ApiTokenLimitError();
+		// A token outlives the hour of an impersonation session.
+		if (ctx.actor?.impersonatorId) {
+			throw new AccessError("Not available while you impersonate someone.");
 		}
 
 		const token = generateApiToken();
@@ -156,19 +154,33 @@ export const apiTokensService = {
 		const organizationId =
 			input.workspace === "this" ? ctx.organizationId : null;
 
-		const [row] = await db
-			.insert(apiToken)
-			.values({
-				userId: ctx.userId,
-				organizationId,
-				name: input.name,
-				tokenHash: hashApiToken(token),
-				hint: token.slice(-4),
-				scope: input.scope,
-				expiresAt,
-				createdAt: now,
-			})
-			.returning({ id: apiToken.id });
+		// The lock makes the count and the insert one step.
+		const row = await db.transaction(async (tx) => {
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtext(${`api_token:${ctx.userId}`}))`,
+			);
+			const [held] = await tx
+				.select({ n: count() })
+				.from(apiToken)
+				.where(eq(apiToken.userId, ctx.userId));
+			if ((held?.n ?? 0) >= MAX_API_TOKENS_PER_USER) {
+				throw new ApiTokenLimitError();
+			}
+			const [inserted] = await tx
+				.insert(apiToken)
+				.values({
+					userId: ctx.userId,
+					organizationId,
+					name: input.name,
+					tokenHash: hashApiToken(token),
+					hint: token.slice(-4),
+					scope: input.scope,
+					expiresAt,
+					createdAt: now,
+				})
+				.returning({ id: apiToken.id });
+			return inserted;
+		});
 		if (!row) throw new Error("The token was not saved.");
 
 		// A security event rather than a change: a token is a way in. A token

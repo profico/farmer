@@ -218,7 +218,7 @@ const provesSameOrigin = (request: Request) => {
 const cookieUser = async (
 	request: Request,
 	{ writes }: { writes: boolean },
-): Promise<ApiUser["user"] | null> => {
+): Promise<(ApiUser["user"] & { impersonatorId: string | null }) | null> => {
 	if (request.headers.has("authorization")) return null;
 	if (request.method !== "GET" && !(writes && provesSameOrigin(request))) {
 		return null;
@@ -230,6 +230,7 @@ const cookieUser = async (
 		id: session.user.id,
 		name: session.user.name,
 		email: session.user.email,
+		impersonatorId: session.session.impersonatedBy ?? null,
 	};
 };
 
@@ -458,7 +459,10 @@ const orgPrincipal = async (request: Request, orgSlug: string) => {
 	const ctx = await orgContextService.resolveBySlug(
 		user.id,
 		orgSlug,
-		requestActor(request, { via: "api" }),
+		requestActor(request, {
+			via: "api",
+			impersonatorId: user.impersonatorId,
+		}),
 	);
 	// A write reaches here only through `provesSameOrigin`, where the
 	// person is at the keyboard on this site: the full reach of their
@@ -638,11 +642,14 @@ const userPrincipal = async (request: Request): Promise<ApiUser | null> => {
 		? {
 				userId: user.id,
 				credential: null,
-				user,
+				user: { id: user.id, name: user.name, email: user.email },
 				scope: "write",
 				boundOrganizationId: null,
 				via: "cookie",
-				actor: requestActor(request, { via: "api" }),
+				actor: requestActor(request, {
+					via: "api",
+					impersonatorId: user.impersonatorId,
+				}),
 				sessionHeaders: () => sessionHeadersOf(request, "cookie", null),
 			}
 		: null;

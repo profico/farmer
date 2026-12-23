@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import type { BetterAuthPlugin } from "better-auth";
+import type { AuthContext, BetterAuthPlugin } from "better-auth";
 import {
 	APIError,
 	createAuthEndpoint,
@@ -151,6 +151,34 @@ const exchangeBody = z.object({
 /** How long the confirmation page waits for the person. */
 export const CONFIRMATION_TTL_MS = 5 * 60_000;
 
+/** The signed cookie that names the session which the confirmation page asks
+ *  about. It signs nobody in. */
+export const confirmCookie = (context: {
+	createAuthCookie: AuthContext["createAuthCookie"];
+}) =>
+	context.createAuthCookie("mobile_confirm", {
+		maxAge: CONFIRMATION_TTL_MS / 1000,
+	});
+
+/** Takes the new session's cookies out of the response. Expiring them would
+ *  also sign out the web session that the browser already holds. */
+const dropSessionCookies = (
+	authCookies: AuthContext["authCookies"],
+	responseHeaders: Headers | undefined,
+) => {
+	if (!responseHeaders) return;
+	const names = [
+		authCookies.sessionToken.name,
+		authCookies.sessionData.name,
+		authCookies.dontRememberToken.name,
+	];
+	const kept = responseHeaders
+		.getSetCookie()
+		.filter((line) => !names.some((name) => line.startsWith(`${name}=`)));
+	responseHeaders.delete("set-cookie");
+	for (const line of kept) responseHeaders.append("set-cookie", line);
+};
+
 const CONFIRMATION_PREFIX = "mobile-confirm:";
 
 const confirmationIdentifier = (id: string) =>
@@ -264,6 +292,8 @@ export const rewriteExchangeRedirect = async (
 	const challenge = url.searchParams.get("cc");
 	url.searchParams.delete("cookie");
 	url.searchParams.delete("cc");
+	// The app compares it with the server that it chose (RFC 9207).
+	url.searchParams.set("iss", new URL(confirmPage).origin);
 	if (url.searchParams.has("error")) return url.toString();
 	if (!newSessionId || challenge === null || !CHALLENGE.test(challenge)) {
 		url.searchParams.set("error", "exchange_failed");
@@ -300,15 +330,36 @@ export const mobileExchange = () =>
 					handler: createAuthMiddleware(async (ctx) => {
 						const location = ctx.context.responseHeaders?.get("location");
 						if (!location) return;
-						if (location.includes("/oauth-proxy-callback")) return;
 						// `expo()` adds the cookie only to a trusted origin.
 						if (!ctx.context.isTrustedOrigin(location)) return;
+						const confirmPage = `${ctx.context.baseURL}${CONFIRM_PATH}`;
 						const rewritten = await rewriteExchangeRedirect(
 							location,
 							ctx.context.newSession?.session.id ?? null,
-							`${ctx.context.baseURL}${CONFIRM_PATH}`,
+							confirmPage,
 						);
-						if (rewritten) ctx.setHeader("location", rewritten);
+						if (!rewritten) return;
+						ctx.setHeader("location", rewritten);
+						const created = ctx.context.newSession;
+						if (!created) return;
+						// The browser gets no web session from an app sign-in: only the
+						// confirmation page can use this one. A web session that it
+						// held before stays.
+						const { authCookies, responseHeaders } = ctx.context;
+						dropSessionCookies(authCookies, responseHeaders);
+						if (!rewritten.startsWith(confirmPage)) {
+							await ctx.context.internalAdapter.deleteSession(
+								created.session.token,
+							);
+							return;
+						}
+						const cookie = confirmCookie(ctx.context);
+						await ctx.setSignedCookie(
+							cookie.name,
+							created.session.id,
+							ctx.context.secret,
+							cookie.attributes,
+						);
 					}),
 				},
 			],

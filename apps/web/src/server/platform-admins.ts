@@ -105,7 +105,7 @@ export const setPlatformAdmin = createServerFn({ method: "POST" })
 			}
 		}
 
-		const { auth } = await import("@farmer/core/auth");
+		const { auth, endImpersonationsBy } = await import("@farmer/core/auth");
 		await auth.api.setRole({
 			body: {
 				userId: person.id,
@@ -113,5 +113,6 @@ export const setPlatformAdmin = createServerFn({ method: "POST" })
 			},
 			headers: getRequestHeaders(),
 		});
+		if (!data.isPlatformAdmin) await endImpersonationsBy(person.id);
 		return { ...person, isPlatformAdmin: data.isPlatformAdmin };
 	});

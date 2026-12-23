@@ -10,6 +10,7 @@ import { db } from "../db";
 import {
 	oauthAccessToken,
 	oauthApplication,
+	oauthConsent,
 	user,
 	verification,
 } from "../db/schema/auth";
@@ -53,9 +54,34 @@ const post = (
 		}),
 	);
 
+/** The ban endpoint is not served over HTTP; the server call runs the same
+ *  hooks. */
+const ban = async (cookie: string, userId: string) => {
+	try {
+		return await auth.api.banUser({
+			body: { userId },
+			headers: new Headers({ cookie, origin: ORIGIN }),
+			asResponse: true,
+		});
+	} catch {
+		return new Response(null, { status: 403 });
+	}
+};
+
 /** An access token and a refresh token for the person, as the plugin stores them. */
-const giveToken = async (userId: string) => {
+const giveToken = async (userId: string, { approved = true } = {}) => {
 	const id = crypto.randomUUID();
+	if (approved) {
+		await db.insert(oauthConsent).values({
+			id,
+			clientId: CLIENT_ID,
+			userId,
+			scopes: "openid offline_access",
+			consentGiven: true,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
+	}
 	await db.insert(oauthAccessToken).values({
 		id,
 		accessToken: `access-${id}`,
@@ -103,9 +129,7 @@ afterAll(async () => {
 describe("an admin ban", () => {
 	test("deletes the person's MCP tokens", async () => {
 		await giveToken(victim.id);
-		const response = await post("/admin/ban-user", admin.cookie, {
-			userId: victim.id,
-		});
+		const response = await ban(admin.cookie, victim.id);
 		expect(response.status).toBe(200);
 		expect(await tokenCount(victim.id)).toBe(0);
 	});
@@ -113,9 +137,7 @@ describe("an admin ban", () => {
 	test("from a caller who is not an admin deletes nothing", async () => {
 		const other = await signUp("other@example.com");
 		await giveToken(admin.id);
-		const response = await post("/admin/ban-user", other.cookie, {
-			userId: admin.id,
-		});
+		const response = await ban(other.cookie, admin.id);
 		expect(response.ok).toBe(false);
 		expect(await tokenCount(admin.id)).toBe(1);
 	});
@@ -127,6 +149,14 @@ describe("ending sessions", () => {
 		await giveToken(person.id);
 		const response = await post("/revoke-sessions", person.cookie, {});
 		expect(response.status).toBe(200);
+		const recorded = await db.query.auditEvent.findMany({
+			where: (event, { and, eq: equals }) =>
+				and(
+					equals(event.kind, "session.revoked"),
+					equals(event.subjectUserId, person.id),
+				),
+		});
+		expect(recorded.length).toBeGreaterThan(0);
 		expect(await tokenCount(person.id)).toBe(0);
 	});
 
@@ -215,5 +245,13 @@ describe("a refresh grant", () => {
 		const refreshToken = await giveToken(person.id);
 		const response = await refresh(refreshToken);
 		expect(response.status).toBe(200);
+	});
+
+	test("is refused for a client the person never approved", async () => {
+		const person = await signUp("unapproved@example.com");
+		const response = await refresh(
+			await giveToken(person.id, { approved: false }),
+		);
+		expect(response.status).toBe(401);
 	});
 });

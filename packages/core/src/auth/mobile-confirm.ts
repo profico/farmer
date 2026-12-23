@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto";
 
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthEndpoint, getSessionFromCtx } from "better-auth/api";
+import { createAuthEndpoint } from "better-auth/api";
+import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 
+import { db } from "../db";
+import { session, user } from "../db/schema/auth";
 import {
 	CONFIRM_PATH,
+	confirmCookie,
 	mintExchangeCode,
 	peekConfirmation,
 	takeConfirmation,
@@ -21,9 +25,10 @@ import {
  * the verifier, so the sender gets the session.
  *
  * The callback sends the browser here first. The page names the account and
- * the server, and asks the person to continue. Only a POST from the same
- * session, with the one-time id of the page, makes the code and sends the
- * browser to the app:
+ * the server, and asks the person to continue. The callback sets no web
+ * session in the browser, only a short-lived cookie that names the new one.
+ * Only a POST with that cookie and the one-time id of the page makes the code
+ * and sends the browser to the app:
  *
  *  - The id is 32 random bytes. The server keeps only its hash, with the
  *    session id, the challenge and the `farmer://` link, for
@@ -110,6 +115,17 @@ const appRedirect = (link: URL) =>
 		headers: { Location: link.toString(), "Cache-Control": "no-store" },
 	});
 
+/** The live session that a confirmation cookie names, with its account. */
+const pendingSession = async (sessionId: string | false | null) => {
+	if (!sessionId) return null;
+	const [row] = await db
+		.select({ id: session.id, email: user.email })
+		.from(session)
+		.innerJoin(user, eq(user.id, session.userId))
+		.where(and(eq(session.id, sessionId), gt(session.expiresAt, new Date())));
+	return row ?? null;
+};
+
 const confirmQuery = z.object({ id: z.string().min(1).max(128) });
 
 const confirmBody = z.object({
@@ -118,8 +134,8 @@ const confirmBody = z.object({
 });
 
 /**
- * The plugin. Its endpoints read the session cookie that the provider
- * callback set in the same browser.
+ * The plugin. Its endpoints read the cookie that the provider callback set in
+ * the same browser.
  */
 export const mobileConfirm = () =>
 	({
@@ -129,15 +145,20 @@ export const mobileConfirm = () =>
 				CONFIRM_PATH,
 				{ method: "GET", query: confirmQuery },
 				async (ctx) => {
-					const session = await getSessionFromCtx(ctx);
+					const found = await pendingSession(
+						await ctx.getSignedCookie(
+							confirmCookie(ctx.context).name,
+							ctx.context.secret,
+						),
+					);
 					const pending = await peekConfirmation(ctx.query.id);
-					if (!session || pending?.sessionId !== session.session.id) {
+					if (!found || pending?.sessionId !== found.id) {
 						return invalidPage();
 					}
 					const base = new URL(ctx.context.baseURL);
 					return confirmPage({
 						id: ctx.query.id,
-						email: session.user.email,
+						email: found.email,
 						serverOrigin: base.origin,
 						action: `${base.pathname}${CONFIRM_PATH}`,
 					});
@@ -156,15 +177,18 @@ export const mobileConfirm = () =>
 				async (ctx) => {
 					// Spent before any check, so an id works once in every case.
 					const pending = await takeConfirmation(ctx.body.id);
-					const session = await getSessionFromCtx(ctx);
-					if (!session || pending?.sessionId !== session.session.id) {
+					const found = await pendingSession(
+						await ctx.getSignedCookie(
+							confirmCookie(ctx.context).name,
+							ctx.context.secret,
+						),
+					);
+					if (!found || pending?.sessionId !== found.id) {
 						return invalidPage();
 					}
 					const link = new URL(pending.link);
 					if (ctx.body.action === "cancel") {
-						await ctx.context.internalAdapter.deleteSession(
-							session.session.token,
-						);
+						await db.delete(session).where(eq(session.id, found.id));
 						link.searchParams.set("error", "access_denied");
 						return appRedirect(link);
 					}

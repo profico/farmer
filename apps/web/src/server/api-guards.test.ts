@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { sessionCookieHeader } from "@farmer/core/auth";
 import { db } from "@farmer/core/db";
+import { auditEvent } from "@farmer/core/schema/audit";
 import { member, organization, session, user } from "@farmer/core/schema/auth";
 import { apiTokensService } from "@farmer/core/services";
 import { createTestDb, type TestDb } from "@farmer/core/test/harness";
@@ -16,6 +17,8 @@ import { Route as deviceRoute } from "#/routes/api/v1/me/devices/$installationId
 import { Route as devicesRoute } from "#/routes/api/v1/me/devices/index.ts";
 import { Route as sessionRoute } from "#/routes/api/v1/me/sessions/$id.ts";
 import { Route as sessionsRoute } from "#/routes/api/v1/me/sessions/index.ts";
+import { Route as clientsRoute } from "#/routes/api/v1/orgs/$orgSlug/clients/index.ts";
+import { resolveCliUser } from "#/server/api-auth.ts";
 import { resetRateLimits } from "#/server/api-rate-limit.ts";
 
 const ME = "u-guards";
@@ -269,5 +272,61 @@ describe("the MCP endpoint", () => {
 		}
 		expect(body).toContain("Too many requests");
 		resetRateLimits();
+	});
+});
+
+describe("an impersonation session", () => {
+	test("is not a bearer token", async () => {
+		const token = "session-token-impersonated";
+		await db.insert(session).values({
+			id: "s-impersonated",
+			token,
+			userId: ME,
+			impersonatedBy: "u-operator",
+			expiresAt: new Date(Date.now() + 3_600_000),
+		});
+		const request = new Request("http://localhost/api/v1/me", {
+			headers: bearer(token),
+		});
+		expect(await resolveCliUser(request)).toBeNull();
+	});
+
+	test("names the operator on a REST cookie write", async () => {
+		const createdAt = new Date();
+		await db.insert(user).values({
+			id: "u-operator",
+			name: "Operator",
+			email: "operator@example.com",
+		});
+		await db
+			.insert(organization)
+			.values({ id: "org-g", name: "Guards", slug: "guards", createdAt });
+		await db.insert(member).values({
+			id: "m-guards-client",
+			organizationId: "org-g",
+			userId: ME,
+			role: "admin",
+			createdAt,
+		});
+		await db.insert(session).values({
+			id: "s-borrowed",
+			token: "session-token-borrowed",
+			userId: ME,
+			impersonatedBy: "u-operator",
+			expiresAt: new Date(Date.now() + 3_600_000),
+		});
+		const response = await call(clientsRoute, "POST", {
+			headers: {
+				cookie: await sessionCookieHeader("session-token-borrowed"),
+				"sec-fetch-site": "same-origin",
+				"x-farmer-session": "1",
+			},
+			params: { orgSlug: "guards" },
+			body: { name: "Client One" },
+		});
+		expect(response.ok).toBe(true);
+		const rows = await db.select().from(auditEvent);
+		const row = rows.find((event) => event.organizationId === "org-g");
+		expect(row?.impersonatorUserId).toBe("u-operator");
 	});
 });

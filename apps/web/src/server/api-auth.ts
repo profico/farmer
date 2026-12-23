@@ -189,7 +189,8 @@ export type CliUser = {
  * note on `deviceAuthorization` in `packages/core/src/auth/index.ts`.
  *
  * Null for no header, a header that is not a bearer credential, a token that
- * matches no session, and an expired session. The route answers all of them
+ * matches no session, an expired session and an impersonation session, which
+ * works only as the browser's cookie. The route answers all of them
  * with the same 401, which tells the CLI to run `farmer login`.
  *
  * **The session is refreshed here, by hand.** better-auth slides the expiry in
@@ -230,6 +231,9 @@ export const resolveCliUser = async (
 	const found = await context.internalAdapter.findSession(token);
 	const now = Date.now();
 	if (!found || found.session.expiresAt.getTime() <= now) return null;
+	if ("impersonatedBy" in found.session && found.session.impersonatedBy) {
+		return null;
+	}
 	// A banned person keeps a stored session unless the ban removed it.
 	// Refuse the session here, as `authenticate` refuses an API token.
 	const { isBanned } = await import("@farmer/core/lib/ban");
