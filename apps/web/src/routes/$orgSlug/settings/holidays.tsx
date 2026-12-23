@@ -1,5 +1,10 @@
 import { matchesSearch } from "@farmer/core/lib/search";
 import { dayKeyInTz } from "@farmer/core/lib/time";
+import {
+	listHolidaysForYearInput,
+	MAX_HOLIDAY_YEAR,
+	MIN_HOLIDAY_YEAR,
+} from "@farmer/core/schema";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
 	useMutation,
@@ -45,7 +50,7 @@ import { setHolidayDisabled } from "#/server/holidays.ts";
 // fourteen dates.
 
 const searchSchema = z.object({
-	year: z.number().int().optional(),
+	year: listHolidaysForYearInput.optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/$orgSlug/settings/holidays")({
@@ -166,6 +171,7 @@ function HolidaysSettingsPage() {
 								variant="ghost"
 								size="icon-sm"
 								onClick={() => goToYear(year - 1)}
+								disabled={year <= MIN_HOLIDAY_YEAR}
 								aria-label="Previous year"
 							>
 								<CaretLeftIcon weight="regular" className="size-4" />
@@ -175,6 +181,7 @@ function HolidaysSettingsPage() {
 								variant="ghost"
 								size="icon-sm"
 								onClick={() => goToYear(year + 1)}
+								disabled={year >= MAX_HOLIDAY_YEAR}
 								aria-label="Next year"
 							>
 								<CaretRightIcon weight="regular" className="size-4" />

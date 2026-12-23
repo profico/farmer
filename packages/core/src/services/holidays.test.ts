@@ -20,9 +20,11 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import Holidays from "date-holidays";
+import { eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
+import { MAX_HOLIDAY_YEAR, MIN_HOLIDAY_YEAR } from "../schema/holidays";
 import { createTestDb, type TestDb } from "../test/harness";
 import { HOLIDAY_YEAR_CACHE_LIMIT, holidaysService } from "./holidays.service";
 import type { Ctx } from "./types";
@@ -175,27 +177,61 @@ describe("the per-year cache", () => {
 	test("evicts the least recently used year past its limit", async () => {
 		const evaluations = spyOn(Holidays.prototype, "getHolidays");
 		try {
-			// One Ctx, so the org's calendar inputs are read once, not per year.
-			const c = ctx(US_ORG);
-			const first = 3000;
-			const hot = 3001;
-			await holidaysService.listForYear(c, first);
-			await holidaysService.listForYear(c, hot);
-			// Fill the cache to its limit with years nobody asked for before, and
-			// keep touching `hot` so it stays recently used.
-			for (let i = 0; i < HOLIDAY_YEAR_CACHE_LIMIT; i++) {
-				await holidaysService.listForYear(c, 4000 + i);
-				await holidaysService.listForYear(c, hot);
+			const first = 2001;
+			const hot = 2002;
+			const us = ctx(US_ORG);
+			await holidaysService.listForYear(us, first);
+			await holidaysService.listForYear(us, hot);
+			// Fill the cache with the years of other countries, and keep touching
+			// `hot` so it stays recently used.
+			const years = MAX_HOLIDAY_YEAR - MIN_HOLIDAY_YEAR + 1;
+			const others = holidaysService
+				.listSupportedCountries()
+				.filter((c) => c.code !== "US")
+				.slice(0, Math.ceil(HOLIDAY_YEAR_CACHE_LIMIT / years));
+			for (const { code } of others) {
+				await db
+					.update(organization)
+					.set({ country: code })
+					.where(eq(organization.id, HR_ORG_2));
+				const other = ctx(HR_ORG_2);
+				for (let i = 0; i < years; i++) {
+					await holidaysService.listForYear(other, MIN_HOLIDAY_YEAR + i);
+					await holidaysService.listForYear(us, hot);
+				}
 			}
 
 			evaluations.mockClear();
-			await holidaysService.listForYear(c, hot);
+			await holidaysService.listForYear(us, hot);
 			expect(evaluations).toHaveBeenCalledTimes(0);
-			await holidaysService.listForYear(c, first);
+			await holidaysService.listForYear(us, first);
 			expect(evaluations).toHaveBeenCalledTimes(1);
 		} finally {
 			evaluations.mockRestore();
 		}
+	});
+});
+
+describe("inputs outside the calendar", () => {
+	test("a year out of range has no holidays and is not evaluated", async () => {
+		const evaluations = spyOn(Holidays.prototype, "getHolidays");
+		try {
+			const us = ctx(US_ORG);
+			for (const year of [MIN_HOLIDAY_YEAR - 1, MAX_HOLIDAY_YEAR + 1]) {
+				expect(await holidaysService.listForYear(us, year)).toEqual([]);
+			}
+			expect(evaluations).toHaveBeenCalledTimes(0);
+		} finally {
+			evaluations.mockRestore();
+		}
+	});
+
+	test("an unknown country has no holidays", async () => {
+		await db
+			.update(organization)
+			.set({ country: "US.1" })
+			.where(eq(organization.id, HR_ORG_2));
+		expect(await holidaysService.listForYear(ctx(HR_ORG_2), 2026)).toEqual([]);
 	});
 });
 

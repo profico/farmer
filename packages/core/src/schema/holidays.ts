@@ -2,7 +2,15 @@ import { z } from "zod";
 
 import { dayKeySchema } from "./day-key";
 
-export const listHolidaysForYearInput = z.coerce.number().int();
+// The years the calendar answers for, the same as in the report inputs.
+export const MIN_HOLIDAY_YEAR = 2000;
+export const MAX_HOLIDAY_YEAR = 2100;
+
+export const listHolidaysForYearInput = z.coerce
+	.number()
+	.int()
+	.min(MIN_HOLIDAY_YEAR)
+	.max(MAX_HOLIDAY_YEAR);
 export type ListHolidaysForYearInput = z.infer<typeof listHolidaysForYearInput>;
 
 // The same year as an object, for a query string (`GET /api/v1/…/holidays`).

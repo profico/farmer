@@ -2913,8 +2913,8 @@
 						"required": true,
 						"schema": {
 							"type": "integer",
-							"minimum": -9007199254740991,
-							"maximum": 9007199254740991
+							"minimum": 2000,
+							"maximum": 2100
 						}
 					}
 				],
