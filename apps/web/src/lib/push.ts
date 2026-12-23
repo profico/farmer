@@ -105,3 +105,13 @@ export async function disablePush(): Promise<void> {
 	await subscription.unsubscribe().catch(() => {});
 	await removePushSubscription({ data: { endpoint } }).catch(() => {});
 }
+
+const SIGN_OUT_PUSH_LIMIT_MS = 2000;
+
+/** Run before a sign-out, so that this browser gets no more notices for the
+ *  account. A failure or a slow network never holds the sign-out back. */
+export const disablePushBeforeSignOut = () =>
+	Promise.race([
+		disablePush().catch(() => {}),
+		new Promise((resolve) => setTimeout(resolve, SIGN_OUT_PUSH_LIMIT_MS)),
+	]);

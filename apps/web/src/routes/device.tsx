@@ -26,6 +26,7 @@ import { z } from "zod";
 import { AuthSplitPanel } from "#/components/auth-split-panel.tsx";
 import { AuthHead } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
+import { disablePushBeforeSignOut } from "#/lib/push.ts";
 import { getSession } from "#/server/auth.ts";
 import { getPublicAppConfig } from "#/server/config.ts";
 import { type DeviceClient, getDeviceClient } from "#/server/device.ts";
@@ -285,6 +286,7 @@ function DeviceApproval({
 	// account already opened stays bound to it, so the other account is refused —
 	// which is why "not yours" below says to start again instead.
 	const switchAccount = async () => {
+		await disablePushBeforeSignOut();
 		await authClient.signOut();
 		posthog.reset();
 		window.location.assign(

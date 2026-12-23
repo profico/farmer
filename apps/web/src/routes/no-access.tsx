@@ -13,7 +13,9 @@ import { z } from "zod";
 import { AuthSplitPanel } from "#/components/auth-split-panel.tsx";
 import { AuthHead, OrgMark } from "#/components/site/auth-parts.tsx";
 import { authClient } from "#/lib/auth-client.ts";
+import { stopImpersonating } from "#/lib/impersonation.ts";
 import { orgSlugOf, safeRedirectPath } from "#/lib/org-redirect.ts";
+import { disablePushBeforeSignOut } from "#/lib/push.ts";
 import { forgetEntered } from "#/queries/entered.ts";
 import { requireSession } from "#/server/auth.ts";
 import { getPublicAppConfig } from "#/server/config.ts";
@@ -57,13 +59,20 @@ export const Route = createFileRoute("/no-access")({
 			listMyPendingInvitations(),
 			listMyImportClaims(),
 		]);
-		return { config, invitations, claims, email: session.user.email };
+		return {
+			config,
+			invitations,
+			claims,
+			email: session.user.email,
+			impersonating: session.session.impersonatedBy ? session.user.name : null,
+		};
 	},
 	component: NoAccessPage,
 });
 
 function NoAccessPage() {
-	const { config, invitations, claims, email } = Route.useLoaderData();
+	const { config, invitations, claims, email, impersonating } =
+		Route.useLoaderData();
 	const target = safeRedirectPath(Route.useSearch().redirect);
 	const navigate = useNavigate();
 	const router = useRouter();
@@ -119,6 +128,7 @@ function NoAccessPage() {
 	};
 
 	const handleSignOut = async () => {
+		await disablePushBeforeSignOut();
 		await authClient.signOut();
 		forgetEntered(queryClient);
 		posthog.reset();
@@ -215,10 +225,27 @@ function NoAccessPage() {
 				<div className="fm-auth-callout">
 					<EnvelopeSimpleIcon size={20} weight="duotone" aria-hidden />
 					<span>
-						Ask an administrator to invite{" "}
-						<b className="fm-auth-strong">{email}</b>. The invitation arrives by
+						Ask an administrator to invite or restore{" "}
+						<b className="fm-auth-strong">{email}</b>. An invitation arrives by
 						email, and in Slack when the workspace has Slack connected.
 					</span>
+				</div>
+			)}
+
+			{impersonating && (
+				<div className="fm-auth-switch">
+					<span className="fm-muted">Impersonating {impersonating}</span>
+					<button
+						type="button"
+						className="fm-auth-link"
+						onClick={() =>
+							stopImpersonating().catch((error: Error) =>
+								toast.error(error.message),
+							)
+						}
+					>
+						Stop impersonating
+					</button>
 				</div>
 			)}
 
