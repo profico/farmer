@@ -113,7 +113,7 @@ describe("slackService.sendInvitation", () => {
 			"*Ana &lt;Admin&gt; invited you to join Smith &amp; Co* as member.";
 		expect(post?.get("text")).toBe(text);
 		expect(JSON.parse(post?.get("blocks") ?? "[]")).toEqual([
-			{ type: "section", text: { type: "mrkdwn", text } },
+			{ type: "section", text: { type: "mrkdwn", text, verbatim: true } },
 			{
 				type: "actions",
 				elements: [

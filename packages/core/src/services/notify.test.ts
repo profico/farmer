@@ -321,7 +321,7 @@ describe("the Slack text", () => {
 				linkLabel: "Open Overtime",
 			}),
 		).toEqual([
-			{ type: "section", text: { type: "mrkdwn", text: "x" } },
+			{ type: "section", text: { type: "mrkdwn", text: "x", verbatim: true } },
 			{
 				type: "actions",
 				elements: [
