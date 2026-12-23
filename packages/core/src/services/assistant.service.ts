@@ -1061,13 +1061,27 @@ const insertAnswer = async (
 		const late =
 			history.slice(start + 1).some((row) => row.role === "assistant") ||
 			!values.content?.trim();
-		if (superseded && late) return null;
+		if (!superseded) {
+			// After the lock, so the row sorts after a message that got in first.
+			return insertMessage(ctx, conversationId, values, {
+				client: tx,
+				sequenced: true,
+			});
+		}
+		if (late) return null;
+		// It sorts before the message that ended its turn, not under it.
+		const next = history
+			.slice(history.findIndex((row) => row.id === questionRowId) + 1)
+			.find((row) => row.role === "user");
 		return insertMessage(
 			ctx,
 			conversationId,
-			superseded ? { ...values, toolCalls: null } : values,
-			// After the lock, so the row sorts after a message that got in first.
-			{ client: tx, sequenced: true },
+			{
+				...values,
+				toolCalls: null,
+				createdAt: next && new Date(next.createdAt.getTime() - 1),
+			},
+			{ client: tx },
 		);
 	});
 
@@ -1204,8 +1218,8 @@ type ToolResult = { ok: boolean; content: string; undo?: AssistantUndo | null };
 
 /** Result fields that hold stored text. */
 const FREE_TEXT = new Set([
-	"authorName",
 	"description",
+	"meetingUrl",
 	"message",
 	"syncedDescription",
 	"title",

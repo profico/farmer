@@ -112,6 +112,7 @@ const FIELDS = new Map<string, { label: string; resolve?: Resolve }>([
 	["timerId", { label: "Timer", resolve: timerText }],
 	["description", { label: "Note" }],
 	["durationSeconds", { label: "Hours" }],
+	["hoursSoFarSeconds", { label: "Hours so far" }],
 	["headStartSeconds", { label: "Head start" }],
 	["measuredSeconds", { label: "Measured" }],
 	["projectGithubRepoId", { label: "Repository", resolve: repoName }],
@@ -142,6 +143,17 @@ const plainText = (key: string, value: JsonValue) => {
 	return scalar.success ? String(scalar.data) : JSON.stringify(value);
 };
 
+const repoRef = z.object({ projectGithubRepoId: z.string() });
+
+/** The repository of a commit or pull request. An attach names no project, so
+ *  it comes off the entry. */
+const refRepo = async (ctx: Ctx, id: string, args: JsonRecord) => {
+	const projectId =
+		args.projectId ??
+		(await timeEntriesService.getOwn(ctx, String(args.timeEntryId)))?.projectId;
+	return repoName(ctx, id, { ...args, projectId: projectId ?? null });
+};
+
 /** A value as text. An id that cannot be resolved shows as it is. */
 const cellText = async (
 	ctx: Ctx,
@@ -149,6 +161,12 @@ const cellText = async (
 	value: JsonValue,
 	args: JsonRecord,
 ) => {
+	const ref = repoRef.safeParse(value);
+	if (ref.success) {
+		const repoId = ref.data.projectGithubRepoId;
+		const repo = await refRepo(ctx, repoId, args).catch(() => null);
+		return `${repo ?? repoId} ${plainText(key, value)}`;
+	}
 	const resolve = FIELDS.get(key)?.resolve;
 	const id = z.string().min(1).safeParse(value);
 	if (!resolve || !id.success) return plainText(key, value);
@@ -185,11 +203,15 @@ const stopTimerArgs = async (
 	if (!view?.here) return args;
 	// A measured figure from a form is logged on top of the entry's own hours.
 	const measured = z.number().safeParse(args.measuredSeconds);
+	// Without one the timer keeps counting until the approval.
+	const length: JsonRecord = measured.success
+		? {
+				durationSeconds: snapToQuarterHour(view.entrySeconds + measured.data),
+			}
+		: { hoursSoFarSeconds: view.snappedSeconds };
 	const logged: JsonRecord = {
 		date: view.entryDate ?? dayKeyInTz(view.startedAt, await ctxTimezone(ctx)),
-		durationSeconds: measured.success
-			? snapToQuarterHour(view.entrySeconds + measured.data)
-			: view.snappedSeconds,
+		...length,
 		projectId: view.projectId,
 		taskId: view.taskId,
 		description: view.description,
@@ -199,6 +221,13 @@ const stopTimerArgs = async (
 };
 
 const record = z.record(z.string(), z.json());
+
+/** A timer that continues an entry takes these from the entry. */
+const startTimerArgs = (args: JsonRecord): JsonRecord => {
+	if (!args.timeEntryId) return args;
+	const { projectId: _p, taskId: _t, description: _d, ...used } = args;
+	return used;
+};
 
 /**
  * Every argument of a call as a table, for a card whose tool has no rows of its
@@ -211,10 +240,11 @@ export const argumentTable = async (
 ): Promise<ApprovalPreview | null> => {
 	const parsed = record.safeParse(tool.schema.safeParse(args).data);
 	const given = parsed.success ? parsed.data : args;
+	const used = tool.name === "start_timer" ? startTimerArgs(given) : given;
 	const shown =
 		tool.name === "stop_timer"
-			? await stopTimerArgs(ctx, given).catch(() => given)
-			: given;
+			? await stopTimerArgs(ctx, used).catch(() => used)
+			: used;
 	const rows = await Promise.all(
 		Object.entries(shown).map(([key, value]) =>
 			argumentRows(ctx, key, value, shown),

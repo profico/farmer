@@ -1399,18 +1399,27 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "update_time_entry",
 		kind: "write",
 		description:
-			"Change an existing time entry of the current user. Send every field, not just the changed one, except that a note left out stays as it is. To change only the note, use update_entry_description.",
+			"Change an existing time entry of the current user. Send every field, not just the changed one, except that a project or note left out stays as it is. To change only the note, use update_entry_description.",
 		schema: updateTimeEntryToolInput,
 		undo: undoUpdateEntry,
 		summarize: (_ctx, args) =>
 			`Change an entry on ${args.date} to ${hours(args.durationSeconds)}`,
 		run: async (ctx, args) => {
 			const input = updateTimeEntryToolInput.parse(args);
-			// A write result carries no note, so the model may not have it to send.
-			const description =
-				input.description ??
-				(await timeEntriesService.getOwn(ctx, input.timeEntryId))?.description;
-			return timeEntriesService.update(ctx, { ...input, description });
+			// The service clears what is left out, and a write result carries no
+			// note for the model to send back. An absence takes no project.
+			const [stored, absences] = await Promise.all([
+				timeEntriesService.getOwn(ctx, input.timeEntryId),
+				tasksService.absenceTaskIds(),
+			]);
+			const storedProject = absences.has(input.taskId)
+				? undefined
+				: stored?.projectId;
+			return timeEntriesService.update(ctx, {
+				...input,
+				projectId: input.projectId ?? storedProject ?? undefined,
+				description: input.description ?? stored?.description,
+			});
 		},
 	},
 	{

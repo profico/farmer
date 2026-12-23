@@ -49,6 +49,7 @@ import {
 	task,
 	timeEntry,
 } from "../db/schema/domain";
+import { projectGithubRepo } from "../db/schema/github";
 import type { JsonRecord } from "../lib/json";
 import {
 	ABORTED,
@@ -3082,6 +3083,36 @@ describe("a message sent while a turn still works", () => {
 		},
 	);
 
+	test("during a model call: its text stays with its own question", async () => {
+		const chat = await startChat(ctxFor(WORKER));
+		const model = chatModel();
+		const stream = model.streamChatCompletion;
+		model.streamChatCompletion = async () => {
+			model.streamChatCompletion = stream;
+			await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				message: "second",
+			});
+			return turn({ content: "A late answer." });
+		};
+		// The newer turn stores no answer of its own.
+		script = [turn({})];
+		await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "first",
+		});
+		const rows = await db.query.assistantMessage.findMany({
+			where: eq(assistantMessage.conversationId, chat.id),
+			orderBy: asc(assistantMessage.createdAt),
+		});
+
+		expect(rows.map((row) => row.content)).toEqual([
+			"first",
+			"A late answer.",
+			"second",
+		]);
+	});
+
 	test("during a model call: its calls are dropped", async () => {
 		const chat = await startChat(ctxFor(WORKER));
 		const model = chatModel();
@@ -3141,13 +3172,12 @@ describe("what the model gets back from a write", () => {
 });
 
 describe("what an approval card shows", () => {
-	test("update_time_entry keeps a note that is left out", async () => {
+	test("update_time_entry keeps a project and note left out", async () => {
 		const entry = await seedOwn("kept note");
 		const tool = present(findTool("update_time_entry"), "update_time_entry");
 		await tool.run(ctxFor(WORKER), {
 			timeEntryId: entry.id,
 			date: entry.date,
-			projectId,
 			taskId: devTaskId,
 			durationSeconds: 3600,
 		});
@@ -3157,6 +3187,7 @@ describe("what an approval card shows", () => {
 			.where(eq(timeEntry.id, entry.id));
 
 		expect(row?.description).toBe("kept note");
+		expect(row?.projectId).toBe(projectId);
 		expect(row?.durationSeconds).toBe(3600);
 	});
 
@@ -3243,6 +3274,46 @@ describe("what an approval card shows", () => {
 
 		expect(cells).toContainEqual(["Project", "Product"]);
 		expect(cells).toContainEqual(["Hourly price", "5"]);
+		expect(cells).toContainEqual(["Client", missing]);
+	});
+
+	test("a commit names its repository", async () => {
+		const entry = await seedOwn("code review");
+		const [repo] = await db
+			.insert(projectGithubRepo)
+			.values({
+				organizationId: ORG,
+				projectId,
+				githubRepoId: 1,
+				owner: "acme",
+				name: "web",
+				fullName: "acme/web",
+			})
+			.returning();
+		const tool = present(findTool("attach_commits"), "attach_commits");
+		const table = await argumentTable(ctxFor(WORKER), tool, {
+			timeEntryId: entry.id,
+			commits: [
+				{
+					projectGithubRepoId: present(repo, "repo").id,
+					sha: "a".repeat(40),
+				},
+			],
+		});
+
+		expect(table?.rows.at(-1)?.cells).toEqual(["Commits", "acme/web aaaaaaa"]);
+	});
+
+	test("a timer that continues an entry shows only what it takes", async () => {
+		const entry = await seedOwn("entry note");
+		const tool = present(findTool("start_timer"), "start_timer");
+		const table = await argumentTable(ctxFor(WORKER), tool, {
+			timeEntryId: entry.id,
+			taskId: devTaskId,
+			description: "other note",
+		});
+
+		expect(table?.rows.map((row) => row.cells[0])).toEqual(["Entry"]);
 	});
 
 	test("stop_timer with no arguments shows what it will log", async () => {
@@ -3257,7 +3328,7 @@ describe("what an approval card shows", () => {
 		await timersService.discard(ctxFor(WORKER));
 		const cells = table?.rows.map((row) => row.cells) ?? [];
 
-		expect(cells).toContainEqual(["Hours", "1.00h"]);
+		expect(cells).toContainEqual(["Hours so far", "1.00h"]);
 		expect(cells).toContainEqual(["Project", "Product"]);
 		expect(cells).toContainEqual(["Task", "Development"]);
 		expect(cells).toContainEqual(["Note", "pairing"]);
