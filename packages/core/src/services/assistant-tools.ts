@@ -2019,13 +2019,11 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 			"Delete a Vacation or Sick Leave entry by id. Deleting somebody else's needs PM rights over a project they are on.",
 		schema: z.object({ timeEntryId: deleteTimeEntryInput }),
 		summarize: async (ctx, args) => {
-			// Own entries only, so somebody else's absence falls back to the generic
-			// wording rather than leaking whose day it was into the caller's card.
 			const row = await timeEntriesService
-				.getOwn(ctx, String(args.timeEntryId))
+				.getRemovableAbsence(ctx, String(args.timeEntryId))
 				.catch(() => null);
 			return row
-				? `Delete ${row.task?.name ?? "absence"} on ${row.date}`
+				? `Delete ${row.task} of ${row.person} on ${row.date}`
 				: "Delete an absence entry";
 		},
 		run: async (ctx, args) => {

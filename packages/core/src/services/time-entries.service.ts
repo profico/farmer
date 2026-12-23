@@ -18,7 +18,7 @@ import {
 import postgres from "postgres";
 
 import { db } from "../db";
-import { member } from "../db/schema/auth";
+import { member, user } from "../db/schema/auth";
 import {
 	projectMember,
 	recurringBlockRuleSkip,
@@ -2417,6 +2417,28 @@ const canReadAbsenceOf = async (ctx: Ctx, userId: string): Promise<boolean> => {
 	return access.canOverrideAbsenceFor(await projectIdsForUser(ctx, userId));
 };
 
+/** The absence entry that the caller may remove, on somebody's behalf. */
+const requireRemovableAbsence = async (ctx: Ctx, timeEntryId: string) => {
+	const existing = await db.query.timeEntry.findFirst({
+		where: and(
+			eq(timeEntry.id, timeEntryId),
+			eq(timeEntry.organizationId, ctx.organizationId),
+		),
+		with: { task: true },
+	});
+	if (!existing) throw new Error("Time entry not found");
+	if (!existing.task.isAbsence) {
+		throw new Error("Only absence entries can be removed here");
+	}
+
+	const access = await ctxAccess(ctx);
+	const shared = await projectIdsForUser(ctx, existing.userId);
+	if (!access.canOverrideAbsenceFor(shared)) {
+		throw new AccessError("You cannot correct this person's absence");
+	}
+	return existing;
+};
+
 /** What a week copy did. `blockedDays` names the days that would have breached
  *  the 24-hour ceiling — reported rather than thrown, so one over-full
  *  Wednesday does not cost the other six days. */
@@ -4232,24 +4254,23 @@ export const timeEntriesService = {
 		});
 	},
 
-	removeAbsence: async (ctx: Ctx, timeEntryId: string) => {
-		const existing = await db.query.timeEntry.findFirst({
-			where: and(
-				eq(timeEntry.id, timeEntryId),
-				eq(timeEntry.organizationId, ctx.organizationId),
-			),
-			with: { task: true },
-		});
-		if (!existing) throw new Error("Time entry not found");
-		if (!existing.task.isAbsence) {
-			throw new Error("Only absence entries can be removed here");
-		}
+	/** What `removeAbsence` would delete, for an approval card. */
+	getRemovableAbsence: async (ctx: Ctx, timeEntryId: string) => {
+		const row = await requireRemovableAbsence(ctx, timeEntryId);
+		const [person] = await db
+			.select({ name: user.name })
+			.from(user)
+			.where(eq(user.id, row.userId));
+		return {
+			person: person?.name ?? row.userId,
+			task: row.task.name,
+			date: row.date,
+			durationSeconds: row.durationSeconds,
+		};
+	},
 
-		const access = await ctxAccess(ctx);
-		const shared = await projectIdsForUser(ctx, existing.userId);
-		if (!access.canOverrideAbsenceFor(shared)) {
-			throw new AccessError("You cannot correct this person's absence");
-		}
+	removeAbsence: async (ctx: Ctx, timeEntryId: string) => {
+		const existing = await requireRemovableAbsence(ctx, timeEntryId);
 		await assertNotSynced(ctx, [existing.id]);
 
 		const tz = await ctxTimezone(ctx);
