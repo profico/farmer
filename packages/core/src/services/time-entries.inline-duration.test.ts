@@ -304,17 +304,20 @@ describe("a project that takes no more hours", () => {
 
 			await expect(length(3 * HOUR)).rejects.toThrow("archived");
 			await expect(cell(3 * HOUR)).rejects.toThrow("archived");
-			await expect(
-				timeEntriesService.create(ctx(), {
-					projectId,
-					taskId: devTaskId,
-					date: DAY,
-					description: "Work",
-					durationSeconds: HOUR,
-					overtime: false,
-					fillsDay: false,
-				}),
-			).rejects.toThrow("archived");
+			const again = {
+				projectId,
+				taskId: devTaskId,
+				date: "2026-08-12",
+				description: "Work",
+				durationSeconds: HOUR,
+				overtime: false,
+				fillsDay: false,
+			};
+			await expect(timeEntriesService.create(ctx(), again)).rejects.toThrow(
+				"archived",
+			);
+			// Undo of a delete puts the hours back.
+			await timeEntriesService.create(ctx(), again, { restoring: true });
 			expect(
 				await timeEntriesService.copyDay(ctx(), {
 					fromDate: DAY,

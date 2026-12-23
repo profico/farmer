@@ -1,4 +1,4 @@
-import { createTimeEntry } from "#/server/time-entries.ts";
+import { restoreTimeEntry } from "#/server/time-entries.ts";
 
 // Undo for a deleted time entry, shared by the two screens that delete one: the
 // timesheet row (`components/time/entry-block-row.tsx`) and the unfiled-entries
@@ -48,7 +48,7 @@ export const restoreTimeEntries = async (
 	entries: DeletedTimeEntry[],
 ): Promise<void> => {
 	for (const entry of entries) {
-		await createTimeEntry({
+		await restoreTimeEntry({
 			data: {
 				taskId: entry.taskId,
 				projectId: entry.projectId ?? undefined,

@@ -2809,13 +2809,15 @@ export const timeEntriesService = {
 		// `unasked`: the caller had no way to ask for a description (the week
 		// grid's cells). Every path where a person is filling in a form leaves it
 		// unset and gets the rule.
-		{ unasked = false }: { unasked?: boolean } = {},
+		// `restoring`: Undo of a delete puts back hours the project already had,
+		// so an archived project takes them.
+		{ unasked = false, restoring = false } = {},
 	) => {
 		if (input.projectId) {
 			await assertProjectInOrg(ctx, input.projectId);
 			const access = await ctxAccess(ctx);
 			access.assertCanTrackOn(input.projectId);
-			await assertProjectActive(ctx, input.projectId);
+			if (!restoring) await assertProjectActive(ctx, input.projectId);
 		}
 		const taskRow = await assertTaskAvailable(
 			ctx,

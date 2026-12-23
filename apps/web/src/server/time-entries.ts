@@ -54,6 +54,16 @@ export const createTimeEntry = createServerFn({ method: "POST" })
 		return entry;
 	});
 
+/** Undo of a delete. A function of its own, so that no other surface can send
+ *  `restoring`. */
+export const restoreTimeEntry = createServerFn({ method: "POST" })
+	.middleware([orgMiddleware])
+	.validator(createTimeEntryInput)
+	.handler(async ({ data, context }) => {
+		const { timeEntriesService } = await import("@farmer/core/services");
+		return timeEntriesService.create(context.ctx, data, { restoring: true });
+	});
+
 export const updateTimeEntry = createServerFn({ method: "POST" })
 	.middleware([orgMiddleware])
 	.validator(updateTimeEntryInput)
