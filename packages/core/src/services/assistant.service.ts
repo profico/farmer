@@ -1191,6 +1191,17 @@ const stringifyResult = (value: Serializable | void) => {
 
 type ToolResult = { ok: boolean; content: string; undo?: AssistantUndo | null };
 
+/** Result fields that hold stored text, which a third party may have written. */
+const FREE_TEXT = new Set(["authorName", "description", "message", "title"]);
+
+/** A write does not mark the turn, so its result carries no stored text back. */
+const withoutFreeText = (value: Serializable | void): Serializable =>
+	JSON.parse(
+		JSON.stringify(value ?? null, (key, field) =>
+			FREE_TEXT.has(key) ? undefined : field,
+		),
+	);
+
 /** Runs one tool and returns what the model should be told, including on
  *  failure — a thrown `AccessError` is information the model can act on
  *  ("you aren't assigned to that project"), not a reason to end the turn. */
@@ -1231,7 +1242,9 @@ const executeTool = async (
 		// Before the write: the inverse needs the state the write replaces.
 		const capture = await tool.undo?.(ctx, args).catch(() => null);
 		const value = await tool.run(ctx, args);
-		const text = stringifyResult(value);
+		const text = stringifyResult(
+			tool.kind === "write" ? withoutFreeText(value) : value,
+		);
 		return {
 			ok: true,
 			content: taintsTurn(call.name) ? `${text}\n${UNTRUSTED_NOTE}` : text,

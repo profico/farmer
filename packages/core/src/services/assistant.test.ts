@@ -3028,6 +3028,36 @@ describe("a message sent while a turn still works", () => {
 	});
 });
 
+describe("what the model gets back from a write", () => {
+	test("no stored text", async () => {
+		const entry = await seedOwn("Weekly sync with a long title");
+		const chat = await startChat(ctxFor(WORKER));
+		script = [
+			turn({
+				toolCalls: [
+					{
+						id: "call-overtime",
+						name: "set_overtime",
+						arguments: JSON.stringify({
+							timeEntryId: entry.id,
+							overtime: true,
+						}),
+					},
+				],
+			}),
+			turn({ content: "Done." }),
+		];
+		await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "mark it",
+		});
+
+		const [result] = await toolRowsFor(chat.id, "call-overtime");
+		expect(result?.content).toContain(entry.id);
+		expect(result?.content).not.toContain("Weekly sync");
+	});
+});
+
 describe("what an approval card shows", () => {
 	test("a write with no rows of its own lists every value", async () => {
 		const entry = await seedOwn("old note");
