@@ -38,7 +38,7 @@ import {
 	type ReminderKind,
 	type ReminderSettings,
 } from "../schema/reminder-settings";
-import { shownEmail } from "./claim-name";
+import { shownEmail, shownName } from "./claim-name";
 import {
 	complianceService,
 	type TrackingReport,
@@ -273,7 +273,11 @@ const logReminders = async (
 	if (holidays.has(dayKey)) return [];
 
 	const people = await db
-		.select({ userId: member.userId, name: user.name, email: shownEmail() })
+		.select({
+			userId: member.userId,
+			name: shownName(ctx.organizationId),
+			email: shownEmail(),
+		})
 		.from(member)
 		.innerJoin(user, eq(user.id, member.userId))
 		.leftJoin(
@@ -607,7 +611,7 @@ const digest = async (
 			.select({
 				userId: member.userId,
 				role: member.role,
-				name: user.name,
+				name: shownName(ctx.organizationId),
 				email: shownEmail(),
 			})
 			.from(member)
