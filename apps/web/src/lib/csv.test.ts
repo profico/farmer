@@ -23,9 +23,14 @@ describe("toCsv", () => {
 		expect(cell("+1+1")).toBe("'+1+1");
 		expect(cell("-1+1")).toBe("'-1+1");
 		expect(cell("@SUM(A1)")).toBe("'@SUM(A1)");
-		expect(cell("\t=1+1")).toBe("'\t=1+1");
-		expect(cell("\r=1+1")).toBe('"\'\r=1+1"');
+		expect(cell("\t=1+1")).toBe("'\t'=1+1");
+		expect(cell("\r=1+1")).toBe("\"'\r'=1+1\"");
 		expect(cell("=cmd|' /C calc'!A0")).toBe("'=cmd|' /C calc'!A0");
+	});
+
+	test("prefixes a formula after a separator inside a cell", () => {
+		expect(cell("a;=1+1")).toBe("a;'=1+1");
+		expect(cell("a\n@SUM(A1)")).toBe('"a\n\'@SUM(A1)"');
 	});
 
 	test("prefixes before quoting, so the quote wraps the whole cell", () => {
