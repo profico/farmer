@@ -3141,6 +3141,25 @@ describe("what the model gets back from a write", () => {
 });
 
 describe("what an approval card shows", () => {
+	test("update_time_entry keeps a note that is left out", async () => {
+		const entry = await seedOwn("kept note");
+		const tool = present(findTool("update_time_entry"), "update_time_entry");
+		await tool.run(ctxFor(WORKER), {
+			timeEntryId: entry.id,
+			date: entry.date,
+			projectId,
+			taskId: devTaskId,
+			durationSeconds: 3600,
+		});
+		const [row] = await db
+			.select()
+			.from(timeEntry)
+			.where(eq(timeEntry.id, entry.id));
+
+		expect(row?.description).toBe("kept note");
+		expect(row?.durationSeconds).toBe(3600);
+	});
+
 	test("another person's absence, only for who may remove it", async () => {
 		const vacation = present(
 			(await tasksService.listAbsenceTasks())[0],

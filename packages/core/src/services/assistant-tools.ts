@@ -444,10 +444,16 @@ const assemblyCells = (
 	// A fill block carries no duration: it claims whatever is left of the day,
 	// and printing "0h" for it would be a lie the person is asked to agree to.
 	const length = row.fillsDay ? "rest of day" : hours(row.durationSeconds);
+	const attached = (value: JsonValue | undefined, noun: string) => {
+		const count = Array.isArray(value) ? value.length : 0;
+		return count ? `(attaches ${count} ${noun}${count === 1 ? "" : "s"})` : "";
+	};
 	const note = [
 		String(row.description ?? "") || "—",
 		row.calendarEventId ? "(replaces the synced meeting)" : "",
 		String(row.meetingUrl ?? ""),
+		attached(row.commits, "commit"),
+		attached(row.pullRequests, "pull request"),
 	];
 	return [
 		row.taskId ? named(taskName, String(row.taskId)) : "—",
@@ -1393,13 +1399,19 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "update_time_entry",
 		kind: "write",
 		description:
-			"Change an existing time entry of the current user. Send every field, not just the changed one. To change only the note, use update_entry_description.",
+			"Change an existing time entry of the current user. Send every field, not just the changed one, except that a note left out stays as it is. To change only the note, use update_entry_description.",
 		schema: updateTimeEntryToolInput,
 		undo: undoUpdateEntry,
 		summarize: (_ctx, args) =>
 			`Change an entry on ${args.date} to ${hours(args.durationSeconds)}`,
-		run: async (ctx, args) =>
-			timeEntriesService.update(ctx, updateTimeEntryToolInput.parse(args)),
+		run: async (ctx, args) => {
+			const input = updateTimeEntryToolInput.parse(args);
+			// A write result carries no note, so the model may not have it to send.
+			const description =
+				input.description ??
+				(await timeEntriesService.getOwn(ctx, input.timeEntryId))?.description;
+			return timeEntriesService.update(ctx, { ...input, description });
+		},
 	},
 	{
 		name: "update_entry_description",
