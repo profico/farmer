@@ -32,9 +32,12 @@ export type SignInAction =
 	| "browser"
 	| "token";
 
-/** What the sign-in handlers read and set. `attempt` has a number for each
- *  attempt. A poll stops once a newer attempt, a cancel or leaving the screen
- *  changed it. */
+/** The number of the newest attempt of all sign-in screens: a screen can stay
+ *  mounted under a newer one. */
+let latest = 0;
+
+/** What the sign-in handlers read and set. `attempt` is the number of the
+ *  screen's own attempt, or 0 after a cancel or leaving the screen. */
 type Flow = {
 	server: string;
 	signIn: (server: string, token: string) => Promise<void>;
@@ -44,30 +47,66 @@ type Flow = {
 	setError: (message: string | null) => void;
 };
 
-/** Checks a token with `GET /me`, then keeps it. */
-const finish = async (flow: Flow, candidate: string) => {
-	await new FarmerClient(transportFor(flow.server), candidate).me();
-	await flow.signIn(flow.server, candidate);
-};
-
-const fail = (flow: Flow, failure: Error) => {
-	flow.attempt.current += 1;
-	flow.setError(failure.message);
+const cancel = (flow: Flow) => {
+	flow.attempt.current = 0;
 	flow.setCode(null);
 	flow.setRunning(null);
 };
 
+const begin = (flow: Flow, running: SignInAction) => {
+	latest += 1;
+	flow.attempt.current = latest;
+	flow.setRunning(running);
+	return latest;
+};
+
+const isCurrent = (flow: Flow, mine: number) =>
+	mine === latest && mine === flow.attempt.current;
+
+/** Ends an attempt that is no longer current. It resets the screen only when
+ *  another screen replaced it. */
+const drop = (flow: Flow, mine: number) => {
+	if (flow.attempt.current === mine) cancel(flow);
+};
+
+const fail = (flow: Flow, mine: number, failure: Error) => {
+	if (!isCurrent(flow, mine)) {
+		drop(flow, mine);
+		return;
+	}
+	cancel(flow);
+	flow.setError(failure.message);
+};
+
+/** Checks a token with `GET /me`, then keeps it. */
+const finish = async (flow: Flow, mine: number, candidate: string) => {
+	await new FarmerClient(transportFor(flow.server), candidate).me();
+	if (!isCurrent(flow, mine)) {
+		drop(flow, mine);
+		return;
+	}
+	await flow.signIn(flow.server, candidate);
+};
+
 /** Finish, and show a failure on the screen. */
-const finishOrFail = async (flow: Flow, candidate: string) => {
+const finishOrFail = async (flow: Flow, mine: number, candidate: string) => {
 	try {
-		await finish(flow, candidate);
+		await finish(flow, mine, candidate);
 	} catch (failure) {
-		fail(flow, failure instanceof Error ? failure : new Error(String(failure)));
+		fail(
+			flow,
+			mine,
+			failure instanceof Error ? failure : new Error(String(failure)),
+		);
 	}
 };
 
 /** The end of a provider or a password sign-in. */
-const settle = async (flow: Flow, outcome: SignInOutcome) => {
+const settle = async (flow: Flow, mine: number, outcome: SignInOutcome) => {
+	if (!isCurrent(flow, mine)) {
+		drop(flow, mine);
+		return;
+	}
 	if (outcome.kind === "cancelled") {
 		flow.setRunning(null);
 		return;
@@ -77,14 +116,13 @@ const settle = async (flow: Flow, outcome: SignInOutcome) => {
 		flow.setRunning(null);
 		return;
 	}
-	await finishOrFail(flow, outcome.token);
+	await finishOrFail(flow, mine, outcome.token);
 };
 
 const withProvider = async (flow: Flow, method: SignInMethod) => {
 	flow.setError(null);
-	flow.setRunning(`provider:${method.id}`);
-	flow.attempt.current += 1;
-	await settle(flow, await signInWithProvider(flow.server, method));
+	const mine = begin(flow, `provider:${method.id}`);
+	await settle(flow, mine, await signInWithProvider(flow.server, method));
 };
 
 const withPassword = async (flow: Flow, email: string, password: string) => {
@@ -93,38 +131,46 @@ const withPassword = async (flow: Flow, email: string, password: string) => {
 		flow.setError("Enter your email and your password.");
 		return;
 	}
-	flow.setRunning("password");
-	flow.attempt.current += 1;
+	const mine = begin(flow, "password");
 	await settle(
 		flow,
+		mine,
 		await signInWithPassword(flow.server, email.trim(), password),
 	);
 };
 
 const withBrowser = async (flow: Flow) => {
 	flow.setError(null);
-	flow.setRunning("browser");
-	flow.attempt.current += 1;
-	const mine = flow.attempt.current;
+	const mine = begin(flow, "browser");
 	const transport = transportFor(flow.server);
 	try {
 		const started = await requestDeviceCode(transport);
+		if (!isCurrent(flow, mine)) {
+			drop(flow, mine);
+			return;
+		}
 		flow.setCode(started);
 		void openApproval(started.verificationUriComplete);
 		// On Android the app's timers pause while the Custom Tab is in
 		// front, so this poll runs again as soon as the person comes back.
 		const approved = await pollForToken(transport, started, {
 			now: Date.now,
-			cancelled: () => flow.attempt.current !== mine,
+			cancelled: () => !isCurrent(flow, mine),
 		});
-		if (!approved) return;
+		if (!approved) {
+			drop(flow, mine);
+			return;
+		}
 		if (Platform.OS === "ios") {
 			await WebBrowser.dismissBrowser().catch(() => undefined);
 		}
-		await finish(flow, approved);
+		await finish(flow, mine, approved);
 	} catch (failure) {
-		if (flow.attempt.current !== mine) return;
-		fail(flow, failure instanceof Error ? failure : new Error(String(failure)));
+		fail(
+			flow,
+			mine,
+			failure instanceof Error ? failure : new Error(String(failure)),
+		);
 	}
 };
 
@@ -135,14 +181,7 @@ const withToken = async (flow: Flow, token: string) => {
 		flow.setError(`An API token starts with ${API_TOKEN_PREFIX}.`);
 		return;
 	}
-	flow.setRunning("token");
-	await finishOrFail(flow, candidate);
-};
-
-const cancel = (flow: Flow) => {
-	flow.attempt.current += 1;
-	flow.setCode(null);
-	flow.setRunning(null);
+	await finishOrFail(flow, begin(flow, "token"), candidate);
 };
 
 /** The state of the sign-in screen, and the ways to sign in. */
@@ -156,12 +195,13 @@ export const useSignInFlow = (server: string) => {
 	const [password, setPassword] = useState("");
 	const attempt = useRef(0);
 
-	useEffect(
-		() => () => {
-			attempt.current += 1;
-		},
-		[],
-	);
+	useEffect(() => {
+		// A new screen ends the attempts of the screens before it.
+		latest += 1;
+		return () => {
+			attempt.current = 0;
+		};
+	}, []);
 
 	const flow: Flow = {
 		server,
