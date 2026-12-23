@@ -20,6 +20,7 @@ import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	recurringBlockRule,
 	task,
 	timeEntry,
@@ -335,6 +336,13 @@ describe("a claim", () => {
 			daysOfWeek: [1],
 			durationSeconds: 1800,
 		});
+		await db.insert(projectShare).values({
+			organizationId: ORG,
+			projectId,
+			userId: placeholder,
+			month: "2025-03-01",
+			sharePct: 50,
+		});
 		expect(await holdersOf(placeholder)).toContain("time_entry.user_id");
 
 		const claims = await importClaimsService.pendingFor(caller.userId);
@@ -391,6 +399,12 @@ describe("a claim", () => {
 		expect(mine.leads).toHaveLength(1);
 		expect(mine.hours).toHaveLength(1);
 		expect(mine.rules).toHaveLength(1);
+		expect(
+			await db
+				.select()
+				.from(projectShare)
+				.where(eq(projectShare.userId, caller.userId)),
+		).toHaveLength(1);
 
 		const profile = present(
 			await db.query.memberProfile.findFirst({
@@ -590,9 +604,39 @@ describe("a claim", () => {
 			fillsDay: true,
 		});
 		await entry(placeholder, "2025-03-10", 3 * 3600);
+		// A recurring rule can give the placeholder a fill block on the same day.
+		await db.insert(timeEntry).values({
+			organizationId: ORG,
+			userId: placeholder,
+			date: "2025-03-10",
+			taskId,
+			projectId,
+			description: "rest of day",
+			durationSeconds: 5 * 3600,
+			fillsDay: true,
+		});
+		// And the absence sync can book one absence day on both.
+		for (const userId of [placeholder, caller.userId]) {
+			await db.insert(timeEntry).values({
+				organizationId: ORG,
+				userId,
+				date: "2025-03-12",
+				taskId,
+				projectId,
+				description: "vacation",
+				durationSeconds: 8 * 3600,
+				absenceIoId: "absence-1",
+			});
+		}
 
 		await importClaimsService.accept(caller);
 
+		expect(
+			await db
+				.select()
+				.from(timeEntry)
+				.where(eq(timeEntry.absenceIoId, "absence-1")),
+		).toHaveLength(1);
 		const fill = present(
 			await db.query.timeEntry.findFirst({
 				where: and(

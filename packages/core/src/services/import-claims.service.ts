@@ -3,9 +3,10 @@
 // In multi-org mode the import makes a `member` row for each person, usually a
 // former employee, under a placeholder `user` (see "A placeholder person"
 // below), whether or not an account holds the address. A claim from before
-// that rule sits under the account itself. Nobody had asked the person. The import marks such a membership
-// with `memberProfile.claimPendingSince` instead: the organization sees the
-// person as before (People, reports, the archived former employees), and the
+// that rule sits under the account itself. Nobody had asked the person, so
+// the import marks such a membership with
+// `memberProfile.claimPendingSince`: the organization sees the person as
+// before (People, reports, the archived former employees), and the
 // person cannot open the organization until they accept here.
 //
 // Every refusal of a pending claim comes from one fact, read in three places:
@@ -37,6 +38,7 @@ import { type DbClient, db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
 import {
 	projectMember,
+	projectShare,
 	recurringBlockRule,
 	timeEntry,
 } from "../db/schema/domain";
@@ -162,9 +164,9 @@ const placeholderMembership = async (
 // a table not moved is deleted with the placeholder (the keys cascade).
 //
 // Moved (the org writes these for a person who has not signed in):
-//   member, member_profile, member_type_history, project_member, time_entry,
-//   team_lead_person (both columns), member_working_hours_day,
-//   recurring_block_rule.
+//   member, member_profile, member_type_history, project_member,
+//   project_share, time_entry, team_lead_person (both columns),
+//   member_working_hours_day, recurring_block_rule.
 // Not moved, because only a signed-in person writes them, and the placeholder
 // has no session, account or credential: running_timer, timer_settings,
 // member_slack_identity (matched by address, which a placeholder never has),
@@ -197,6 +199,11 @@ const MOVES: readonly Move[] = [
 		user: projectMember.userId,
 		org: projectMember.organizationId,
 		clash: [projectMember.projectId],
+	},
+	{
+		user: projectShare.userId,
+		org: projectShare.organizationId,
+		clash: [projectShare.projectId, projectShare.month],
 	},
 	{ user: timeEntry.userId, org: timeEntry.organizationId, clash: "none" },
 	{
@@ -330,6 +337,20 @@ const mergedFillDates = async (
 	return rows.map((r) => r.date);
 };
 
+/** Deletes the placeholder's entries that the caller's own entries already
+ *  stand for, which a unique index would refuse to move: a fill block on a day
+ *  the caller has one, and the same absence.io day. */
+const dropDoubles = async (
+	tx: DbClient,
+	org: string,
+	from: string,
+	to: string,
+) => {
+	await tx.execute(
+		sql`delete from time_entry where organization_id = ${org} and user_id = ${from} and exists (select 1 from time_entry x where x.organization_id = ${org} and x.user_id = ${to} and x.date = time_entry.date and ((x.fills_day and time_entry.fills_day) or x.absence_io_id = time_entry.absence_io_id))`,
+	);
+};
+
 type PlaceholderClaim = { userId: string; email: string };
 
 /** The caller's address when a provider vouched for it, else null. */
@@ -429,6 +450,7 @@ const adoptPlaceholder = async (
 				),
 			),
 		);
+	await dropDoubles(tx, org, placeholder.userId, ctx.userId);
 	for (const m of MOVES) {
 		await moveRows(tx, m, org, placeholder.userId, ctx.userId);
 	}
@@ -658,8 +680,8 @@ export const importClaimsService = {
 		);
 		// After the commit: this transaction is a raw `db.transaction`, and a
 		// second connection held inside it is the deadlock `ctxDb` warns about.
-		// No person as the actor: the org must not learn who declined from the
-		// account's name, address or browser.
+		// No person as the actor: the row is about the import's claim, not the
+		// account.
 		await recordAudit(
 			{
 				organizationId: ctx.organizationId,
