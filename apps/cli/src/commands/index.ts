@@ -92,7 +92,7 @@ export const mainHelp = (): string => {
 		"Environment:",
 		"  FARMER_URL         The server, in place of the last one you used.",
 		"  FARMER_TOKEN       An API token from Preferences → API tokens, in",
-		"                     place of `farmer login`. Use it for a script.",
+		"                     place of `farmer login`. Needs FARMER_URL.",
 		"  FARMER_NO_KEYRING  Set to 1 to keep the login token out of the keyring.",
 		"",
 		"Run `farmer help <command>` for the options of one command.",

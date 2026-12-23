@@ -102,8 +102,8 @@ would. The server side is `provesSameOrigin` in `server/api-route.ts`, and
 ## The CLI
 
 `FARMER_TOKEN` wins over the stored login for the command, the way
-`FARMER_URL` wins over the last server; with no stored server, `FARMER_URL` is
-required. A session built from it:
+`FARMER_URL` wins over the last server. `FARMER_TOKEN` needs `FARMER_URL`: the
+token names no server, so it never goes to the last one. A session built from it:
 
 - never deletes the stored login when the server refuses the token, and says
   `FARMER_TOKEN` was refused rather than "run `farmer login`";
