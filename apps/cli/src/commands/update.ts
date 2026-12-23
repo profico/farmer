@@ -155,6 +155,7 @@ export const update: Command = {
 		"",
 		"farmer runs the server's install script, which checks the download",
 		"against SHA256SUMS before it replaces this binary.",
+		"Over plain http to another machine, it asks first.",
 	],
 	run: async (args, runtime) => {
 		const { values, positionals } = parseCommandArgs(args, {}, 1, UPDATE_USAGE);
