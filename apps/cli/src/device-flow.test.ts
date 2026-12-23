@@ -43,6 +43,16 @@ describe("requestDeviceCode", () => {
 		);
 		expect(browserCommand("file:///tmp/x", "darwin", {})).toBeNull();
 	});
+
+	test("takes only a page on the server's own origin", async () => {
+		await expect(
+			requestDeviceCode(answer("https://other.test/device")),
+		).rejects.toThrow("This server signs in at https://other.test.");
+		const code = await requestDeviceCode(
+			answer("https://FARMER.test:443/device"),
+		);
+		expect(code.verificationUriComplete).toBe("https://farmer.test/device");
+	});
 });
 
 const pending = () =>

@@ -85,6 +85,12 @@ export const requestDeviceCode = async (
 				`${transport.origin} sent a sign-in page that is not an http or https address.`,
 			);
 		}
+		const { origin } = new URL(url);
+		if (origin !== new URL(transport.origin).origin) {
+			throw new CliError(
+				`This server signs in at ${origin}. Run \`farmer login ${origin}\`.`,
+			);
+		}
 		return url;
 	};
 	const verificationUri = resolve(body.verification_uri);
