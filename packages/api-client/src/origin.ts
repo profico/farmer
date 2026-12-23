@@ -124,6 +124,11 @@ export const normalizeOrigin = (
 	return `${protocol}://${host[1].toLowerCase()}${portPart}`;
 };
 
+/** The origin of an address a server answered, with the same parse as the
+ *  typed address. */
+export const originOfAddress = (address: string) =>
+	normalizeOrigin(address, { allowRemoteHttp: true });
+
 /** A path or an absolute address the server answered, resolved against the
  *  origin. The device flow's `verification_uri` can be either. */
 export const resolveAgainst = (origin: string, pathOrUrl: string): string => {
