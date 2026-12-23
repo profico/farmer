@@ -35,7 +35,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { mayClaimInvitation } from "../auth/registration";
 import { type DbClient, db } from "../db";
-import { member, organization, user } from "../db/schema/auth";
+import { invitation, member, organization, user } from "../db/schema/auth";
 import {
 	projectMember,
 	projectShare,
@@ -533,6 +533,7 @@ const pendingPlaceholders = async (email: string): Promise<PendingClaim[]> => {
 				eq(importPendingPerson.confirmed, true),
 				isNull(importPendingPerson.declinedAt),
 				isNotNull(memberProfile.claimPendingSince),
+				isNull(memberProfile.archivedAt),
 			),
 		);
 	return rows.flatMap(({ since, ...rest }) =>
@@ -563,6 +564,7 @@ const pendingOwn = async (userId: string): Promise<PendingClaim[]> => {
 			and(
 				eq(memberProfile.userId, userId),
 				isNotNull(memberProfile.claimPendingSince),
+				isNull(memberProfile.archivedAt),
 			),
 		)
 		.orderBy(asc(memberProfile.claimPendingSince));
@@ -573,13 +575,54 @@ const pendingOwn = async (userId: string): Promise<PendingClaim[]> => {
 	);
 };
 
+/** An archived person has no access, so there is nothing to join. The rows
+ *  stay where they are, and a restore brings the offer back. */
+const assertNotArchived = async (
+	client: DbClient,
+	organizationId: string,
+	userId: string,
+) => {
+	const [archived] = await client
+		.select({ id: memberProfile.id })
+		.from(memberProfile)
+		.where(
+			and(
+				eq(memberProfile.organizationId, organizationId),
+				eq(memberProfile.userId, userId),
+				isNotNull(memberProfile.archivedAt),
+			),
+		);
+	if (archived) throw new NoPendingClaimError();
+};
+
+/** A claim is the way in, so an open invitation to the same address has
+ *  nothing left to do. */
+const cancelInvitations = async (tx: DbClient, ctx: Ctx) => {
+	await tx
+		.update(invitation)
+		.set({ status: "canceled" })
+		.where(
+			and(
+				eq(invitation.organizationId, ctx.organizationId),
+				eq(invitation.status, "pending"),
+				sql`lower(${invitation.email}) = (select lower(${user.email}) from ${user} where ${user.id} = ${ctx.userId})`,
+			),
+		);
+};
+
 /** Ends a claim as an accept: the caller's own pending membership, or the
  *  placeholder they own. `joined` is false when the caller was a member
  *  already. */
 const acceptClaim = async (tx: DbClient, ctx: Ctx): Promise<Adopted> => {
 	const placeholder = await ownedPlaceholder(tx, ctx);
-	if (placeholder) return adoptPlaceholder(tx, ctx, placeholder);
+	await assertNotArchived(
+		tx,
+		ctx.organizationId,
+		placeholder?.userId ?? ctx.userId,
+	);
 	if (!(await verifiedEmail(tx, ctx.userId))) throw new NoPendingClaimError();
+	await cancelInvitations(tx, ctx);
+	if (placeholder) return adoptPlaceholder(tx, ctx, placeholder);
 	const pending = await pendingMembership(tx, ctx);
 	await clearClaim(tx, ctx.organizationId, ctx.userId);
 	return { ...pending, joined: true, daysOverCap: 0 };
@@ -607,6 +650,15 @@ const declineClaim = async (
 			),
 		);
 	await clearClaim(tx, ctx.organizationId, personId);
+	await tx
+		.update(projectMember)
+		.set({ active: false })
+		.where(
+			and(
+				eq(projectMember.organizationId, ctx.organizationId),
+				eq(projectMember.userId, personId),
+			),
+		);
 	if (placeholder) {
 		await tx
 			.update(importPendingPerson)
@@ -676,7 +728,7 @@ export const importClaimsService = {
 	/** Decline: the caller leaves the organization. Only the `member` row
 	 *  goes. The profile, the time entries and the assignments stay, because
 	 *  they are the organization's history of the person and not the person's
-	 *  account. The team lead lists go too, as they do when an admin removes
+	 *  account. The assignments become inactive. The team lead lists go too, as they do when an admin removes
 	 *  somebody (`removeMember` in `apps/web/src/server/members.ts`), so a
 	 *  later invitation does not bring an old list back in silence. The
 	 *  audit log records the decline as `member.claim_declined`. */

@@ -40,6 +40,7 @@ import {
 	client,
 	project,
 	projectMember,
+	projectShare,
 	task,
 	timeEntry,
 } from "../db/schema/domain";
@@ -1219,6 +1220,14 @@ const removeOrgRowsFor = async (tx: DbClient, org: string, userId: string) => {
 					eq(teamLeadPerson.leadUserId, userId),
 					eq(teamLeadPerson.personUserId, userId),
 				),
+			),
+		);
+	await tx
+		.delete(projectShare)
+		.where(
+			and(
+				eq(projectShare.organizationId, org),
+				eq(projectShare.userId, userId),
 			),
 		);
 	await tx

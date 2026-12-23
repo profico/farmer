@@ -14,7 +14,7 @@ import * as apiTokenSchema from "../db/schema/api-tokens";
 import * as assistantSchema from "../db/schema/assistant";
 import { auditEvent } from "../db/schema/audit";
 import * as authSchema from "../db/schema/auth";
-import { member, organization, user } from "../db/schema/auth";
+import { invitation, member, organization, user } from "../db/schema/auth";
 import * as domainSchema from "../db/schema/domain";
 import {
 	client,
@@ -345,6 +345,16 @@ describe("a claim", () => {
 		});
 		expect(await holdersOf(placeholder)).toContain("time_entry.user_id");
 
+		await db.insert(invitation).values({
+			id: "inv-ip-move",
+			organizationId: ORG,
+			email: email.toUpperCase(),
+			role: "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 86_400_000),
+			inviterId: ADMIN,
+		});
+
 		const claims = await importClaimsService.pendingFor(caller.userId);
 		expect(claims.map((c) => c.organizationId)).toEqual([ORG]);
 		const { slug } = await importClaimsService.accept(caller);
@@ -393,6 +403,12 @@ describe("a claim", () => {
 				.from(recurringBlockRule)
 				.where(eq(recurringBlockRule.userId, caller.userId)),
 		};
+		expect(
+			await db
+				.select({ status: invitation.status })
+				.from(invitation)
+				.where(eq(invitation.id, "inv-ip-move")),
+		).toEqual([{ status: "canceled" }]);
 		expect(mine.projectMembers).toHaveLength(1);
 		expect(mine.entries).toHaveLength(1);
 		expect(mine.ledByAdmin).toHaveLength(1);
@@ -745,6 +761,9 @@ describe("a claim", () => {
 		const email = "decline@example.com";
 		const { placeholder } = await importPerson(email);
 		await entry(placeholder, "2025-03-04", 3600);
+		await db
+			.insert(projectMember)
+			.values({ organizationId: ORG, projectId, userId: placeholder });
 		const caller = await signUp(email, true);
 
 		await importClaimsService.decline(caller);
@@ -758,6 +777,12 @@ describe("a claim", () => {
 				),
 			}),
 		).toBeUndefined();
+		expect(
+			await db
+				.select({ active: projectMember.active })
+				.from(projectMember)
+				.where(eq(projectMember.userId, placeholder)),
+		).toEqual([{ active: false }]);
 		expect(
 			await db
 				.select()
@@ -783,6 +808,25 @@ describe("a claim", () => {
 		await expect(importClaimsService.accept(caller)).rejects.toThrow(
 			NoPendingClaimError,
 		);
+	});
+});
+
+describe("an archived person", () => {
+	test("is offered nothing until restored, and keeps the hours", async () => {
+		const email = "former@example.com";
+		const { placeholder } = await importPerson(email);
+		await entry(placeholder, "2025-03-05", 3600);
+		await membersService.setArchived(admin, placeholder, true);
+		const caller = await signUp(email, true);
+
+		expect(await importClaimsService.pendingFor(caller.userId)).toEqual([]);
+		await expect(importClaimsService.accept(caller)).rejects.toThrow(
+			NoPendingClaimError,
+		);
+		expect(await holdersOf(placeholder)).toContain("time_entry.user_id");
+
+		await membersService.setArchived(admin, placeholder, false);
+		expect(await importClaimsService.pendingFor(caller.userId)).toHaveLength(1);
 	});
 });
 
