@@ -32,6 +32,7 @@ import {
 	QUARTER_HOUR_SECONDS,
 	weekdayInTz,
 } from "../lib/time";
+import { UserFacingError } from "../lib/user-facing-error";
 import { MAX_DAY_SECONDS, spokenForSeconds } from "../lib/working-day";
 import {
 	type CreateRecurringBlockRuleInput,
@@ -204,6 +205,39 @@ const rulesStillWritable = async (
 };
 
 type Rule = typeof recurringBlockRule.$inferSelect;
+
+/** How many rules one person may hold in one organization. */
+export const MAX_RULES_PER_PERSON = 100;
+
+const insertRule = (
+	ctx: Ctx,
+	values: typeof recurringBlockRule.$inferInsert,
+): Promise<Rule> =>
+	db.transaction(async (tx) => {
+		// Parallel creates would each count the same rows without the lock.
+		const key = `recurring-block-rules:${ctx.organizationId}:${ctx.userId}`;
+		await tx.execute(
+			sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+		);
+		const held = await tx.$count(
+			recurringBlockRule,
+			and(
+				eq(recurringBlockRule.organizationId, ctx.organizationId),
+				eq(recurringBlockRule.userId, ctx.userId),
+			),
+		);
+		if (held >= MAX_RULES_PER_PERSON) {
+			throw new UserFacingError(
+				`You can have at most ${MAX_RULES_PER_PERSON} recurring blocks.`,
+			);
+		}
+		const [created] = await tx
+			.insert(recurringBlockRule)
+			.values(values)
+			.returning();
+		if (!created) throw new Error("Failed to create recurring block rule");
+		return created;
+	});
 
 /** The active rules of one person whose reach touches [from, to]. */
 const rulesInReach = (ctx: Ctx, from: string, to: string) =>
@@ -559,21 +593,17 @@ export const recurringBlockRulesService = {
 		assertDescribed(taskRow, input.description);
 		const durationSeconds = parseRuleDuration(input.duration);
 
-		const [created] = await db
-			.insert(recurringBlockRule)
-			.values({
-				organizationId: ctx.organizationId,
-				userId: ctx.userId,
-				taskId: input.taskId,
-				projectId: input.projectId,
-				description: input.description ?? "",
-				daysOfWeek: input.daysOfWeek,
-				durationSeconds,
-				effectiveFrom: input.effectiveFrom,
-				effectiveUntil: input.effectiveUntil,
-			})
-			.returning();
-		if (!created) throw new Error("Failed to create recurring block rule");
+		const created = await insertRule(ctx, {
+			organizationId: ctx.organizationId,
+			userId: ctx.userId,
+			taskId: input.taskId,
+			projectId: input.projectId,
+			description: input.description ?? "",
+			daysOfWeek: input.daysOfWeek,
+			durationSeconds,
+			effectiveFrom: input.effectiveFrom,
+			effectiveUntil: input.effectiveUntil,
+		});
 		await materializeNow(ctx);
 		return created;
 	},
