@@ -21,7 +21,7 @@ export {
 	isSignedOut,
 } from "./errors";
 export { assertUsable, fetchMeta, REQUIRED_API_VERSION } from "./meta";
-export { normalizeOrigin } from "./origin";
+export { normalizeOrigin, originOfAddress } from "./origin";
 export * from "./bodies";
 export { type JsonValue, jsonValueSchema } from "./json";
 export * from "./schemas";

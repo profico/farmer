@@ -15,9 +15,14 @@
  *   leaves the app until the exchange request. A hostile app that reads the
  *   link has the code and the challenge, and cannot redeem the code.
  *
+ * A link can name the server's origin (`iss`, as in RFC 9207). The app then
+ * redeems the code only when it is the origin of the flow. `iss` is optional.
+ *
  * The app reads a code and nothing else. A session in the link is not an
  * answer to the flow.
  */
+
+import { originOfAddress } from "@farmer/api-client";
 
 export const AUTH_CALLBACK = "farmer://auth-callback";
 
@@ -102,6 +107,8 @@ const CLOSED =
 const INVITE_ONLY =
 	"This workspace is invite-only. Sign in with the invited email, or ask an admin.";
 
+const OTHER_SERVER = "Another server answered the sign-in. Check the address.";
+
 const EXPIRED = "The sign-in expired. Start it again.";
 
 /**
@@ -150,6 +157,14 @@ const ERROR_TEXT: [match: (code: string) => boolean, text: string][] = [
 export const errorTextFor = (code: string): string =>
 	ERROR_TEXT.find(([match]) => match(code))?.[1] ?? GENERIC_ERROR;
 
+const isFrom = (issuer: string, origin: string) => {
+	try {
+		return originOfAddress(issuer) === originOfAddress(origin);
+	} catch {
+		return false;
+	}
+};
+
 /**
  * Reads a `farmer://auth-callback` link against the active flow. A link is
  * refused when no flow is active, when it is for another flow, and when the
@@ -177,6 +192,10 @@ export const readCallback = (
 	}
 	const error = params.get("error");
 	if (error) return { kind: "error", message: errorTextFor(error) };
+	const issuer = params.get("iss");
+	if (issuer !== null && !isFrom(issuer, flow.origin)) {
+		return { kind: "error", message: OTHER_SERVER };
+	}
 	// A code and nothing else: a session in the link is not an answer.
 	const code = params.get("code");
 	if (!code) return { kind: "error", message: GENERIC_ERROR };
