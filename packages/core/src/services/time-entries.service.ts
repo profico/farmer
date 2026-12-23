@@ -879,21 +879,6 @@ const syncMeetingsForRange = async (
 	await recomputeTouchedDays(ctx, touched, tz);
 };
 
-// For every day the user pushed commits: attach those commits to the work entry
-// that already describes the day. Only if nothing does, file a "rest of day"
-// fill block so tracked time expands to that day's working hours.
-//
-// Attaching and creating are separate jobs. The commits are evidence: they let
-// an entry answer "what was this?", so attach whenever an entry exists. Create a
-// block only when the day would otherwise go unaccounted for. Do not join them:
-// a full day with a real Development entry must still receive the commits, and
-// `computeDayFillSeconds` is <= 0 for that day. So resolve a target per project
-// first, attach there, and treat the fill block as the fallback.
-//
-// `range` is the window that the caller already decided this engine may touch
-// (see lib/automation-window). This engine asks for `completeDaysOnly`, because
-// the block is sized from the day's whole target, which is true only after the
-// day is over.
 const isProjectActive = async (ctx: Ctx, projectId: string) => {
 	const live = await ctxDb(ctx).query.project.findFirst({
 		where: and(
@@ -928,6 +913,21 @@ const assertMayRelength = async (
 	}
 };
 
+// For every day the user pushed commits: attach those commits to the work entry
+// that already describes the day. Only if nothing does, file a "rest of day"
+// fill block so tracked time expands to that day's working hours.
+//
+// Attaching and creating are separate jobs. The commits are evidence: they let
+// an entry answer "what was this?", so attach whenever an entry exists. Create a
+// block only when the day would otherwise go unaccounted for. Do not join them:
+// a full day with a real Development entry must still receive the commits, and
+// `computeDayFillSeconds` is <= 0 for that day. So resolve a target per project
+// first, attach there, and treat the fill block as the fallback.
+//
+// `range` is the window that the caller already decided this engine may touch
+// (see lib/automation-window). This engine asks for `completeDaysOnly`, because
+// the block is sized from the day's whole target, which is true only after the
+// day is over.
 /**
  * May the rest-of-day block be filed against this project?
  *
