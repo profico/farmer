@@ -48,7 +48,7 @@ const signUp = async (email: string) => {
 const call = (
 	path: string,
 	cookie: string,
-	body?: Record<string, string | boolean | string[]>,
+	body?: Record<string, string | number | boolean | string[]>,
 ) =>
 	auth.handler(
 		new Request(`${ORIGIN}/api/auth${path}`, {
@@ -277,4 +277,15 @@ test("parallel creates stop at the token limit", async () => {
 	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(
 		MAX_API_TOKENS_PER_USER,
 	);
+});
+
+test("takes the body of the workspace switcher", async () => {
+	const response = await call("/organization/create", person.cookie, {
+		name: "Client One",
+		slug: "client-one",
+		timezone: "Europe/Sarajevo",
+		country: "US",
+		weekStartsOn: 1,
+	});
+	expect(response.status).toBe(200);
 });

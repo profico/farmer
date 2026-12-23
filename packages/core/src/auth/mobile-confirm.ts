@@ -25,7 +25,7 @@ import {
  * the verifier, so the sender gets the session.
  *
  * The callback sends the browser here first. The page names the account and
- * the server, and asks the person to continue. The callback leaves no web
+ * the server, and asks the person to continue. The callback sets no web
  * session in the browser, only a short-lived cookie that names the new one.
  * Only a POST with that cookie and the one-time id of the page makes the code
  * and sends the browser to the app:
