@@ -1,9 +1,9 @@
 // A Harvest import's pending claims, from the side of the PERSON they name.
 //
-// In multi-org mode the import makes a `member` row for a person whose address
-// had no account yet — usually a former employee — under a placeholder `user`
-// (see "A placeholder person" below), or under the existing user that holds
-// the address. Nobody had asked either person. The import marks such a membership
+// In multi-org mode the import makes a `member` row for each person, usually a
+// former employee, under a placeholder `user` (see "A placeholder person"
+// below), whether or not an account holds the address. A claim from before
+// that rule sits under the account itself. Nobody had asked the person. The import marks such a membership
 // with `memberProfile.claimPendingSince` instead: the organization sees the
 // person as before (People, reports, the archived former employees), and the
 // person cannot open the organization until they accept here.
@@ -332,6 +332,20 @@ const mergedFillDates = async (
 
 type PlaceholderClaim = { userId: string; email: string };
 
+/** The caller's address when a provider vouched for it, else null. */
+const verifiedEmail = async (
+	client: DbClient,
+	userId: string,
+): Promise<string | null> => {
+	const [me] = await client
+		.select({ email: user.email, emailVerified: user.emailVerified })
+		.from(user)
+		.where(eq(user.id, userId));
+	return me && mayClaimInvitation(me.emailVerified)
+		? me.email.toLowerCase()
+		: null;
+};
+
 /** The placeholder in `ctx.organizationId` that the caller verifiably owns:
  *  the address matches and the provider vouched for it. Null otherwise, so
  *  an unverified sign-in claims nothing. */
@@ -339,11 +353,8 @@ const ownedPlaceholder = async (
 	client: DbClient,
 	ctx: Ctx,
 ): Promise<PlaceholderClaim | null> => {
-	const [me] = await client
-		.select({ email: user.email, emailVerified: user.emailVerified })
-		.from(user)
-		.where(eq(user.id, ctx.userId));
-	if (!me || !mayClaimInvitation(me.emailVerified)) return null;
+	const email = await verifiedEmail(client, ctx.userId);
+	if (!email) return null;
 	const [row] = await client
 		.select({
 			userId: importPendingPerson.userId,
@@ -360,7 +371,7 @@ const ownedPlaceholder = async (
 		.where(
 			and(
 				eq(importPendingPerson.organizationId, ctx.organizationId),
-				eq(importPendingPerson.email, me.email.toLowerCase()),
+				eq(importPendingPerson.email, email),
 				eq(importPendingPerson.confirmed, true),
 				isNull(importPendingPerson.declinedAt),
 			),
@@ -464,13 +475,8 @@ const adoptPlaceholder = async (
 	};
 };
 
-/** The placeholder persons whose address the caller owns and has verified. */
-const pendingPlaceholders = async (userId: string): Promise<PendingClaim[]> => {
-	const [me] = await db
-		.select({ email: user.email, emailVerified: user.emailVerified })
-		.from(user)
-		.where(eq(user.id, userId));
-	if (!me || !mayClaimInvitation(me.emailVerified)) return [];
+/** The placeholder persons that hold the caller's verified address. */
+const pendingPlaceholders = async (email: string): Promise<PendingClaim[]> => {
 	const rows = await db
 		.select({
 			organizationId: organization.id,
@@ -500,7 +506,7 @@ const pendingPlaceholders = async (userId: string): Promise<PendingClaim[]> => {
 		)
 		.where(
 			and(
-				eq(importPendingPerson.email, me.email.toLowerCase()),
+				eq(importPendingPerson.email, email),
 				eq(importPendingPerson.confirmed, true),
 				isNull(importPendingPerson.declinedAt),
 				isNotNull(memberProfile.claimPendingSince),
@@ -550,6 +556,7 @@ const pendingOwn = async (userId: string): Promise<PendingClaim[]> => {
 const acceptClaim = async (tx: DbClient, ctx: Ctx): Promise<Adopted> => {
 	const placeholder = await ownedPlaceholder(tx, ctx);
 	if (placeholder) return adoptPlaceholder(tx, ctx, placeholder);
+	if (!(await verifiedEmail(tx, ctx.userId))) throw new NoPendingClaimError();
 	const pending = await pendingMembership(tx, ctx);
 	await clearClaim(tx, ctx.organizationId, ctx.userId);
 	return { ...pending, joined: true, daysOverCap: 0 };
@@ -592,9 +599,11 @@ export const importClaimsService = {
 	 *  membership under the caller's own user, it lists a placeholder person
 	 *  whose address the caller owns and has verified. */
 	pendingFor: async (userId: string): Promise<PendingClaim[]> => {
+		const email = await verifiedEmail(db, userId);
+		if (!email) return [];
 		const [own, placeholders] = await Promise.all([
 			pendingOwn(userId),
-			pendingPlaceholders(userId),
+			pendingPlaceholders(email),
 		]);
 		const seen = new Set(own.map((c) => c.organizationId));
 		return [
@@ -649,12 +658,21 @@ export const importClaimsService = {
 		);
 		// After the commit: this transaction is a raw `db.transaction`, and a
 		// second connection held inside it is the deadlock `ctxDb` warns about.
-		await recordAudit(ctx, {
-			kind: "member.claim_declined",
-			subjectUserId: personId,
-			target: { type: "member", id: personId, label: name },
-			details: { role },
-		});
+		// No person as the actor: the org must not learn who declined from the
+		// account's name, address or browser.
+		await recordAudit(
+			{
+				organizationId: ctx.organizationId,
+				userId: "",
+				actor: { via: ctx.actor?.via ?? "web" },
+			},
+			{
+				kind: "member.claim_declined",
+				subjectUserId: personId,
+				target: { type: "member", id: personId, label: name },
+				details: { role },
+			},
+		);
 		await teamLeadsService.removeFromAllLists(ctx, personId);
 	},
 };

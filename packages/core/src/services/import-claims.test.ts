@@ -24,6 +24,7 @@ import {
 import { membersService } from "./members.service";
 import { deliveryBlocks } from "./notify";
 import { orgContextService } from "./org-context.service";
+import { reminderSettingsService } from "./reminder-settings.service";
 
 const ORG = "org-claims";
 const HOME = "org-claims-home";
@@ -194,6 +195,27 @@ describe("a pending claim is not a membership for the person", () => {
 		expect(await importClaimsService.pendingFor(PLAIN)).toEqual([]);
 	});
 
+	test("the reminder preview shows the import's name", async () => {
+		const claimName = (name: string | null) =>
+			db
+				.update(memberProfile)
+				.set({ claimName: name })
+				.where(eq(memberProfile.userId, CLAIMANT));
+		await claimName("Imported Claimant");
+		try {
+			const preview = await reminderSettingsService.preview(
+				ctx(ADMIN),
+				"log-reminder",
+				"2026-09-15",
+			);
+			expect(preview.heldBack.find((r) => r.userId === CLAIMANT)?.name).toBe(
+				"Imported Claimant",
+			);
+		} finally {
+			await claimName(null);
+		}
+	});
+
 	test("deliveryBlocks holds every kind back", async () => {
 		for (const kind of ["log-reminder", "test"] as const) {
 			const blocks = await deliveryBlocks(ORG, [CLAIMANT, PLAIN], kind);
@@ -216,6 +238,27 @@ describe("accept and decline", () => {
 			importClaimsService.accept(ctx(PLAIN, HOME)),
 		).rejects.toBeInstanceOf(NoPendingClaimError);
 		expect(await memberRow(PLAIN)).toBeDefined();
+	});
+
+	test("an unverified address is offered nothing and accepts nothing", async () => {
+		const verified = (value: boolean) =>
+			db
+				.update(user)
+				.set({ emailVerified: value })
+				.where(eq(user.id, CLAIMANT));
+		// Development accepts an unverified address (`mayClaimInvitation`).
+		const previous = process.env.NODE_ENV;
+		process.env.NODE_ENV = "production";
+		try {
+			await verified(false);
+			expect(await importClaimsService.pendingFor(CLAIMANT)).toEqual([]);
+			await expect(
+				importClaimsService.accept(ctx(CLAIMANT)),
+			).rejects.toBeInstanceOf(NoPendingClaimError);
+		} finally {
+			process.env.NODE_ENV = previous;
+			await verified(true);
+		}
 	});
 
 	test("accept makes the membership the person's own", async () => {
@@ -273,11 +316,12 @@ describe("accept and decline", () => {
 			);
 		expect(entries).toHaveLength(1);
 
-		// A leave, recorded with the person as the actor.
+		// A leave, recorded with no actor.
 		const declines = await auditRows("member.claim_declined", DECLINER);
 		expect(declines).toHaveLength(1);
 		const row = at(declines, 0);
-		expect(row.actorUserId).toBe(DECLINER);
+		expect(row.actorUserId).toBe(null);
+		expect(row.actorName).toBe(null);
 		expect(row.targetLabel).toBe(DECLINER);
 		expect(row.details).toEqual({ role: "member" });
 		expect(await auditRows("member.joined", DECLINER)).toEqual([]);

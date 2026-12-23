@@ -778,13 +778,18 @@ describe("a guessed address", () => {
 		expect(await importClaimsService.pendingFor(caller.userId)).toHaveLength(1);
 	});
 
-	test("confirming gives the same answer for an existing account", async () => {
+	test("an existing account gets its own placeholder and claims it", async () => {
 		const email = "has.account@example.com";
 		const owner = await signUp(email, true);
-		await harvestImportService.start(admin, plan(email, false));
-		expect(await membersService.confirmEmail(admin, owner.userId)).toEqual({
-			emailConfirmed: true,
-		});
+		const { placeholder } = await importPerson(email, false);
+		expect(placeholder).not.toBe(owner.userId);
+		expect(await membersService.getRole(owner)).toBe(null);
+		expect(await importClaimsService.pendingFor(owner.userId)).toEqual([]);
+
+		await membersService.confirmEmail(admin, placeholder);
+		await importClaimsService.accept(owner);
+		expect(await membersService.getRole(owner)).toBe("member");
+		expect(await holdersOf(placeholder)).toEqual([]);
 	});
 });
 
