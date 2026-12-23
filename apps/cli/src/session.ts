@@ -138,7 +138,7 @@ const chooseOrganization = async (
 	const [only, ...others] = me.organizations;
 	if (!only) {
 		throw new CliError(
-			`Your account is not a member of any organization on ${session.api.origin}. Ask an admin to invite you.`,
+			`Your account is not a member of any organization on ${session.api.origin}. Ask an admin to invite or restore you.`,
 		);
 	}
 	if (others.length === 0) return only.slug;

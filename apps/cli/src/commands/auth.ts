@@ -218,7 +218,7 @@ export const login: Command = {
 			print(`  farmer log 1h30m "What you worked on"`);
 		} else if (slugs.length === 0) {
 			print(
-				"Your account is not a member of any organization yet. Ask an admin to invite you.",
+				"Your account is not a member of any organization yet. Ask an admin to invite or restore you.",
 			);
 		} else {
 			print(
