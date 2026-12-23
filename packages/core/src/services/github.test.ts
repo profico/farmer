@@ -193,6 +193,15 @@ beforeAll(async () => {
 	).id;
 });
 
+/** A repo is readable only while the workspace holds its installation. */
+const holdInstallation = () =>
+	db.insert(orgGithubInstallation).values({
+		organizationId: ORG_ID,
+		installationId: 100,
+		accountLogin: "profico",
+		accountType: "Organization",
+	});
+
 beforeEach(async () => {
 	fetched = [];
 	await db.delete(timeEntryGithubCommit);
@@ -213,6 +222,13 @@ afterAll(async () => {
 });
 
 describe("attachCommits", () => {
+	beforeAll(async () => {
+		await holdInstallation();
+	});
+	afterAll(async () => {
+		await db.delete(orgGithubInstallation);
+	});
+
 	test("attaches a commit from a repo on a project the caller is on", async () => {
 		const attached = await githubService.attachCommits(memberCtx(), {
 			timeEntryId: entryId,
@@ -884,6 +900,15 @@ describe("a repo left naming a dead installation", () => {
 		setGithubClientForTests(null);
 	});
 
+	test("is not read until the workspace holds the installation again", async () => {
+		await readSomething();
+		expect(await db.select().from(timeEntryGithubCommit)).toHaveLength(0);
+
+		await connect(DEAD, "profico");
+		await readSomething();
+		expect(await db.select().from(timeEntryGithubCommit)).toHaveLength(1);
+	});
+
 	// The webhook's half: the admin removed the App and installed it again, so
 	// the org holds both ids for the moment `installation.deleted` arrives.
 	test("forgetInstallation moves them to the installation that replaced it", async () => {
@@ -1003,6 +1028,13 @@ describe("listLinkedRepos", () => {
 // The commit picker scans with the installation token, so it holds the same
 // assignment line as `suggestPullRequests` and `attachCommits`.
 describe("suggestCommits", () => {
+	beforeAll(async () => {
+		await holdInstallation();
+	});
+	afterAll(async () => {
+		await db.delete(orgGithubInstallation);
+	});
+
 	/** Every repo `listCommits` was asked about — a refused scan asks none. */
 	let scanned: string[] = [];
 
@@ -1329,6 +1361,13 @@ describe("connecting an installation", () => {
 });
 
 describe("attachCommits over many commits", () => {
+	beforeAll(async () => {
+		await holdInstallation();
+	});
+	afterAll(async () => {
+		await db.delete(orgGithubInstallation);
+	});
+
 	test("reads each commit once, a few at a time", async () => {
 		let running = 0;
 		let peak = 0;

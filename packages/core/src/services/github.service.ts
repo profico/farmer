@@ -332,9 +332,23 @@ const reposForUser = async (ctx: Ctx, ids?: string[]) => {
 			owner: projectGithubRepo.owner,
 			name: projectGithubRepo.name,
 			fullName: projectGithubRepo.fullName,
-			installationId: projectGithubRepo.installationId,
+			// Null, so unreadable, once the organization no longer holds it.
+			installationId: orgGithubInstallation.installationId,
 		})
 		.from(projectGithubRepo)
+		.leftJoin(
+			orgGithubInstallation,
+			and(
+				eq(
+					orgGithubInstallation.installationId,
+					projectGithubRepo.installationId,
+				),
+				eq(
+					orgGithubInstallation.organizationId,
+					projectGithubRepo.organizationId,
+				),
+			),
+		)
 		.innerJoin(
 			projectMember,
 			and(
