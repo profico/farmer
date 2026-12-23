@@ -12,7 +12,7 @@ import {
 	timeEntry,
 } from "../db/schema/domain";
 import { projectBudgetAlert } from "../db/schema/notifications";
-import { teamLeadPerson } from "../db/schema/people";
+import { memberProfile, teamLeadPerson } from "../db/schema/people";
 import {
 	type NotifyEvent,
 	setNotifyAdaptersForTests,
@@ -263,5 +263,21 @@ describe("the budget alert job, on a changed budget or a missing PM", () => {
 		});
 		const told = await runFor(AUGUST, id);
 		expect(told.map((s) => s.userId)).toEqual([PM]);
+	});
+
+	test("an archived PM does not count, so no claim is written", async () => {
+		const id = await addProject("away", { budgetSeconds: 10 * HOUR });
+		await log(id, "2026-08-02", 9);
+		await db.insert(memberProfile).values(
+			[PM, LIST_LEAD].map((userId) => ({
+				organizationId: ORG,
+				userId,
+				archivedAt: new Date(),
+			})),
+		);
+
+		expect(await runFor(AUGUST, id)).toEqual([]);
+		await db.delete(memberProfile);
+		expect((await runFor(AUGUST, id)).length).toBeGreaterThan(0);
 	});
 });
