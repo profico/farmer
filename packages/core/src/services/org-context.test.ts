@@ -15,6 +15,7 @@ import { member, organization, user } from "../db/schema/auth";
 import { memberProfile } from "../db/schema/people";
 import { createTestDb, type TestDb } from "../test/harness";
 import { accessService, NotAMemberError } from "./access.service";
+import { memberJoined } from "./member-joined";
 import { membersService } from "./members.service";
 import { orgContextService } from "./org-context.service";
 
@@ -210,5 +211,24 @@ describe("an archived membership", () => {
 		expect(
 			await orgContextService.resolveBySlug("u-member", "ctx-org"),
 		).not.toBeNull();
+	});
+});
+
+describe("joining with an archive mark left over", () => {
+	test("a new membership clears it, an accepted import claim keeps it", async () => {
+		const where = eq(memberProfile.userId, "u-member");
+		await db.update(memberProfile).set({ archivedAt: new Date() }).where(where);
+		const joined = {
+			organizationId: ORG,
+			userId: "u-member",
+			role: "member",
+		};
+		const ctx = { organizationId: ORG, userId: "u-member" };
+
+		await memberJoined(ctx, joined, "Person One", { keepArchive: true });
+		expect(await membersService.getRole(ctx)).toBeNull();
+
+		await memberJoined(ctx, joined, "Person One");
+		expect(await membersService.getRole(ctx)).toBe("member");
 	});
 });

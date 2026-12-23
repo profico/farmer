@@ -617,6 +617,8 @@ export const importClaimsService = {
 				ctx,
 				{ organizationId: ctx.organizationId, userId: ctx.userId, role },
 				name,
+				// The import archived a former employee. Joining does not undo that.
+				{ keepArchive: true },
 			);
 		} else {
 			await recordAudit(ctx, {

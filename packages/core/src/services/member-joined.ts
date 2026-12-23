@@ -11,6 +11,10 @@
 // organization and the person. The `Ctx` it takes is only the actor of the
 // audit row, because an admin who adds somebody is not the person who joins.
 
+import { and, eq } from "drizzle-orm";
+
+import { db } from "../db";
+import { memberProfile } from "../db/schema/people";
 import { recordAudit } from "./audit";
 import { emitEvent, memberWebhookPayload } from "./events";
 import { slackService } from "./slack.service";
@@ -45,7 +49,20 @@ export const memberJoined = async (
 		role: string;
 	},
 	name: string,
+	{ keepArchive = false } = {},
 ): Promise<void> => {
+	// A mark left from an earlier membership would keep the new one closed.
+	if (!keepArchive) {
+		await db
+			.update(memberProfile)
+			.set({ archivedAt: null, updatedAt: new Date() })
+			.where(
+				and(
+					eq(memberProfile.organizationId, newMember.organizationId),
+					eq(memberProfile.userId, newMember.userId),
+				),
+			);
+	}
 	await recordAudit(recordedBy, {
 		kind: "member.joined",
 		subjectUserId: newMember.userId,

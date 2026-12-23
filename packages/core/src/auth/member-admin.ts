@@ -46,7 +46,7 @@ const membershipsOf = async (ctx: Ctx, userId: string) => {
 	return rows;
 };
 
-/** An invitation still pending would let a removed person straight back in. */
+/** A removal also ends the invitations that are still pending. */
 const cancelInvitationsOf = async (
 	ctx: Ctx,
 	headers: Headers,
@@ -178,6 +178,8 @@ export const memberAdmin = {
 			throw new AccessError("You cannot remove the only owner");
 		}
 		const headers = await headersOf(sessionHeaders);
+		// First: a failure here leaves the member, so the removal can run again.
+		await cancelInvitationsOf(ctx, headers, userId);
 		for (const target of targets) {
 			await viaBetterAuth(() =>
 				auth.api.removeMember({
@@ -189,7 +191,6 @@ export const memberAdmin = {
 				}),
 			);
 		}
-		await cancelInvitationsOf(ctx, headers, userId);
 		await membersService.releaseRemoved(ctx, userId);
 	},
 };
