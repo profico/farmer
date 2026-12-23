@@ -50,8 +50,8 @@ export const Route = createFileRoute("/api/v1/orgs/$orgSlug/time-entries/$id")({
 						durationSeconds: existing.durationSeconds,
 						overtime: existing.overtime,
 						fillsDay: existing.fillsDay,
-						meetingUrl: existing.meetingUrl,
-						calendarEventId: existing.calendarEventId,
+						// Not `meetingUrl` or `calendarEventId`: `update` keeps what it is
+						// not sent, and a stored value need not pass the schema.
 						...patch.data,
 						// Last, so a body cannot point the patch at another entry.
 						timeEntryId: params.id,
