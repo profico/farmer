@@ -658,7 +658,7 @@ export function ApprovalCard({
 														// Only the last column is allowed to wrap; the rest
 														// are dates, hours and names that read worse broken.
 														index === row.cells.length - 1
-															? "min-w-40"
+															? "min-w-40 whitespace-pre-wrap wrap-anywhere"
 															: "whitespace-nowrap",
 													)}
 												>

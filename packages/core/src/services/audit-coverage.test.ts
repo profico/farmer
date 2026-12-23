@@ -401,6 +401,7 @@ const SERVICES = {
 				"listRange",
 				"getOwn",
 				"getOwnDetailed",
+				"getRemovableAbsence",
 				"listAbsenceForUser",
 				"absenceTotals",
 			],

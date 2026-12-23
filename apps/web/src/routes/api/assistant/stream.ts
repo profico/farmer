@@ -2,6 +2,7 @@ import { runAssistantInput } from "@farmer/core/schema";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { resolveApiOrgContext } from "#/server/api-auth.ts";
+import { isFromOwnPage } from "#/server/assistant-origin.ts";
 import { streamAssistantTurn } from "#/server/assistant-stream.ts";
 
 // One turn of the assistant, streamed.
@@ -30,6 +31,10 @@ export const Route = createFileRoute("/api/assistant/stream")({
 					await import("@farmer/core/lib/assistant-flag");
 				if (!isAssistantEnabled()) {
 					return Response.json({ error: "Not found" }, { status: 404 });
+				}
+
+				if (!isFromOwnPage(request)) {
+					return Response.json({ error: "Forbidden" }, { status: 403 });
 				}
 
 				const ctx = await resolveApiOrgContext(request);
