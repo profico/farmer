@@ -3005,6 +3005,82 @@ describe("a message sent while a turn still works", () => {
 		expect(answer?.content).toMatch(/new message/i);
 	});
 
+	test("during a marked read: no card for an answered call", async () => {
+		const chat = await startChat(ctxFor(WORKER));
+		const read = present(findTool("list_time_entries"), "list_time_entries");
+		const original = read.run;
+		read.run = async (ctx, args) => {
+			read.run = original;
+			await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				message: "stop, never mind",
+			});
+			return original(ctx, args);
+		};
+		script = [
+			turn({
+				toolCalls: [
+					{
+						id: "call-read",
+						name: "list_time_entries",
+						arguments: JSON.stringify({
+							from: "2026-03-03",
+							to: "2026-03-03",
+						}),
+					},
+					entryCall("call-write"),
+				],
+			}),
+			turn({ content: "OK." }),
+		];
+		const events = await collect(ctxFor(WORKER), {
+			conversationId: chat.id,
+			message: "log an hour",
+		});
+
+		expect(events.some((e) => e.type === "approval_required")).toBe(false);
+		const rows = await db
+			.select()
+			.from(assistantMessage)
+			.where(eq(assistantMessage.conversationId, chat.id));
+		expect(rows.some((row) => row.pendingApproval)).toBe(false);
+	});
+
+	test.each(["approved", "rejected"] as const)(
+		"a late text answer does not hide the newer card's %s answer",
+		async (decision) => {
+			const entry = await seedOwn("code review");
+			const chat = await startChat(ctxFor(WORKER));
+			const model = chatModel();
+			const stream = model.streamChatCompletion;
+			model.streamChatCompletion = async () => {
+				model.streamChatCompletion = stream;
+				await collect(ctxFor(WORKER), {
+					conversationId: chat.id,
+					message: "delete it",
+				});
+				return turn({ content: "A late answer." });
+			};
+			script = [turn({ toolCalls: [del("call-del", entry.id)] })];
+			await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				message: "hello",
+			});
+
+			script = [turn({ content: "Done." })];
+			const events = await collect(ctxFor(WORKER), {
+				conversationId: chat.id,
+				resolve: { toolCallId: "call-del", decision },
+			});
+
+			expect(events.some((e) => e.type === "approval_required")).toBe(false);
+			expect(await toolRowsFor(chat.id, "call-del")).toHaveLength(1);
+			expect(await db.select().from(timeEntry)).toHaveLength(
+				decision === "approved" ? 0 : 1,
+			);
+		},
+	);
+
 	test("during a model call: its calls are dropped", async () => {
 		const chat = await startChat(ctxFor(WORKER));
 		const model = chatModel();
