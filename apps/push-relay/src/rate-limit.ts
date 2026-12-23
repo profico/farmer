@@ -122,6 +122,9 @@ export type RelayLimits = {
 	pushPerAddressPerMinute: number;
 	/** Registrations, token updates and removals from one address. */
 	devicePerAddressPer10Minutes: number;
+	/** Registrations from one IPv6 /48. High, because many phones of one
+	 *  carrier can share a /48. */
+	registerPerNetworkPer10Minutes: number;
 	/** Token updates and removals that prove the device secret, for one relay
 	 *  id from one address. Higher than the address limit: many phones can
 	 *  sit behind one office address, and each has its own limit. */
@@ -143,6 +146,7 @@ export const DEFAULT_LIMITS: RelayLimits = {
 	liveActivityPerDay: 2_000,
 	pushPerAddressPerMinute: 6_000,
 	devicePerAddressPer10Minutes: 60,
+	registerPerNetworkPer10Minutes: 600,
 	deviceAuthPerRelayPer10Minutes: 120,
 	verifyPerAddressPerMinute: 6_000,
 	verifyPerRelayPer10Minutes: 10,
@@ -154,6 +158,7 @@ export type RelayLimiters = {
 	liveActivity: { minute: FixedWindowLimiter; day: FixedWindowLimiter };
 	pushByAddress: FixedWindowLimiter;
 	deviceByAddress: FixedWindowLimiter;
+	registerByNetwork: FixedWindowLimiter;
 	/** Keyed on `relayId|address`. */
 	deviceAuthByRelayId: FixedWindowLimiter;
 	verifyByAddress: FixedWindowLimiter;
@@ -174,6 +179,10 @@ export const createLimiters = (limits: RelayLimits): RelayLimiters => ({
 	pushByAddress: new FixedWindowLimiter(limits.pushPerAddressPerMinute, MINUTE),
 	deviceByAddress: new FixedWindowLimiter(
 		limits.devicePerAddressPer10Minutes,
+		10 * MINUTE,
+	),
+	registerByNetwork: new FixedWindowLimiter(
+		limits.registerPerNetworkPer10Minutes,
 		10 * MINUTE,
 	),
 	deviceAuthByRelayId: new FixedWindowLimiter(

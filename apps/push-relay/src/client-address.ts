@@ -79,6 +79,13 @@ export const rateLimitBucket = (address: string): string => {
 	return `${prefix}::/64`;
 };
 
+/** The /48 that holds an IPv6 bucket of `rateLimitBucket`, or null for any
+ *  other bucket. One site can hold many /64 prefixes. */
+export const networkBucket = (bucket: string): string | null =>
+	bucket.endsWith("::/64")
+		? `${bucket.split(":").slice(0, 3).join(":")}::/48`
+		: null;
+
 const resolveAddress = (
 	headers: Headers,
 	trustedHeader: string | null,

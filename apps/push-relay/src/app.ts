@@ -1,5 +1,5 @@
 import { readJsonBody } from "./body";
-import { clientAddress } from "./client-address";
+import { clientAddress, networkBucket } from "./client-address";
 import type { DeliveryResult, Log, Senders } from "./delivery/types";
 import {
 	bindingProofMatches,
@@ -472,10 +472,14 @@ export const createRelay = (deps: RelayDependencies): RelayHandler => {
 			method === "PUT" || method === "DELETE"
 				? authorizedDevice(request)
 				: null;
-		const check: readonly [FixedWindowLimiter, string] = proven
-			? [limiters.deviceAuthByRelayId, `${proven.relayId}|${address}`]
-			: [limiters.deviceByAddress, address];
-		const admission = admit([check], now());
+		const checks: [FixedWindowLimiter, string][] = [
+			proven
+				? [limiters.deviceAuthByRelayId, `${proven.relayId}|${address}`]
+				: [limiters.deviceByAddress, address],
+		];
+		const network = method === "POST" ? networkBucket(address) : null;
+		if (network) checks.push([limiters.registerByNetwork, network]);
+		const admission = admit(checks, now());
 		if (!admission.ok) return tooMany(admission.retryAfterSeconds);
 
 		if (method === "POST") return register(request);

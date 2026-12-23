@@ -809,6 +809,21 @@ describe("rate limits", () => {
 			{ authorization: `Bearer ${device.deviceSecret}` },
 		);
 
+	test("the /64 prefixes of one IPv6 /48 share a registration limit", async () => {
+		const { call } = setup({ limits: { registerPerNetworkPer10Minutes: 2 } });
+		const from = async (address: string) =>
+			(
+				await call("POST", "/v1/devices", android, {
+					"cf-connecting-ip": address,
+				})
+			).status;
+		expect(await from("2001:db8:1:1::1")).toBe(201);
+		expect(await from("2001:db8:1:2::1")).toBe(201);
+		expect(await from("2001:db8:1:3::1")).toBe(429);
+		expect(await from("2001:db8:2:1::1")).toBe(201);
+		expect(await from("203.0.113.9")).toBe(201);
+	});
+
 	test("a delivery proof lasts until the push token changes", async () => {
 		const { call, store } = setup({ maxDevices: 1 });
 		const phone = await register(call, android);
