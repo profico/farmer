@@ -53,6 +53,13 @@ describe("a CSV file", () => {
 		expect(escapeCell("- a note")).toBe("'- a note");
 	});
 
+	test("a formula after a separator inside a cell opens as text", () => {
+		expect(escapeCell("Review;=1+1")).toBe("Review;'=1+1");
+		expect(escapeCell('a;"=1+1;b')).toBe('"a;""\'=1+1;b"');
+		expect(escapeCell("two\n=1+1")).toBe('"two\n\'=1+1"');
+		expect(escapeCell("a; b-c")).toBe("a; b-c");
+	});
+
 	test("RFC 4180 quotes only where a cell needs them", () => {
 		expect(escapeCell("plain")).toBe("plain");
 		expect(escapeCell('say "hi", then')).toBe('"say ""hi"", then"');
