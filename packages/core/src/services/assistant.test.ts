@@ -75,6 +75,7 @@ import {
 import { clientsService } from "./clients.service";
 import { hourFundService } from "./hour-fund.service";
 import { projectsService } from "./projects.service";
+import { tasksService } from "./tasks.service";
 import { timersService } from "./timers.service";
 import type { Ctx } from "./types";
 
@@ -3107,6 +3108,10 @@ describe("a message sent while a turn still works", () => {
 describe("what the model gets back from a write", () => {
 	test("no stored text", async () => {
 		const entry = await seedOwn("Weekly sync with a long title");
+		await db
+			.update(timeEntry)
+			.set({ syncedDescription: "Invite title from the calendar" })
+			.where(eq(timeEntry.id, entry.id));
 		const chat = await startChat(ctxFor(WORKER));
 		script = [
 			turn({
@@ -3131,10 +3136,41 @@ describe("what the model gets back from a write", () => {
 		const [result] = await toolRowsFor(chat.id, "call-overtime");
 		expect(result?.content).toContain(entry.id);
 		expect(result?.content).not.toContain("Weekly sync");
+		expect(result?.content).not.toContain("Invite title");
 	});
 });
 
 describe("what an approval card shows", () => {
+	test("another person's absence, only for who may remove it", async () => {
+		const vacation = present(
+			(await tasksService.listAbsenceTasks())[0],
+			"absence task",
+		);
+		const [entry] = await db
+			.insert(timeEntry)
+			.values({
+				organizationId: ORG,
+				userId: STRANGER,
+				taskId: vacation.id,
+				date: "2026-03-04",
+				durationSeconds: 8 * 3600,
+			})
+			.returning();
+		const { id } = present(entry, "absence");
+		const tool = present(findTool("remove_absence"), "remove_absence");
+		const card = async (userId: string) => [
+			await tool.summarize?.(ctxFor(userId), { timeEntryId: id }),
+			(await argumentTable(ctxFor(userId), tool, { timeEntryId: id }))?.rows[0]
+				?.cells[1],
+		];
+
+		expect(await card(ADMIN)).toEqual([
+			`Delete ${vacation.name} of stranger on 2026-03-04`,
+			`stranger, 2026-03-04, 8.00h, ${vacation.name}`,
+		]);
+		expect(await card(WORKER)).toEqual(["Delete an absence entry", id]);
+	});
+
 	test("a write with no rows of its own lists every value", async () => {
 		const entry = await seedOwn("old note");
 		const chat = await startChat(ctxFor(WORKER));

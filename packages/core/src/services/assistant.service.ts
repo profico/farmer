@@ -1203,7 +1203,13 @@ const stringifyResult = (value: Serializable | void) => {
 type ToolResult = { ok: boolean; content: string; undo?: AssistantUndo | null };
 
 /** Result fields that hold stored text, which a third party may have written. */
-const FREE_TEXT = new Set(["authorName", "description", "message", "title"]);
+const FREE_TEXT = new Set([
+	"authorName",
+	"description",
+	"message",
+	"syncedDescription",
+	"title",
+]);
 
 /** Only a read marks the turn, so no other result carries stored text back. */
 const withoutFreeText = (value: Serializable | void): Serializable =>
