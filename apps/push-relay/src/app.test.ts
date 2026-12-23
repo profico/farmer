@@ -666,7 +666,10 @@ describe("rate limits", () => {
 		const body = { platform: "android", pushToken: ANDROID_TOKEN };
 		// Only proven devices are safe from eviction, so prove both.
 		for (let i = 0; i < 2; i += 1) {
-			const device = await register(call, body);
+			const device = await register(call, {
+				...body,
+				pushToken: `${ANDROID_TOKEN}-${i}`,
+			});
 			await call("POST", "/v1/push", {
 				relayId: device.relayId,
 				kind: "alert",
@@ -701,7 +704,7 @@ describe("rate limits", () => {
 		expect(fresh.status).toBe(201);
 		expect(store.count()).toBe(2);
 		expect(store.find(proven.relayId)).not.toBeNull();
-		expect(logs.some((line) => line.includes("evicted 1 unproven"))).toBe(true);
+		expect(logs.some((line) => line.includes("evicted 1 devices"))).toBe(true);
 	});
 
 	test("a full relay deletes only as many unproven devices as it needs", async () => {
@@ -785,6 +788,95 @@ describe("rate limits", () => {
 		expect((await call("POST", "/v1/push", push)).status).toBe(200);
 		advance(1_000);
 		expect((await call("POST", "/v1/devices", body)).status).toBe(503);
+	});
+
+	const alert = (relayId: string) => ({
+		relayId,
+		kind: "alert",
+		ciphertext: CIPHERTEXT,
+	});
+	const OTHER_TOKEN = "another-fcm-registration-token-01";
+	const android = { platform: "android", pushToken: ANDROID_TOKEN };
+	const putToken = (
+		call: ReturnType<typeof setup>["call"],
+		device: z.infer<typeof registration>,
+		pushToken: string,
+	) =>
+		call(
+			"PUT",
+			`/v1/devices/${device.relayId}`,
+			{ pushToken },
+			{ authorization: `Bearer ${device.deviceSecret}` },
+		);
+
+	test("a delivery proof lasts until the push token changes", async () => {
+		const { call, store } = setup({ maxDevices: 1 });
+		const phone = await register(call, android);
+		await call("POST", "/v1/push", alert(phone.relayId));
+		await putToken(call, phone, ANDROID_TOKEN);
+		expect((await call("POST", "/v1/devices", android)).status).toBe(503);
+		await putToken(call, phone, OTHER_TOKEN);
+		expect((await call("POST", "/v1/devices", android)).status).toBe(201);
+		expect(store.find(phone.relayId)).toBeNull();
+	});
+
+	test("a delivery to the earlier token does not prove the new one", async () => {
+		let change = async () => {};
+		const { call, advance, store } = setup({
+			android: async () => {
+				await change();
+				return { outcome: "delivered" };
+			},
+		});
+		const phone = await register(call, android);
+		change = async () => {
+			advance(1_000);
+			await putToken(call, phone, OTHER_TOKEN);
+		};
+		await call("POST", "/v1/push", alert(phone.relayId));
+		expect(store.evict(1)).toBe(1);
+	});
+
+	test("an iOS Live Activity delivery does not prove the push token", async () => {
+		const { call, store } = setup();
+		const phone = await register(call, {
+			platform: "ios",
+			pushToken: IOS_TOKEN,
+			liveActivityPushToStartToken: START_TOKEN,
+		});
+		const started = await call("POST", "/v1/push", {
+			relayId: phone.relayId,
+			kind: "liveactivity",
+			ciphertext: CIPHERTEXT,
+			liveActivity: {
+				event: "start",
+				contentState: {},
+				attributesType: "TimerAttributes",
+				attributes: {},
+			},
+		});
+		expect(started.status).toBe(200);
+		expect(store.evict(1)).toBe(1);
+	});
+
+	test("a full relay evicts a repeated push token before a single one", async () => {
+		const { call, advance, store } = setup({ maxDevices: 3 });
+		const ios = { platform: "ios", pushToken: IOS_TOKEN };
+		const first = await register(call, ios);
+		advance(1_000);
+		// The same APNs token in another spelling.
+		const second = await register(call, {
+			...ios,
+			pushToken: IOS_TOKEN.toUpperCase(),
+		});
+		const single = await register(call, android);
+		for (const { relayId } of [first, second, single]) {
+			await call("POST", "/v1/push", alert(relayId));
+		}
+		expect((await call("POST", "/v1/devices", android)).status).toBe(201);
+		expect(store.find(first.relayId)).not.toBeNull();
+		expect(store.find(second.relayId)).toBeNull();
+		expect(store.find(single.relayId)).not.toBeNull();
 	});
 
 	test("a younger registration for the same token cannot use up the first one's budget", async () => {

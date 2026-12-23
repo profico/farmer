@@ -307,19 +307,21 @@ limit for each address, so one caller cannot use up the limit of the real
 server. An unknown id counts against the address only.
 
 The relay holds at most `RELAY_MAX_DEVICES` devices. When the relay is full,
-it first deletes the oldest devices that have no proof, whatever their age
-(first in, first out), and logs a warning. It deletes only as many as
-the new registration needs. It never deletes a device with a proof. Only a
-delivered push is a proof. A
-registration, a verify call and a token update are not, because the
-registrant holds the device secret and can make them for junk rows. A real
-phone that never got a push can be pruned, but only when the relay is full.
-That phone registers again on its next
-launch: its `PUT` gets `401` and the app registers (`registration.ts` in
-`apps/mobile/src/push`). If the relay is still
-full, a registration gets `503 relay_full` with `Retry-After`, and the relay
-logs one line. A phone that the prune removed registers again when its relay
-id is unknown.
+it deletes only as many devices as the new registration needs, and logs a
+warning:
+
+1. First the devices with no proof, the oldest first.
+2. Then the proven devices that share a push token. The oldest binding of
+   the token stays.
+
+A proof is a push that APNs or FCM delivered to the push token that the
+device holds now. A new push token ends the proof. A registration, a verify
+call, a token update and an iOS Live Activity push are not proofs. A real
+phone with no proof can thus be deleted, but only when the relay is full. It
+registers again when the app next checks its registration (at most every 6
+hours): the `PUT` gets `401` and the app registers (`registration.ts` in
+`apps/mobile/src/push`). If no device can go, a registration gets
+`503 relay_full` with `Retry-After`, and the relay logs one line.
 
 A caller can mint relay ids, so the push token limits and this cap bound the
 abuse. The oldest binding of a push token (the time when a device got the token, not the time of its first registration) counts only against its own

@@ -107,7 +107,7 @@ describe("DeviceStore column migration", () => {
 			`INSERT INTO device VALUES ('old-relay-id-0123456789', 'android', 'tok-0123456789', NULL, NULL, 'h', 1, 1, 7, NULL)`,
 		);
 		old.run(
-			`INSERT INTO device VALUES ('push-relay-id-012345678', 'android', 'tok-0123456789', NULL, NULL, 'h', 2, 2, 7, 5)`,
+			`INSERT INTO device VALUES ('push-relay-id-012345678', 'android', 'tok-push', NULL, NULL, 'h', 2, 2, 7, 5)`,
 		);
 		old.run(
 			`INSERT INTO device VALUES ('junk-relay-id-01234567', 'android', 'tok-junk', NULL, NULL, 'h', 3, 3, 3, NULL)`,
@@ -117,7 +117,7 @@ describe("DeviceStore column migration", () => {
 		const store = DeviceStore.open(path);
 		// A row seen after its registration gets last_seen_at as proof. A row
 		// never seen after it (last_seen_at = created_at) stays unproven.
-		expect(store.pruneUnprovenOldest(10)).toBe(1);
+		expect(store.evict(10)).toBe(1);
 		expect(store.find("junk-relay-id-01234567")).toBeNull();
 		expect(store.find("old-relay-id-0123456789")).not.toBeNull();
 		expect(
@@ -149,8 +149,8 @@ describe("DeviceStore column migration", () => {
 				lastSeenAt: 1,
 			});
 		}
-		store.touch("proven-relay-id-0123456", 5, true);
-		expect(store.pruneUnprovenOldest(10)).toBe(1);
+		store.touch("proven-relay-id-0123456", 5, "token-proven-relay-id-0123456");
+		expect(store.evict(10)).toBe(1);
 		expect(store.find("proven-relay-id-0123456")).not.toBeNull();
 		store.close();
 	});

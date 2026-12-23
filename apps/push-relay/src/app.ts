@@ -110,6 +110,11 @@ const pushResponse = (result: DeliveryResult): Response => {
 	}
 };
 
+/** An APNs token is hex in either case. One spelling keeps one token equal to
+ *  itself. */
+const spelled = (platform: Device["platform"], pushToken: string): string =>
+	platform === "ios" ? pushToken.toLowerCase() : pushToken;
+
 export const createRelay = (deps: RelayDependencies): RelayHandler => {
 	const { store, senders, limiters, log, now } = deps;
 
@@ -150,19 +155,11 @@ export const createRelay = (deps: RelayDependencies): RelayHandler => {
 		const body = await readJsonBody(request, registerDeviceBody);
 		if (!body.ok) return bodyError(body.error);
 		if (store.count() >= deps.maxDevices) {
-			// A registration has no proof, so junk can fill the cap. Free only
-			// the room that this registration needs, from the oldest rows with
-			// no delivered push (first in, first out, whatever their age), so
-			// junk cannot lock real phones out. A real phone that never got a
-			// push can go too. It registers again: its next PUT gets 401 and
-			// the app registers.
-			const room = store.count() - deps.maxDevices + 1;
-			const freed = store.pruneUnprovenOldest(room);
-			if (freed > 0) {
-				log(
-					`[push-relay] warning: full, evicted ${freed} unproven devices (oldest first)`,
-				);
-			}
+			// Free only the room that this registration needs (order: `evict`).
+			// An evicted phone gets 401 on its next PUT and registers again.
+			const freed = store.evict(store.count() - deps.maxDevices + 1);
+			if (freed > 0)
+				log(`[push-relay] warning: full, evicted ${freed} devices`);
 		}
 		if (store.count() >= deps.maxDevices) {
 			log(`[push-relay] full: refused a registration at ${deps.maxDevices}`);
@@ -175,7 +172,7 @@ export const createRelay = (deps: RelayDependencies): RelayHandler => {
 		store.insert({
 			relayId,
 			platform: body.value.platform,
-			pushToken: body.value.pushToken,
+			pushToken: spelled(body.value.platform, body.value.pushToken),
 			apnsEnvironment: ios
 				? (body.value.apnsEnvironment ?? "production")
 				: null,
@@ -226,7 +223,9 @@ export const createRelay = (deps: RelayDependencies): RelayHandler => {
 		store.update(
 			device.relayId,
 			{
-				pushToken: body.value.pushToken,
+				pushToken:
+					body.value.pushToken &&
+					spelled(device.platform, body.value.pushToken),
 				apnsEnvironment: ios ? body.value.apnsEnvironment : undefined,
 				liveActivityStartToken: ios
 					? body.value.liveActivityPushToStartToken
@@ -346,7 +345,15 @@ export const createRelay = (deps: RelayDependencies): RelayHandler => {
 	): void => {
 		const activityToken = message.liveActivity?.token;
 		if (result.outcome === "delivered" || result.outcome === "dry_run") {
-			store.touch(device.relayId, now(), result.outcome === "delivered");
+			// An APNs Live Activity push goes to another token than `pushToken`.
+			const reachedToken =
+				result.outcome === "delivered" &&
+				(device.platform === "android" || message.kind !== "liveactivity");
+			store.touch(
+				device.relayId,
+				now(),
+				reachedToken ? device.pushToken : null,
+			);
 			// An end push closes the activity, so its token has no more use.
 			if (message.liveActivity?.event === "end" && activityToken) {
 				store.removeActivityToken(device.relayId, activityToken);

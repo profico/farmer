@@ -73,6 +73,10 @@ const toServerKey = (row: ServerKeyRow): ServerKey => ({
 	revokedAt: row.revoked_at,
 });
 
+/** SQL: the row `row` has a delivery proof for the token that it holds. */
+const isProven = (row: string): string =>
+	`COALESCE(${row}.proven_at >= ${row}.token_bound_at, 0)`;
+
 /** The usage bucket of a push that comes without a key. */
 export const ANONYMOUS_KEY_ID = "anonymous";
 
@@ -101,14 +105,13 @@ export const MAX_ACTIVITY_TOKENS = 4;
  * new table appears on the next start. A later column in an old table needs
  * an `ALTER TABLE` that checks `PRAGMA table_info` first (see `ADDED_COLUMNS`).
  *
- * `proven_at` is the time of the last push that the platform delivered. It
- * is NULL for a row with no such push. Only a delivered push proves a row,
- * because the caller of a registration holds the device secret and can make
- * any other call (a verify call, a token update) for its own junk rows. A
- * row with no proof is the first to go when the relay is full. A real phone
- * that never got a push can go too, and it registers again on its next
- * launch. A row from before this column gets `last_seen_at` as the proof
- * only if the row was seen after its registration, so old junk is not proven.
+ * `proven_at` is the time of the last push that the platform delivered to the
+ * push token of the row. It is NULL for a row with no such push. It counts
+ * only while it is not older than `token_bound_at`. Only a delivered push
+ * proves a row, because the caller of a registration holds the device secret
+ * and can make any other call (a verify call, a token update) for its rows.
+ * A row from before this column gets `last_seen_at` as the proof only if the
+ * row was seen after its registration.
  *
  * `token_bound_at` is the time when the row got its current push token: the
  * registration, or the last update that changed the token. The oldest
@@ -256,6 +259,8 @@ export class DeviceStore {
 				`UPDATE device SET
 					token_bound_at = CASE WHEN push_token = $pushToken
 						THEN token_bound_at ELSE $updatedAt END,
+					proven_at = CASE WHEN push_token = $pushToken
+						THEN proven_at ELSE NULL END,
 					push_token = $pushToken,
 					apns_environment = $apnsEnvironment,
 					live_activity_start_token = $liveActivityStartToken,
@@ -286,31 +291,50 @@ export class DeviceStore {
 			.run({ relayId, now });
 	}
 
-	/** Record that the device was seen: an accepted push. `delivered` is true
-	 *  when the platform really delivered it, not a dry run, and then it is
-	 *  also a proof of the device. */
-	touch(relayId: string, now: number, delivered = false): void {
+	/** Record that the device was seen: an accepted push. `deliveredTo` is the
+	 *  push token that the platform delivered to, and it proves the row while
+	 *  the row still holds that token. Null for a dry run and for a push that
+	 *  went to another token. */
+	touch(relayId: string, now: number, deliveredTo: string | null = null): void {
 		this.#db
 			.query(
 				`UPDATE device SET last_seen_at = $now,
-					proven_at = CASE WHEN $delivered THEN $now ELSE proven_at END
+					proven_at = CASE WHEN push_token = $deliveredTo
+						THEN $now ELSE proven_at END
 				 WHERE relay_id = $relayId`,
 			)
-			.run({ relayId, now, delivered });
+			.run({ relayId, now, deliveredTo });
 	}
 
-	/** Delete at most `limit` devices that have no proof, the oldest first.
-	 *  A device with a proof is never deleted. Returns the count. */
-	pruneUnprovenOldest(limit: number): number {
+	/**
+	 * Make room: delete at most `limit` devices, and return the count. The
+	 * devices with no proof go first, the oldest first. Then go the proven
+	 * devices whose push token has a proven device with an older binding. The
+	 * oldest proven binding of each token stays.
+	 */
+	evict(limit: number): number {
 		if (limit < 1) return 0;
-		return this.#db
-			.query(
-				`DELETE FROM device WHERE relay_id IN (
-					SELECT relay_id FROM device
-					WHERE proven_at IS NULL
-					ORDER BY created_at, rowid LIMIT $limit)`,
-			)
-			.run({ limit }).changes;
+		return this.#db.transaction((): number => {
+			const unproven = this.#db
+				.query(
+					`DELETE FROM device WHERE relay_id IN (
+						SELECT relay_id FROM device AS d WHERE NOT ${isProven("d")}
+						ORDER BY created_at, rowid LIMIT $limit)`,
+				)
+				.run({ limit }).changes;
+			if (unproven >= limit) return unproven;
+			// Every row that is left is proven, so an older binding is enough.
+			const repeated = this.#db
+				.query(
+					`DELETE FROM device WHERE relay_id IN (
+						SELECT relay_id FROM device AS d WHERE EXISTS (
+							SELECT 1 FROM device AS o WHERE o.push_token = d.push_token
+								AND (o.token_bound_at, o.rowid) < (d.token_bound_at, d.rowid))
+						ORDER BY created_at, rowid LIMIT $limit)`,
+				)
+				.run({ limit: limit - unproven }).changes;
+			return unproven + repeated;
+		})();
 	}
 
 	/**
