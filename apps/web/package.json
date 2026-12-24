@@ -25,7 +25,7 @@
 		"@hookform/resolvers": "5.4.0",
 		"@modelcontextprotocol/sdk": "1.32.2",
 		"@phosphor-icons/react": "2.1.10",
-		"@posthog/mcp": "0.16.3",
+		"@posthog/mcp": "1.8.2",
 		"@posthog/react": "1.11.3",
 		"@scalar/api-reference-react": "0.9.88",
 		"@tailwindcss/vite": "4.3.5",
