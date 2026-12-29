@@ -464,6 +464,15 @@ const assemblyCells = (
 	];
 };
 
+/** The fields that `create_time_entries` writes. The schema strips the others,
+ *  so the card must not promise them. */
+const keptByCreateEntries = (row: z.infer<typeof assemblyRow>) =>
+	Object.fromEntries(
+		Object.entries(row).filter(
+			([field]) => field in createTimeEntryToolInput.shape,
+		),
+	);
+
 /** The checklist of a batch that creates entries. `dated` adds the day of each
  *  row, for a batch over several days.
  *
@@ -498,7 +507,8 @@ const newEntriesPreview = async (
 			? ["Date", "Hours", "Task", "Project", "Description"]
 			: ["Task", "Project", "Hours", "Description"],
 		rows: shown.map((entry, index) => {
-			const row = assemblyRow.parse(entry);
+			const sent = assemblyRow.parse(entry);
+			const row = dated ? keptByCreateEntries(sent) : sent;
 			const cells = assemblyCells(row, taskName, projectName);
 			const [task = "", projectCell = "", length = "", note = ""] = cells;
 			return {
@@ -1472,7 +1482,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "create_time_entries",
 		kind: "write",
 		description:
-			"Log up to 50 new time entries for the current user in one call, on one day or on many. Each entry takes the fields of create_time_entry. The entries are independent: failed lists the refused ones with the reason, and created lists the ones that are logged. Send only the failed ones again, or the others are logged twice. In the Farmer chat the user is shown the entries as a checklist and may log only some of them; an MCP client logs all of them at once. For suggestions from suggest_day use apply_day_assembly, which also attaches their commits. For time off over several days use log_absence.",
+			"Log up to 50 new time entries for the current user in one call, on one day or on many. Each entry takes the fields of create_time_entry. An invalid field, such as a duration that is not a multiple of 900, refuses the whole call and logs nothing. After that the entries are independent: failed lists the refused ones with the reason, and created lists the ones that are logged. Send only the failed ones again, or the others are logged twice. If a failed one differs from another entry only in its description, call list_time_entries first to see which one is missing. In the Farmer chat the user is shown the entries as a checklist and may log only some of them; an MCP client logs all of them at once. For suggestions from suggest_day use apply_day_assembly, which also attaches their commits. For time off over several days use log_absence.",
 		schema: createTimeEntriesInput,
 		summarize: (_ctx, args) => {
 			const count = Array.isArray(args.entries) ? args.entries.length : 0;

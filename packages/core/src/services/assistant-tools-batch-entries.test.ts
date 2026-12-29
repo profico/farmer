@@ -212,6 +212,21 @@ describe("create_time_entries", () => {
 		]);
 	});
 
+	test("the card does not promise a field that the tool drops", async () => {
+		const card = await tool().preview?.(ctx(), {
+			entries: [
+				{
+					...entry("2026-08-10", 1),
+					calendarEventId: "event-1",
+					meetingUrl: "https://example.com/m",
+					commits: [{}],
+					pullRequests: [{}],
+				},
+			],
+		});
+		expect(at(card?.rows ?? [], 0).cells.at(-1)).toBe("Work");
+	});
+
 	test("an unticked row is left out", () => {
 		const first = entry("2026-08-10", 1);
 		const last = entry("2026-08-12", 1);

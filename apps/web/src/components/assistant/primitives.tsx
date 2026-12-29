@@ -643,7 +643,7 @@ export function ApprovalCard({
 														checked={on}
 														disabled={busy}
 														onChange={() => toggle(row.id)}
-														aria-label={`Include ${row.cells[0] ?? "this row"}`}
+														aria-label={`Include ${row.cells.join(", ") || "this row"}`}
 														className="size-3.5 accent-[var(--ink)]"
 													/>
 												</td>
