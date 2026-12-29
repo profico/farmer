@@ -1,6 +1,17 @@
-import { aliasedTable, and, asc, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import {
+	aliasedTable,
+	and,
+	asc,
+	eq,
+	gte,
+	inArray,
+	isNull,
+	lte,
+	ne,
+} from "drizzle-orm";
 
 import { db } from "../db";
+import { member } from "../db/schema/auth";
 import { project, projectMember, task, timeEntry } from "../db/schema/domain";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
 import { memberSlackIdentity, slackInstallation } from "../db/schema/slack";
@@ -9,6 +20,7 @@ import { defaultDayRow } from "../lib/working-day";
 import { ctxAccess, ctxTimezone } from "./context";
 import { assertUserInOrg } from "./guards";
 import { holidaysService } from "./holidays.service";
+import { membersService } from "./members.service";
 import type { Ctx } from "./types";
 
 /** How far ahead the card looks for time off. */
@@ -89,19 +101,77 @@ const awayDays = (ctx: Ctx, userId: string, from: string) =>
 		)
 		.orderBy(asc(timeEntry.date), asc(task.name));
 
-/** The person's week, indexed 0 = Sunday, with the defaults filled in. */
-const weekOf = async (ctx: Ctx, userId: string) => {
-	const rows = await db.query.memberWorkingHoursDay.findMany({
-		where: and(
-			eq(memberWorkingHoursDay.organizationId, ctx.organizationId),
-			eq(memberWorkingHoursDay.userId, userId),
-		),
-	});
-	return Array.from(
+/** The days of everybody who is in the organization and not archived. */
+const awayDaysOfAll = async (ctx: Ctx, from: string) => {
+	const [rows, archived] = await Promise.all([
+		db
+			.selectDistinct({
+				userId: timeEntry.userId,
+				date: timeEntry.date,
+				type: task.name,
+			})
+			.from(timeEntry)
+			.innerJoin(task, eq(timeEntry.taskId, task.id))
+			.innerJoin(
+				member,
+				and(
+					eq(member.organizationId, timeEntry.organizationId),
+					eq(member.userId, timeEntry.userId),
+				),
+			)
+			.where(
+				and(
+					eq(timeEntry.organizationId, ctx.organizationId),
+					eq(task.isAbsence, true),
+					gte(timeEntry.date, from),
+					lte(timeEntry.date, addDaysToKey(from, AHEAD_DAYS)),
+				),
+			)
+			.orderBy(asc(timeEntry.date), asc(task.name)),
+		membersService.archivedUserIds(ctx),
+	]);
+	const byUser = new Map<string, { date: string; type: string }[]>();
+	for (const { userId, ...day } of rows) {
+		if (archived.has(userId)) continue;
+		byUser.set(userId, [...(byUser.get(userId) ?? []), day]);
+	}
+	return byUser;
+};
+
+type WeekRows = (typeof memberWorkingHoursDay.$inferSelect)[];
+
+/** A week, indexed 0 = Sunday, with the defaults filled in. */
+const weekFrom = (rows: WeekRows) =>
+	Array.from(
 		{ length: 7 },
 		(_, day) => rows.find((r) => r.dayOfWeek === day) ?? defaultDayRow(day),
 	);
-};
+
+const weekRowsOf = (ctx: Ctx, userIds: string[]) =>
+	db.query.memberWorkingHoursDay.findMany({
+		where: and(
+			eq(memberWorkingHoursDay.organizationId, ctx.organizationId),
+			inArray(memberWorkingHoursDay.userId, userIds),
+		),
+	});
+
+/** One person's away days as ranges. The type is blanked before the merge, so
+ *  a split range cannot tell that it changed. */
+const awayRanges = (
+	days: { date: string; type: string }[],
+	person: {
+		week: ReturnType<typeof weekFrom>;
+		holidays: ReadonlyMap<string, string>;
+		showType: boolean;
+		tz: string;
+	},
+) =>
+	mergeAwayDays(
+		days.map((d) => ({ date: d.date, type: person.showType ? d.type : null })),
+		(date) =>
+			person.holidays.has(date) ||
+			!person.week[weekdayInTz(date, person.tz)]?.enabled,
+	);
 
 const sharedProjects = (ctx: Ctx, userId: string) => {
 	const mine = aliasedTable(projectMember, "mine");
@@ -168,7 +238,7 @@ export const personCardService = {
 		const [access, days, week, holidays, shared, slack] = await Promise.all([
 			ctxAccess(ctx),
 			awayDays(ctx, userId, today),
-			weekOf(ctx, userId),
+			weekRowsOf(ctx, [userId]).then(weekFrom),
 			holidaysService.holidaySetForRange(
 				ctx,
 				today,
@@ -177,15 +247,8 @@ export const personCardService = {
 			sharedProjects(ctx, userId),
 			slackUrl(ctx, userId),
 		]);
-		const isDayOff = (date: string) =>
-			holidays.has(date) || !week[weekdayInTz(date, tz)]?.enabled;
-		// Blanked before the merge, so a split range cannot tell that the type
-		// changed.
 		const showType = access.canViewPerson(userId);
-		const away = mergeAwayDays(
-			days.map((d) => ({ date: d.date, type: showType ? d.type : null })),
-			isDayOff,
-		);
+		const away = awayRanges(days, { week, holidays, showType, tz });
 		const todayRow = week[weekdayInTz(today, tz)];
 		return {
 			today,
@@ -200,6 +263,55 @@ export const personCardService = {
 					: null,
 			sharedProjects: userId === ctx.userId ? [] : shared,
 			slackUrl: slack,
+		};
+	},
+
+	/** Everybody's time off that touches `from` to `to`, under the rules of the
+	 *  card: every member sees when, and only from today to 30 days ahead. */
+	listAway: async (
+		ctx: Ctx,
+		input: { from?: string; to?: string } = {},
+		opts: { now?: Date } = {},
+	): Promise<{
+		from: string;
+		to: string;
+		away: (AwayRange & { userId: string })[];
+	}> => {
+		const tz = await ctxTimezone(ctx);
+		const today = dayKeyInTz(opts.now ?? new Date(), tz);
+		const last = addDaysToKey(today, AHEAD_DAYS);
+		const from = input.from ?? today;
+		const to = input.to ?? last;
+		if (from < today || to > last || from > to) {
+			throw new Error(
+				`Time off of the whole team can be read from ${today} to ${last} only.`,
+			);
+		}
+		const [access, byUser, holidays] = await Promise.all([
+			ctxAccess(ctx),
+			awayDaysOfAll(ctx, today),
+			holidaysService.holidaySetForRange(ctx, today, last),
+		]);
+		const weekRows = await weekRowsOf(ctx, [...byUser.keys()]);
+		const away = [...byUser].flatMap(([userId, days]) =>
+			awayRanges(days, {
+				week: weekFrom(weekRows.filter((row) => row.userId === userId)),
+				holidays,
+				showType: access.canViewPerson(userId),
+				tz,
+			})
+				.filter((range) => range.from <= to && range.to >= from)
+				.map((range) => ({ userId, ...range })),
+		);
+		return {
+			from,
+			to,
+			// The rows come in the order of the type, so a tie needs its own rule or
+			// the order tells a member the type that was blanked.
+			away: away.sort(
+				(a, b) =>
+					a.from.localeCompare(b.from) || a.userId.localeCompare(b.userId),
+			),
 		};
 	},
 };

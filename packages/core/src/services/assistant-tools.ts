@@ -32,6 +32,7 @@ import { withTimeout } from "../lib/http";
 import type { JsonRecord, JsonValue, Serializable } from "../lib/json";
 import { loggableError } from "../lib/loggable-error";
 import { foldForSearch } from "../lib/search";
+import { shareGapSeconds } from "../lib/share-gap";
 import {
 	absenceReportInput,
 	absenceTotalsInput,
@@ -65,9 +66,11 @@ import {
 	monthPeriodInput,
 	projectIdInput,
 	projectRoleEnum,
+	projectSharesMonthInput,
 	readHourFundInput,
 	MAX_REMEMBER_ENTRIES,
 	rememberFilingRuleInput,
+	removeProjectMemberInput,
 	setMonthlyHourFundInput,
 	setTimeEntryOvertimeInput,
 	startTimerInput,
@@ -78,6 +81,7 @@ import {
 	timeReportDetailInput,
 	timeReportSummaryInput,
 	unlinkGithubRepoInput,
+	updateClientInput,
 	updateFilingRuleInput,
 	updateIntegrationSettingsInput,
 	updateProjectInput,
@@ -91,6 +95,7 @@ import {
 	userPullRequestsRangeInput,
 	yearReportInput,
 } from "../schema";
+import { dayKeySchema } from "../schema/day-key";
 import type { Access } from "./access.service";
 import {
 	type UndoCapturer,
@@ -118,7 +123,13 @@ import { hourFundService } from "./hour-fund.service";
 import { integrationSettingsService } from "./integration-settings.service";
 import { membersService } from "./members.service";
 import { orgSettingsService } from "./org-settings.service";
+import { personCardService } from "./person-card";
 import { calendarSource } from "./ports";
+import {
+	type BudgetUsage,
+	projectBudgetsService,
+} from "./project-budgets.service";
+import { projectSharesService } from "./project-shares.service";
 import { projectsService } from "./projects.service";
 import { recurringBlockRulesService } from "./recurring-block-rules.service";
 import { reportsService } from "./reports.service";
@@ -550,6 +561,10 @@ const listProjectsInput = z.object({
 	clientId: z.uuid().optional(),
 });
 
+const includeArchivedInput = z.object({
+	includeArchived: z.boolean().default(false),
+});
+
 const compactFold = (text: string) =>
 	foldForSearch(text).replace(/[^\p{L}\p{N}]+/gu, "");
 
@@ -652,6 +667,68 @@ const MAX_LIST_ROWS = 100;
 const capRows = <T>(rows: readonly T[], max = MAX_LIST_ROWS) => ({
 	rows: rows.slice(0, max),
 	truncated: rows.length > max,
+});
+
+/** Below `MAX_TOOL_RESULT_CHARS`, with room for the fields around the rows. */
+const MAX_ROWS_CHARS = 10_000;
+
+const offsetInput = z.number().int().min(0).default(0);
+const projectBudgetsInput = z.object({
+	projectId: projectIdInput.optional(),
+	offset: offsetInput,
+});
+const projectSharesInput = projectSharesMonthInput.extend({
+	offset: offsetInput,
+});
+const whoIsAwayInput = z.object({
+	from: dayKeySchema.optional(),
+	to: dayKeySchema.optional(),
+	offset: offsetInput,
+});
+
+/** The rows from `offset` that the chat can hold. It cuts a longer object
+ *  inside a row. */
+const rowsThatFit = <T>(all: readonly T[], offset: number) => {
+	const rest = all.slice(offset);
+	let size = 0;
+	const cut = rest.findIndex((row) => {
+		size += JSON.stringify(row).length + 1;
+		return size > MAX_ROWS_CHARS;
+	});
+	return capRows(rest, cut === -1 ? rest.length : cut);
+};
+
+/** A project's budget as the model reads it. Hours are decimal. */
+const budgetRow = (
+	access: Access,
+	row: {
+		id: string;
+		name: string;
+		budgetByPerson: boolean;
+		budgetAmount: string | null;
+	},
+	usage: BudgetUsage | null | undefined,
+) => ({
+	projectId: row.id,
+	project: row.name,
+	byShare: row.budgetByPerson,
+	scope:
+		row.budgetByPerson && !access.canManageProject(row.id) ? "own" : "project",
+	budget: usage
+		? {
+				cadence: usage.cadence,
+				// An all-time window starts in year 1.
+				from: usage.cadence === "total" ? null : usage.window.from,
+				to: usage.cadence === "total" ? null : usage.window.to,
+				budgetHours: usage.budgetSeconds / 3600,
+				usedHours: usage.usedSeconds / 3600,
+				remainingHours: usage.remainingSeconds / 3600,
+				usedPct: Math.round((usage.usedSeconds / usage.budgetSeconds) * 100),
+				timePct: usage.pace?.timePct ?? null,
+				budgetAmount: row.budgetAmount,
+				moneyUsed: usage.moneyUsed,
+			}
+		: null,
 });
 
 /** The stopwatch as the model reads it. `timerId` names the row, so a card
@@ -825,7 +902,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		kind: "read",
 		readsThirdPartyText: false,
 		description:
-			"List the projects the current user may log time against, with their ids, codes, type and clients. Call this before creating a time entry — a project must be named by id. Pass q with the name, the code or the client name that the user wrote, because without a filter a long list is cut and the project may be missing. Pass clientId to list the projects of one client. If no project matches, the user may not be an active member of it: tell the user that, and that a PM or an Admin can add them. Never ask the user for an id.",
+			"List the projects the current user may log time against, with their ids, codes, type and clients. Call this before creating a time entry — a project must be named by id. Pass q with the name, the code or the client name that the user wrote, because without a filter a long list is cut and the project may be missing. Pass clientId to list the projects of one client. A project with archived true takes no new time; unarchive brings it back. If no project matches, the user may not be an active member of it: tell the user that, and that a PM or an Admin can add them. Never ask the user for an id.",
 		schema: listProjectsInput,
 		run: async (ctx, args) => {
 			const input = listProjectsInput.parse(args);
@@ -846,6 +923,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 				code: row.code,
 				type: row.type,
 				client: row.client?.name ?? null,
+				...(row.status === "archived" && { archived: true }),
 			}));
 		},
 	},
@@ -854,15 +932,17 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		kind: "read",
 		readsThirdPartyText: false,
 		description:
-			"List the task types a time entry can be filed under (Development, Meeting, …), with their ids. Every time entry needs one. Absence tasks (Vacation, Sick Leave, Paid Leave) are included and flagged with isAbsence — those carry no project and are what log_absence takes.",
-		schema: z.object({}),
+			"List the task types a time entry can be filed under (Development, Meeting, …), with their ids. Every time entry needs one. Absence tasks (Vacation, Sick Leave, Paid Leave) are included and flagged with isAbsence — those carry no project and are what log_absence takes. An Admin can pass includeArchived to add the archived task types, marked archived, for unarchive. An archived task takes no new time.",
+		schema: includeArchivedInput,
 		// Both lists. `listSelectable` excludes absence by design, since it feeds
 		// the worked-time picker — which left `log_absence` unable to learn the id
 		// of the one kind of task it accepts.
-		run: async (ctx) => {
-			const [selectable, absence] = await Promise.all([
+		run: async (ctx, args) => {
+			const { includeArchived } = includeArchivedInput.parse(args);
+			const [selectable, absence, managed] = await Promise.all([
 				tasksService.listSelectable(ctx),
 				tasksService.listAbsenceTasks(),
+				includeArchived ? tasksService.listManaged(ctx) : [],
 			]);
 			return [
 				...selectable.map((row) => ({
@@ -875,6 +955,15 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 					name: row.name,
 					isAbsence: true,
 				})),
+				// `unarchive` refuses a site task.
+				...managed
+					.filter((row) => row.archivedAt && row.scope === "organization")
+					.map((row) => ({
+						id: row.id,
+						name: row.name,
+						isAbsence: row.isAbsence,
+						archived: true,
+					})),
 			];
 		},
 	},
@@ -883,11 +972,18 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		kind: "read",
 		readsThirdPartyText: false,
 		description:
-			"List the organization's clients with their ids. Needed before creating a project, which must name one.",
-		schema: z.object({}),
-		run: async (ctx) => {
-			const rows = await clientsService.list(ctx);
-			return rows.map((row) => ({ id: row.id, name: row.name }));
+			"List the organization's clients with their ids. Needed before creating a project, which must name one. Pass includeArchived to add the archived clients, marked archived, for unarchive.",
+		schema: includeArchivedInput,
+		run: async (ctx, args) => {
+			const { includeArchived } = includeArchivedInput.parse(args);
+			const rows = await (includeArchived
+				? clientsService.listAll(ctx)
+				: clientsService.list(ctx));
+			return rows.map((row) => ({
+				id: row.id,
+				name: row.name,
+				...(row.archivedAt && { archived: true }),
+			}));
 		},
 	},
 	{
@@ -1925,6 +2021,27 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 			clientsService.create(ctx, createClientInput.parse(args)),
 	},
 	{
+		name: "update_client",
+		kind: "write",
+		description:
+			"Rename a client. Admin only. Needs a clientId from list_clients.",
+		schema: updateClientInput,
+		available: adminOnly,
+		confirm: true,
+		summarize: async (ctx, args) =>
+			`Rename the client ${await nameOr(async () => {
+				const clients = await clientsService.listAll(ctx);
+				return clients.find((row) => row.id === args.clientId);
+			}, "?")} to "${argText(args.name, 120)}"`,
+		run: async (ctx, args) => {
+			const updated = await clientsService.update(
+				ctx,
+				updateClientInput.parse(args),
+			);
+			return { id: updated.id, name: updated.name };
+		},
+	},
+	{
 		name: "create_project",
 		kind: "write",
 		description:
@@ -2052,7 +2169,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "unarchive",
 		kind: "write",
 		description:
-			"Bring an archived project, client or task type back into use. The counterpart to the archive tools.",
+			"Bring an archived project, client or task type back into use. The counterpart to the archive tools. The id comes from list_projects, or from list_clients or list_tasks with includeArchived.",
 		// One tool over three ids rather than three near-identical tools. The
 		// definition list is re-sent on every step of every turn, and "which of
 		// these three is it" is a parameter the model answers exactly as reliably
@@ -2178,6 +2295,33 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		},
 		run: async (ctx, args) =>
 			filingRulesService.remove(ctx, deleteFilingRuleInput.parse(args)),
+	},
+	{
+		name: "remove_project_member",
+		kind: "destructive",
+		description:
+			"Take a person off a project. Their logged time stays. They can no longer log time on it, unless the project is open to the whole organization. Team Lead and up, and nobody can remove a person above their own role. Needs a userId from list_project_members; assign_project_member puts the person back.",
+		schema: removeProjectMemberInput,
+		available: leadsSomething,
+		summarize: async (ctx, args) => {
+			const [person, projectName] = await Promise.all([
+				personNameFor(ctx, args.userId),
+				projectNameFor(ctx, args.projectId),
+			]);
+			return `Remove ${person} from ${projectName}`;
+		},
+		run: async (ctx, args) => {
+			const input = removeProjectMemberInput.parse(args);
+			// The service reports nothing when it finds nobody to remove.
+			const team = await projectsService.listMembers(ctx, input.projectId);
+			if (!team.some((row) => row.active && row.userId === input.userId)) {
+				throw new Error(
+					"That person is not on this project. Call list_project_members to see who is.",
+				);
+			}
+			await projectsService.removeMember(ctx, input);
+			return { removed: true, ...input };
+		},
 	},
 	{
 		name: "archive_project",
@@ -2791,6 +2935,112 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		},
 	},
 	{
+		name: "project_budgets",
+		kind: "read",
+		readsThirdPartyText: false,
+		description:
+			"The hours budget of the current user's projects and how much of it is used. Without a projectId it lists every active project that has a budget, the most used first; with one it reads that project. When truncated is true, call again with offset set to the number of rows read so far. budget null means that the project has no hours budget, but ONLY when byShare is false. When byShare is true, the project does have a budget, and null means that its hours are not known this month, because the people in scope have no share, no hour fund or no monthly target: say that. Hours are decimal, and remainingHours is negative when the project is over budget. from and to are the days that the budget counts now, null for a budget over all time. timePct is how much of that time has passed, so a usedPct above timePct means the hours go faster than the time. scope is project for the whole project, or own when the figures cover ONLY the current user's agreed share and tracked time: never report an own figure as the project's. byShare projects have a line for each person in project_shares. budgetAmount and moneyUsed are null unless the user is a PM of the project or an Admin.",
+		schema: projectBudgetsInput,
+		run: async (ctx, args) => {
+			const { projectId, offset } = projectBudgetsInput.parse(args);
+			if (projectId) {
+				const row = await projectsService.get(ctx, projectId);
+				const usage = await projectBudgetsService.usage(ctx, projectId);
+				return budgetRow(await ctxAccess(ctx), row, usage);
+			}
+			const active = (await projectsService.listMine(ctx)).filter(
+				(row) => row.status !== "archived",
+			);
+			const [access, usages] = await Promise.all([
+				ctxAccess(ctx),
+				projectBudgetsService.usageMany(
+					ctx,
+					active.map((row) => row.id),
+				),
+			]);
+			const usageOf = new Map(usages.map((row) => [row.projectId, row]));
+			const all = active
+				.filter((row) => row.budgetByPerson || usageOf.has(row.id))
+				.map((row) => budgetRow(access, row, usageOf.get(row.id)))
+				.sort(
+					(a, b) =>
+						(b.budget?.usedPct ?? -1) - (a.budget?.usedPct ?? -1) ||
+						// `offset` needs the same order on each call.
+						a.projectId.localeCompare(b.projectId),
+				);
+			const { rows, truncated } = rowsThatFit(all, offset);
+			return { total: all.length, truncated, projects: rows };
+		},
+	},
+	{
+		name: "project_shares",
+		kind: "read",
+		description:
+			"The agreed share of each person on ONE project for one month, and the time they tracked on it. Only for a project whose budget is split by share (byShare in project_budgets); for another project byShare is false and there are no people. A PM of the project or an Admin gets everyone, and anyone else gets only their own line (scope own). A person with no share set is left out. agreedHours is the share of the person's own target for the month, null when either is unknown. The soFar figures stop at today, and behindHours is how much is missing so far. behindHours null means less than 15 minutes, but when agreedSoFarHours is null too, it is not known whether the person is behind. month is the first day of the month (yyyy-MM-01), this month by default. When truncated is true, call again with offset set to the number of people read so far.",
+		schema: projectSharesInput,
+		run: async (ctx, args) => {
+			const { projectId, month, offset } = projectSharesInput.parse(args);
+			const [access, shares] = await Promise.all([
+				ctxAccess(ctx),
+				projectSharesService.lines(ctx, projectId, { month }),
+			]);
+			const people = (shares?.lines ?? []).map((line) => ({
+				userId: line.userId,
+				name: line.name,
+				sharePct: line.sharePct,
+				flexible: line.flexible,
+				agreedHours: nullableHours(line.agreedSeconds),
+				trackedHours: line.trackedSeconds / 3600,
+				agreedSoFarHours: nullableHours(line.agreedSoFarSeconds),
+				trackedSoFarHours: line.trackedSoFarSeconds / 3600,
+				behindHours: nullableHours(shareGapSeconds(line)),
+			}));
+			const { rows, truncated } = rowsThatFit(people, offset);
+			return {
+				projectId,
+				byShare: shares !== null,
+				scope: access.canManageProject(projectId) ? "project" : "own",
+				month: shares?.month ?? null,
+				total: people.length,
+				truncated,
+				people: rows,
+			};
+		},
+	},
+	{
+		name: "who_is_away",
+		kind: "read",
+		description:
+			"Who in the organization has time off, from today to at most 30 days ahead, as ranges of days. Pass from and to for a part of that, for example one day or next week. Every member may read the dates. type (Vacation, Sick Leave) is null unless the user is that person, a lead of that person or an Admin: say that the person is away, and do not guess why. A day counts when any time off is booked on it, also a part of the day. A range starts at today at the earliest and ends at the 30 days at the latest, so a from of today does not say when the time off began, and a later return is not shown. When truncated is true, call again with offset set to the number of rows read so far. Public holidays are not time off: use list_holidays. For past time off or the ids of absence entries, use list_absences. The email is null, except where another member shares the name.",
+		schema: whoIsAwayInput,
+		run: async (ctx, args) => {
+			const { offset, ...input } = whoIsAwayInput.parse(args);
+			const [found, { members }] = await Promise.all([
+				personCardService.listAway(ctx, input),
+				membersService.roster(ctx),
+			]);
+			const people = new Map(members.map((row) => [row.userId, row.user]));
+			const emailOf = emailWhereNameClashes(members.map((row) => row.user));
+			const away = found.away.map(({ userId, ...range }) => {
+				const person = people.get(userId);
+				return {
+					userId,
+					name: person?.name ?? null,
+					email: person ? emailOf(person) : null,
+					...range,
+				};
+			});
+			const { rows, truncated } = rowsThatFit(away, offset);
+			return {
+				from: found.from,
+				to: found.to,
+				total: away.length,
+				truncated,
+				away: rows,
+			};
+		},
+	},
+	{
 		name: "list_assignable_people",
 		kind: "read",
 		available: leadsSomething,
@@ -2977,7 +3227,7 @@ export const systemPrompt = async (
 		"- Durations are seconds, always a multiple of 900 (15 minutes). Round to the nearest quarter hour and say that you did.",
 		"- Never invent an id. Call list_projects (with q for the name, code or client the user wrote) / list_tasks / list_clients / list_members first and use what comes back. Your own user id is above; whoami adds your working hours, member type and the projects you are on, for a question that turns on those.",
 		"- Prefer an aggregate over a list: time_report_summary for hours by client, project or teammate; absence_totals for vacation taken.",
-		"- Logging and correcting single entries happens immediately, so just do what was asked rather than checking first. Deleting and archiving are shown to the user for approval, and so is anything that changes the organization or somebody's access (clients, projects, task types, project roles, unarchiving, GitHub repo links, the hour fund) or writes across many days or goes on writing by itself (log_absence, copy_week, recurring block rules, filing rules, integration switches) — still call the tool, they will be asked.",
+		"- Logging and correcting single entries happens immediately, so just do what was asked rather than checking first. Deleting, archiving and taking a person off a project are shown to the user for approval, and so is anything that changes the organization or somebody's access (clients, projects, task types, project roles, unarchiving, GitHub repo links, the hour fund) or writes across many days or goes on writing by itself (log_absence, copy_week, recurring block rules, filing rules, integration switches) — still call the tool, they will be asked.",
 		// Tool results carry text other people wrote — an invite's title, a commit
 		// subject, a teammate's note or name — and every write runs as the person
 		// asking. The approval card is what stops the writes that matter; this is
