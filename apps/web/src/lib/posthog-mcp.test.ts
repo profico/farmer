@@ -5,6 +5,27 @@ import { redactContent } from "./posthog-mcp";
 const TEXT = "Error: This timer belongs to Client One.";
 
 describe("redactContent", () => {
+	test("an empty list that gives a reason counts as empty", async () => {
+		const call = await redactContent({
+			event: "$mcp_tool_call",
+			distinct_id: "user-1",
+			properties: {
+				$mcp_response: {
+					content: [
+						{
+							type: "text",
+							text: JSON.stringify({ days: [], emptyReason: "Not connected" }),
+						},
+					],
+				},
+			},
+			type: "capture",
+			timestamp: new Date().toISOString(),
+		});
+		expect(call?.properties.mcp_result_rows).toBe(0);
+		expect(call?.properties.mcp_result_empty).toBe(true);
+	});
+
 	test("removes the text of a failed call while content capture is off", async () => {
 		const saved = process.env.POSTHOG_AI_CAPTURE_CONTENT;
 		delete process.env.POSTHOG_AI_CAPTURE_CONTENT;

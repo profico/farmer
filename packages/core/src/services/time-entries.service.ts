@@ -69,6 +69,7 @@ import type {
 	CopyTimeEntriesInput,
 	CopyWeekEntriesInput,
 	CreateAbsenceForUserInput,
+	CreateTimeEntriesInput,
 	CreateTimeEntryInput,
 	FileTimeEntriesInput,
 	FileTimeEntryInput,
@@ -2989,6 +2990,39 @@ export const timeEntriesService = {
 			);
 			return row;
 		});
+	},
+
+	/** Several entries on any days, each on its own: one refusal does not stop
+	 *  the others. */
+	createMany: async (ctx: Ctx, input: CreateTimeEntriesInput) => {
+		const created: { id: string; date: string; durationSeconds: number }[] = [];
+		const failed: { entry: CreateTimeEntryInput; reason: string }[] = [];
+		// Fill blocks last: their length is what the other entries leave.
+		const ordered = [...input.entries].sort(
+			(a, b) => Number(a.fillsDay) - Number(b.fillsDay),
+		);
+		for (const entry of ordered) {
+			try {
+				const row = await timeEntriesService.create(ctx, entry);
+				created.push({
+					id: row.id,
+					date: row.date,
+					durationSeconds: row.durationSeconds,
+				});
+			} catch (error) {
+				// The reason reaches a model provider, as in `fileMany`.
+				const message = error instanceof Error ? safeErrorMessage(error) : null;
+				if (message === null) {
+					console.error("[time-entries] could not create an entry", {
+						organizationId: ctx.organizationId,
+						taskId: entry.taskId,
+						error: loggableError(error),
+					});
+				}
+				failed.push({ entry, reason: message ?? "Could not log the entry" });
+			}
+		}
+		return { created, failed };
 	},
 
 	update: async (

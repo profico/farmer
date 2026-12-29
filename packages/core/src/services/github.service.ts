@@ -1733,6 +1733,44 @@ export const githubService = {
 		return [...byDay].map(([dayKey, events]) => ({ dayKey, activity: events }));
 	},
 
+	/** Why a scan of the caller's commits or pull requests found nothing. The
+	 *  scans answer [] for every cause. */
+	emptyScanReason: async (
+		ctx: Ctx,
+		scan: "commits" | "pull_requests",
+	): Promise<string> => {
+		const status = await githubService.connectionStatus(ctx);
+		if (!status.connected) {
+			return "GitHub is not connected for this person. They can connect it in Settings, under Integrations.";
+		}
+		if (status.needsReconnect) {
+			return "GitHub refuses this person's connection. They must connect it again in Settings, under Integrations.";
+		}
+		if (!status.login) {
+			return "GitHub did not answer, so nothing was read. Try again later.";
+		}
+		const repos = await reposForUser(ctx);
+		if (repos.length === 0) {
+			return "No repository is linked to a project this person is assigned to. An Admin can link one to the project.";
+		}
+		const names = (rows: typeof repos) =>
+			[...new Set(rows.map((repo) => repo.fullName))].join(", ");
+		const readable = repos.filter((repo) => repo.installationId);
+		const unreadable = repos.filter((repo) => !repo.installationId);
+		const lost =
+			unreadable.length > 0
+				? `The Farmer GitHub App has no access to ${names(unreadable)}. An Admin can connect it again.`
+				: "";
+		if (readable.length === 0) return lost;
+		// The scans log a failed repository read and go on, so an empty answer
+		// does not prove that there was no work.
+		const nothing =
+			scan === "commits"
+				? "no commits by them on the default branch"
+				: "no pull request activity by them";
+		return `GitHub returned nothing for ${status.login} on these days in ${names(readable)}. Either there were ${nothing}, or GitHub refused the read. ${lost}`.trim();
+	},
+
 	/** One day of the same, for day assembly. */
 	listUserPullRequestActivityForDay: async (
 		ctx: Ctx,

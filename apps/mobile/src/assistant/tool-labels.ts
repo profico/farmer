@@ -33,6 +33,7 @@ const TOOL_LABELS = new Map(
 		sync_now: "Ran a sync",
 		list_filing_rules: "Read the filing rules",
 		create_time_entry: "Log time",
+		create_time_entries: "Log several entries",
 		update_time_entry: "Change an entry",
 		update_entry_description: "Reword an entry",
 		set_overtime: "Flag overtime",
