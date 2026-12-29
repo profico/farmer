@@ -635,6 +635,138 @@ describe("an empty list_commits or list_pull_requests says why", () => {
 	});
 });
 
+describe("a long list_commits or list_pull_requests", () => {
+	const dayList = z.array(
+		z.strictObject({
+			date: z.string(),
+			total: z.number(),
+			nextOffset: z.number().nullable(),
+			repos: z.array(
+				z.strictObject({
+					projectGithubRepoId: z.string(),
+					projectId: z.string(),
+					items: z.array(
+						z.object({
+							sha: z.string().optional(),
+							number: z.number().optional(),
+							message: z.string().optional(),
+						}),
+					),
+				}),
+			),
+		}),
+	);
+	const read = async (
+		name: string,
+		args: { from: string; to: string; day?: string; offset?: number },
+	) => dayList.parse(await tool(name).run(ctxOf(MEMBER), args));
+	const itemsOf = (day: z.infer<typeof dayList>[number]) =>
+		day.repos.flatMap((repo) => repo.items);
+
+	/** `perDay` commits and opened pull requests on each date, newest first. The
+	 *  commits were all rebased on 20 September, and GitHub filters by that date. */
+	const busyGithub = (dates: string[], perDay: number, subject: string) => {
+		const events = dates.flatMap((date, day) =>
+			Array.from({ length: perDay }, (_, i) => ({
+				id: day * 1000 + i,
+				// Two events share each minute, so the tie-break matters.
+				time: `${date}T10:${String(Math.floor(i / 2)).padStart(2, "0")}:00Z`,
+			})),
+		);
+		events.reverse();
+		setGithubClientForTests({
+			getInstallationToken: async () => "installation-token",
+			getAuthenticatedUser: async () => ({ id: 1, login: "tester" }),
+			listCommits: async (_token, _owner, repo, { since, until }) =>
+				events
+					.filter(() => {
+						const rebasedAt = new Date("2026-09-20T12:00:00Z");
+						return repo === "mine" && rebasedAt >= since && rebasedAt < until;
+					})
+					.map(({ id, time }) => ({
+						sha: String(id).padStart(40, "0"),
+						html_url: "https://github.com/profico/mine",
+						commit: { message: `${subject}\n\nBody.`, author: { date: time } },
+						author: { login: "tester" },
+					})),
+			searchPullRequests: async (_token, query) =>
+				query.role === "author" && query.repo === "mine"
+					? events.map(({ id, time }) => ({
+							id: `PR_${id}`,
+							number: id,
+							title: subject,
+							url: `https://github.com/profico/mine/pull/${id}`,
+							state: "OPEN",
+							merged: false,
+							createdAt: time,
+							closedAt: null,
+							mergedAt: null,
+							author: { login: "tester" },
+							reviews: null,
+						}))
+					: [],
+		});
+	};
+	const dates = Array.from(
+		{ length: 11 },
+		(_, i) => `2026-09-${String(i + 1).padStart(2, "0")}`,
+	);
+	const range = { from: "2026-09-01", to: "2026-09-30" };
+
+	for (const name of ["list_commits", "list_pull_requests"]) {
+		test(`${name}: every day stays, and offset reads the rest`, async () => {
+			busyGithub(dates, 30, "Fix the thing on the settings page");
+			const days = await read(name, range);
+
+			expect(days.map((day) => day.date)).toEqual(dates);
+			expect(JSON.stringify(days).length).toBeLessThan(10_100);
+			for (const day of days) {
+				expect(day.total).toBe(30);
+				expect(day.repos).toHaveLength(1);
+				expect(itemsOf(day).length).toBeGreaterThan(0);
+				expect(day.nextOffset).toBe(itemsOf(day).length);
+			}
+
+			const first = at(days, 0);
+			const seen = itemsOf(first);
+			let offset = first.nextOffset;
+			while (offset !== null) {
+				const page = await read(name, { ...range, day: first.date, offset });
+				expect(page).toHaveLength(1);
+				const day = at(page, 0);
+				expect(itemsOf(day).length).toBeGreaterThan(0);
+				seen.push(...itemsOf(day));
+				offset = day.nextOffset;
+			}
+			const ids = seen.map((item) => Number(item.sha ?? item.number));
+			expect(ids).toEqual(Array.from({ length: 30 }, (_, i) => i));
+		});
+
+		test(`${name}: a short list is complete`, async () => {
+			busyGithub(["2026-09-02"], 3, "Fix the thing");
+			const day = at(await read(name, range), 0);
+			expect(day).toMatchObject({ total: 3, nextOffset: null });
+			expect(at(day.repos, 0)).toMatchObject({
+				projectGithubRepoId: mineRepoRowId,
+				projectId: mineProjectId,
+			});
+			expect(itemsOf(day)).toHaveLength(3);
+		});
+
+		test(`${name}: an offset without a day is refused`, async () => {
+			await expect(read(name, { ...range, offset: 5 })).rejects.toThrow(
+				"offset needs a day",
+			);
+		});
+	}
+
+	test("a commit subject is one line of at most 200 characters", async () => {
+		busyGithub(["2026-09-02"], 1, "x".repeat(20_000));
+		const day = at(await read("list_commits", range), 0);
+		expect(at(itemsOf(day), 0).message).toBe("x".repeat(200));
+	});
+});
+
 describe("suggest_commits and suggest_pull_requests", () => {
 	const commitResult = z.object({
 		truncated: z.boolean(),

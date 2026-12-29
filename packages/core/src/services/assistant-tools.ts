@@ -92,7 +92,6 @@ import {
 	unlinkCommitsInput,
 	unlinkPullRequestsInput,
 	userCommitsRangeInput,
-	userPullRequestsRangeInput,
 	yearReportInput,
 } from "../schema";
 import { dayKeySchema } from "../schema/day-key";
@@ -698,6 +697,83 @@ const rowsThatFit = <T>(all: readonly T[], offset: number) => {
 	return capRows(rest, cut === -1 ? rest.length : cut);
 };
 
+/** `day` narrows the result, not the scan. GitHub filters commits by the
+ *  committer date and the days use the author date, so a scan of one day misses
+ *  the commits of that day that were rebased later. */
+const githubDaysInput = userCommitsRangeInput
+	.safeExtend({ day: dayKeySchema.optional(), offset: offsetInput })
+	.refine((input) => input.offset === 0 || input.day !== undefined, {
+		message: "offset needs a day",
+		path: ["offset"],
+	});
+
+/** A commit subject can be a whole squash message. */
+const MAX_SUBJECT_CHARS = 200;
+
+interface EvidenceRow<T> {
+	projectGithubRepoId: string;
+	projectId: string;
+	at: Date;
+	item: T;
+}
+// A type, not an interface: an interface is not assignable to `Serializable`.
+type EvidenceRepo<T> = {
+	projectGithubRepoId: string;
+	projectId: string;
+	items: T[];
+};
+
+/** Oldest first. The tie-break keeps `offset` stable between two calls. */
+const inReadingOrder = <T>(rows: readonly EvidenceRow<T>[]) => {
+	const key = (row: EvidenceRow<T>) =>
+		`${row.at.toISOString()} ${row.projectGithubRepoId} ${JSON.stringify(row.item)}`;
+	return rows
+		.map((row) => ({ row, key: key(row) }))
+		.sort((a, b) => (a.key < b.key ? -1 : 1))
+		.map(({ row }) => row);
+};
+
+/** GitHub evidence by day and repo, cut to what the chat can hold. Every day
+ *  keeps its date and total. The days take turns for the space, so one busy day
+ *  does not hide the others. */
+const evidenceDays = <T>(
+	days: readonly { dayKey: string; rows: readonly EvidenceRow<T>[] }[],
+	{ day: only, offset }: { day?: string; offset: number },
+) => {
+	const sorted = days
+		.filter((day) => only === undefined || day.dayKey === only)
+		.sort((a, b) => (a.dayKey < b.dayKey ? -1 : 1))
+		.map((day) => ({
+			rest: inReadingOrder(day.rows).slice(offset),
+			out: {
+				date: day.dayKey,
+				total: day.rows.length,
+				nextOffset: day.rows.length > offset ? offset : null,
+				repos: new Array<EvidenceRepo<T>>(),
+			},
+		}));
+	const result = sorted.map((day) => day.out);
+	const queue = sorted
+		.flatMap(({ rest, out }) => rest.map((row, turn) => ({ row, turn, out })))
+		.sort((a, b) => a.turn - b.turn);
+	let size = JSON.stringify(result).length;
+	for (const { row, turn, out } of queue) {
+		const { projectGithubRepoId, projectId, item } = row;
+		const known = out.repos.find(
+			(repo) => repo.projectGithubRepoId === projectGithubRepoId,
+		);
+		const repo = known ?? { projectGithubRepoId, projectId, items: [] };
+		size += JSON.stringify(known ? item : { ...repo, items: [item] }).length;
+		size += 1;
+		if (size > MAX_ROWS_CHARS) break;
+		if (!known) out.repos.push(repo);
+		repo.items.push(item);
+		const next = offset + turn + 1;
+		out.nextOffset = next < out.total ? next : null;
+	}
+	return result;
+};
+
 /** A project's budget as the model reads it. Hours are decimal. */
 const budgetRow = (
 	access: Access,
@@ -1149,13 +1225,13 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "list_commits",
 		kind: "read",
 		description:
-			"The current user's GitHub commits between two dates (inclusive, max 31 days apart), across every repo linked to a project in this org, grouped by day. Use this as evidence for what was worked on when reconstructing time. With no commits it returns emptyReason, which says whether GitHub is not connected, no repository is linked or GitHub returned nothing: tell the user that reason. It does not show which commits are already attached to an entry; for unlinking use list_attached_commits.",
-		schema: userCommitsRangeInput,
+			"The current user's GitHub commits between two dates (inclusive, max 31 days apart), across every repo linked to a project in this org, grouped by day and then by repo. Use this as evidence for what was worked on when reconstructing time. Every day with commits is in the result, with the total number of commits on it. When the list is too long, a day shows only its first commits, or none, and nextOffset is a number: to read the rest, call again with the same from and to, day set to that date and offset set to its nextOffset. A null nextOffset means that nothing is left to read. With no commits it returns emptyReason, which says whether GitHub is not connected, no repository is linked or GitHub returned nothing: tell the user that reason. It does not show which commits are already attached to an entry; for unlinking use list_attached_commits.",
+		schema: githubDaysInput,
 		// A span rather than a day. Reconstructing a WEEK through a day-shaped read
 		// is seven round trips out of a turn's eight, so the interaction this
 		// feature exists for could run out of steps before writing anything.
 		run: async (ctx, args) => {
-			const input = userCommitsRangeInput.parse(args);
+			const { day: only, offset, ...input } = githubDaysInput.parse(args);
 			const days = await githubService.listUserCommitsByDay(ctx, input);
 			// A reason rather than a throw when GitHub isn't connected: the model
 			// tries to work around an error.
@@ -1165,30 +1241,38 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 					emptyReason: await githubService.emptyScanReason(ctx, "commits"),
 				};
 			}
-			return days.map((day) => ({
-				date: day.dayKey,
-				commits: day.commits.map((commit) => ({
-					// Both ids: `attach_commits` needs the repo row and the sha, and a
-					// write whose arguments no read produces cannot be called at all.
-					projectGithubRepoId: commit.projectGithubRepoId,
-					projectId: commit.projectId,
-					sha: commit.sha,
-					// First line only: commit bodies are long, repetitive, and none of
-					// this is worth the context window.
-					message: commit.message.split("\n")[0],
-					committedAt: commit.committedAt.toISOString(),
+			return evidenceDays(
+				days.map((day) => ({
+					dayKey: day.dayKey,
+					rows: day.commits.map((commit) => ({
+						// Both ids: `attach_commits` needs the repo row and the sha, and a
+						// write whose arguments no read produces cannot be called at all.
+						projectGithubRepoId: commit.projectGithubRepoId,
+						projectId: commit.projectId,
+						at: commit.committedAt,
+						item: {
+							sha: commit.sha,
+							// First line only: commit bodies are long, repetitive, and none
+							// of this is worth the context window.
+							message: [...(commit.message.split("\n")[0] ?? "")]
+								.slice(0, MAX_SUBJECT_CHARS)
+								.join(""),
+							committedAt: commit.committedAt.toISOString(),
+						},
+					})),
 				})),
-			}));
+				{ day: only, offset },
+			);
 		},
 	},
 	{
 		name: "list_pull_requests",
 		kind: "read",
 		description:
-			"The current user's pull request activity between two dates (inclusive, max 31 days apart) — pull requests they opened, merged or closed, and reviews they submitted — across the repos linked to projects they are on, grouped by day. Evidence for what was worked on, alongside list_commits. With no activity it returns emptyReason, as list_commits does.",
-		schema: userPullRequestsRangeInput,
+			"The current user's pull request activity between two dates (inclusive, max 31 days apart): pull requests they opened, merged or closed, and reviews they submitted, across the repos linked to projects they are on, grouped by day and then by repo. Evidence for what was worked on, alongside list_commits. total counts the events of the day. A long list is cut, and day and offset read the rest, as in list_commits. With no activity it returns emptyReason, as list_commits does.",
+		schema: githubDaysInput,
 		run: async (ctx, args) => {
-			const input = userPullRequestsRangeInput.parse(args);
+			const { day: only, offset, ...input } = githubDaysInput.parse(args);
 			const days = await githubService.listUserPullRequestActivityByDay(
 				ctx,
 				input,
@@ -1202,19 +1286,25 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 					),
 				};
 			}
-			return days.map((day) => ({
-				date: day.dayKey,
-				activity: day.activity.map((event) => ({
-					// The pair `attach_pull_requests` names a pull request by.
-					projectGithubRepoId: event.projectGithubRepoId,
-					projectId: event.projectId,
-					number: event.number,
-					title: event.title,
-					kind: event.kind,
-					reviewState: event.reviewState,
-					occurredAt: event.occurredAt.toISOString(),
+			return evidenceDays(
+				days.map((day) => ({
+					dayKey: day.dayKey,
+					rows: day.activity.map((event) => ({
+						// With the number, what `attach_pull_requests` names one by.
+						projectGithubRepoId: event.projectGithubRepoId,
+						projectId: event.projectId,
+						at: event.occurredAt,
+						item: {
+							number: event.number,
+							title: event.title,
+							kind: event.kind,
+							reviewState: event.reviewState,
+							occurredAt: event.occurredAt.toISOString(),
+						},
+					})),
 				})),
-			}));
+				{ day: only, offset },
+			);
 		},
 	},
 	{
