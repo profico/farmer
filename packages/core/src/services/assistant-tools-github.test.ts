@@ -568,6 +568,73 @@ describe("update_integration_settings", () => {
 	});
 });
 
+describe("an empty list_commits or list_pull_requests says why", () => {
+	const range = { from: "2026-09-01", to: "2026-09-02" };
+	const quietGithub = () =>
+		setGithubClientForTests({
+			getInstallationToken: async () => "installation-token",
+			getAuthenticatedUser: async () => ({ id: 1, login: "tester" }),
+			listCommits: async () => [],
+			searchPullRequests: async () => [],
+		});
+	const reasonFor = async (name: string, userId: string) =>
+		z
+			.object({ days: z.array(z.never()), emptyReason: z.string() })
+			.parse(await tool(name).run(ctxOf(userId), range)).emptyReason;
+
+	for (const name of ["list_commits", "list_pull_requests"]) {
+		test(`${name}: GitHub is not connected`, async () => {
+			quietGithub();
+			expect(await reasonFor(name, ADMIN)).toContain("is not connected");
+		});
+
+		test(`${name}: no repository on the person's projects`, async () => {
+			quietGithub();
+			const reason = await reasonFor(name, BYSTANDER);
+			expect(reason).toContain("No repository is linked");
+			// Repositories of other projects are not theirs to read about.
+			expect(reason).not.toContain("profico/");
+		});
+
+		test(`${name}: GitHub returned nothing, which may be a failed read`, async () => {
+			const originalError = console.error;
+			console.error = () => {};
+			setGithubClientForTests({
+				getInstallationToken: async () => "installation-token",
+				getAuthenticatedUser: async () => ({ id: 1, login: "tester" }),
+				listCommits: () => Promise.reject(new Error("GitHub is down")),
+				searchPullRequests: () => Promise.reject(new Error("GitHub is down")),
+			});
+			try {
+				const reason = await reasonFor(name, MEMBER);
+				expect(reason).toContain("returned nothing for tester");
+				expect(reason).toContain("or GitHub refused the read");
+				expect(reason).toContain("profico/mine");
+				expect(reason).not.toContain("profico/secret");
+				expect(reason.includes("default branch")).toBe(name === "list_commits");
+			} finally {
+				console.error = originalError;
+			}
+		});
+	}
+
+	test("the App lost access to the repository", async () => {
+		quietGithub();
+		const installation = eq(orgGithubInstallation.installationId, 100);
+		const rows = await db
+			.delete(orgGithubInstallation)
+			.where(installation)
+			.returning();
+		try {
+			const reason = await reasonFor("list_commits", MEMBER);
+			expect(reason).toStartWith("The Farmer GitHub App has no access to");
+			expect(reason).toContain("profico/mine");
+		} finally {
+			await db.insert(orgGithubInstallation).values(rows);
+		}
+	});
+});
+
 describe("suggest_commits and suggest_pull_requests", () => {
 	const commitResult = z.object({
 		truncated: z.boolean(),

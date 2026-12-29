@@ -17,9 +17,10 @@
  *     hint: `read` is `readOnlyHint`, `destructive` is `destructiveHint`. Hiding
  *     the destructive tools adds no safety (the services assert either way) and
  *     removes the way for an agent to undo its own mistake.
- *   * The row-by-row card. `apply_day_assembly` and `file_time_entries` suspend
- *     the turn for a ticked subset. Over MCP they are all-or-nothing writes,
- *     because `run` applies the selection to the arguments before it runs.
+ *   * The row-by-row card. `apply_day_assembly`, `create_time_entries` and
+ *     `file_time_entries` suspend the turn for a ticked subset. Over MCP they
+ *     are all-or-nothing writes, because `run` applies the selection to the
+ *     arguments before it runs.
  */
 
 import type { JsonRecord } from "../lib/json";

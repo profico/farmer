@@ -45,6 +45,7 @@ export const TOOL_LABELS = new Map(
 		suggest_pull_requests: "Matched pull requests to entries",
 		// writes
 		create_time_entry: "Log time",
+		create_time_entries: "Log several entries",
 		update_time_entry: "Change an entry",
 		update_entry_description: "Reword an entry",
 		set_overtime: "Flag overtime",

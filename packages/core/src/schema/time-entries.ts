@@ -82,6 +82,12 @@ export const createTimeEntryToolInput = z
 	.object(toolBody)
 	.superRefine(entryRefinement);
 
+// 50 entries at the longest ASCII note stay under the MCP route's 1MB body limit.
+export const createTimeEntriesInput = z.object({
+	entries: z.array(createTimeEntryToolInput).min(1).max(50),
+});
+export type CreateTimeEntriesInput = z.infer<typeof createTimeEntriesInput>;
+
 export const updateTimeEntryToolInput = z
 	.object({
 		timeEntryId: z.uuid(),

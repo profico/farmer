@@ -55,16 +55,21 @@ const capturedResponse = z.looseObject({
 	content: z.array(z.looseObject({ text: z.string().optional() })).optional(),
 });
 
+const emptyWithReason = z.object({ emptyReason: z.string() });
+
 /** How many rows a tool answered with, or null when its answer is not a list.
  *
  *  Parsed rather than measured: every tool in `mcp-tools.ts` answers with
  *  `JSON.stringify`, so a list tool's body really is a JSON array and its
  *  length really is the row count. Anything else — an object from `whoami`, a
  *  sentence from a refusal — is not a list and says so, rather than being
- *  reported as zero rows. */
+ *  reported as zero rows. The one exception is an empty list that says why
+ *  (`emptyReason`, from the GitHub reads). */
 const rowsIn = (text: string): number | null => {
 	try {
-		const parsed = z.array(z.json()).safeParse(JSON.parse(text));
+		const body = JSON.parse(text);
+		if (emptyWithReason.safeParse(body).success) return 0;
+		const parsed = z.array(z.json()).safeParse(body);
 		return parsed.success ? parsed.data.length : null;
 	} catch {
 		// Not JSON at all. A refusal's "Error: …" lands here, and so would a tool
