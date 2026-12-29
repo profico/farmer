@@ -297,7 +297,7 @@ describe("project_budgets", () => {
 		});
 	});
 
-	test("a long list drops whole rows and says so", async () => {
+	test("a long list is cut between rows, and offset reads the rest", async () => {
 		await db.insert(project).values(
 			Array.from({ length: 60 }, (_, i) => ({
 				organizationId: ORG,
@@ -307,17 +307,24 @@ describe("project_budgets", () => {
 			})),
 		);
 		try {
-			const answer = z
-				.object({
-					total: z.number(),
-					truncated: z.boolean(),
-					projects: z.array(z.object({ project: z.string() })),
-				})
-				.parse(await tool("project_budgets").run(ctxOf(ADMIN), {}));
-			expect(answer.total).toBe(62);
-			expect(answer.truncated).toBe(true);
-			expect(answer.projects.length).toBeGreaterThan(20);
-			expect(answer.projects.length).toBeLessThan(62);
+			const page = async (offset: number) =>
+				z
+					.object({
+						total: z.number(),
+						truncated: z.boolean(),
+						projects: z.array(z.object({ project: z.string() })),
+					})
+					.parse(await tool("project_budgets").run(ctxOf(ADMIN), { offset }));
+			const first = await page(0);
+			expect(first.total).toBe(62);
+			expect(first.truncated).toBe(true);
+			const second = await page(first.projects.length);
+			expect(second.truncated).toBe(false);
+			const names = [...first.projects, ...second.projects].map(
+				(row) => row.project,
+			);
+			expect(names).toHaveLength(62);
+			expect(new Set(names).size).toBe(62);
 		} finally {
 			await db.delete(project).where(like(project.name, "Many %"));
 		}
