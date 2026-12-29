@@ -95,6 +95,9 @@ const READ_TOOLS = new Set([
 	"absence_totals",
 	"list_absences",
 	"absence_report",
+	"project_budgets",
+	"project_shares",
+	"who_is_away",
 ]);
 
 /** True when the turn called a tool that may have changed data. A refused

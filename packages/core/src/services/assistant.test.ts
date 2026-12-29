@@ -1537,6 +1537,7 @@ describe("approval tiers", () => {
 		for (const name of [
 			"assign_project_member",
 			"create_client",
+			"update_client",
 			"create_project",
 			"update_project",
 			"create_task",

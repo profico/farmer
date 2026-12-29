@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../db";
 import { member, organization, user } from "../db/schema/auth";
@@ -11,6 +11,7 @@ import {
 	task,
 	timeEntry,
 } from "../db/schema/domain";
+import { memberProfile } from "../db/schema/people";
 import { memberWorkingHoursDay } from "../db/schema/schedule";
 import { memberSlackIdentity, slackInstallation } from "../db/schema/slack";
 import { createTestDb, present, type TestDb } from "../test/harness";
@@ -102,6 +103,68 @@ beforeAll(async () => {
 afterAll(() => harness.close());
 
 const ctxOf = (userId: string): Ctx => ({ organizationId: ORG, userId });
+
+describe("personCardService.listAway", () => {
+	const list = (userId: string, input = {}) =>
+		personCardService.listAway(ctxOf(userId), input, { now: NOW });
+
+	test("a member sees who is away and when, without the type", async () => {
+		expect(await list(PEER)).toEqual({
+			from: "2026-04-16",
+			to: "2026-05-16",
+			away: [
+				{ userId: AWAY, from: "2026-04-16", to: "2026-04-20", type: null },
+			],
+		});
+	});
+
+	test("an admin and the person see the type", async () => {
+		for (const userId of [ADMIN, AWAY]) {
+			expect((await list(userId)).away.map((r) => r.type)).toEqual([
+				"Vacation",
+			]);
+		}
+	});
+
+	test("a part of the window keeps the whole range that touches it", async () => {
+		const touched = await list(PEER, { from: "2026-04-18", to: "2026-04-18" });
+		expect(touched.away.map((r) => [r.from, r.to])).toEqual([
+			["2026-04-16", "2026-04-20"],
+		]);
+		expect((await list(PEER, { from: "2026-04-21" })).away).toEqual([]);
+	});
+
+	test("a day before today or after the window is refused", async () => {
+		await expect(list(ADMIN, { from: "2026-04-15" })).rejects.toThrow(
+			"from 2026-04-16 to 2026-05-16 only",
+		);
+		await expect(list(ADMIN, { to: "2026-05-17" })).rejects.toThrow("only");
+	});
+
+	test("an archived person and a former member are left out", async () => {
+		const profile = and(
+			eq(memberProfile.organizationId, ORG),
+			eq(memberProfile.userId, AWAY),
+		);
+		await db.insert(memberProfile).values({
+			organizationId: ORG,
+			userId: AWAY,
+			archivedAt: new Date(),
+		});
+		expect((await list(ADMIN)).away).toEqual([]);
+		await db.delete(memberProfile).where(profile);
+
+		const left = await db
+			.delete(member)
+			.where(eq(member.userId, AWAY))
+			.returning();
+		try {
+			expect((await list(ADMIN)).away).toEqual([]);
+		} finally {
+			await db.insert(member).values(left);
+		}
+	});
+});
 
 describe("personCardService.get", () => {
 	test("a member sees the time off from today on, without its type", async () => {
