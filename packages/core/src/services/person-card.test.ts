@@ -126,6 +126,31 @@ describe("personCardService.listAway", () => {
 		}
 	});
 
+	test("the order of the rows does not follow the hidden type", async () => {
+		const [sick] = await db
+			.insert(task)
+			.values({ scope: "site", name: "Sick Leave", isAbsence: true })
+			.returning();
+		const taskId = present(sick, "sick task").id;
+		await db.insert(timeEntry).values({
+			organizationId: ORG,
+			userId: PEER,
+			taskId,
+			date: "2026-04-16",
+			durationSeconds: 8 * 3600,
+		});
+		try {
+			// By type, Sick Leave comes before Vacation.
+			expect((await list(PEER)).away.map((r) => r.userId)).toEqual([
+				AWAY,
+				PEER,
+			]);
+		} finally {
+			await db.delete(timeEntry).where(eq(timeEntry.taskId, taskId));
+			await db.delete(task).where(eq(task.id, taskId));
+		}
+	});
+
 	test("a part of the window keeps the whole range that touches it", async () => {
 		const touched = await list(PEER, { from: "2026-04-18", to: "2026-04-18" });
 		expect(touched.away.map((r) => [r.from, r.to])).toEqual([

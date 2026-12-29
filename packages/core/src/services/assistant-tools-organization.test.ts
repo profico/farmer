@@ -4,7 +4,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "../db";
@@ -50,8 +50,6 @@ let archivedId = "";
 let plainId = "";
 
 const budget = z.object({
-	scope: z.string(),
-	byShare: z.boolean(),
 	from: z.string().nullable(),
 	budgetHours: z.number(),
 	usedHours: z.number(),
@@ -60,11 +58,18 @@ const budget = z.object({
 	budgetAmount: z.string().nullable(),
 	moneyUsed: z.string().nullable(),
 });
-const budgetOf = async (userId: string, projectId: string) =>
-	z
-		.object({ project: z.string(), budget: budget.nullable() })
-		.parse(await tool("project_budgets").run(ctxOf(userId), { projectId }))
-		.budget;
+const budgetOf = async (userId: string, projectId: string) => {
+	const row = z
+		.object({
+			scope: z.string(),
+			byShare: z.boolean(),
+			budget: budget.nullable(),
+		})
+		.parse(await tool("project_budgets").run(ctxOf(userId), { projectId }));
+	return (
+		row.budget && { scope: row.scope, byShare: row.byShare, ...row.budget }
+	);
+};
 
 const shares = z.object({
 	byShare: z.boolean(),
@@ -274,6 +279,48 @@ describe("project_budgets", () => {
 	test("no budget is null, and a project of others is refused", async () => {
 		expect(await budgetOf(PLAIN, plainId)).toBeNull();
 		await expect(budgetOf(TWIN, fixedId)).rejects.toBeInstanceOf(AccessError);
+	});
+
+	test("a person with no share still sees that the project has a budget", async () => {
+		// A Team Lead without a people list does not manage the project.
+		const unknown = {
+			project: "Shared",
+			byShare: true,
+			scope: "own",
+			budget: null,
+		};
+		const run = (args: { projectId?: string }) =>
+			tool("project_budgets").run(ctxOf(LEAD), args);
+		expect(await run({ projectId: sharedId })).toMatchObject(unknown);
+		expect(await run({})).toMatchObject({
+			projects: [{ project: "Fixed" }, unknown],
+		});
+	});
+
+	test("a long list drops whole rows and says so", async () => {
+		await db.insert(project).values(
+			Array.from({ length: 60 }, (_, i) => ({
+				organizationId: ORG,
+				clientId,
+				name: `Many ${i}`,
+				budgetSeconds: HOUR,
+			})),
+		);
+		try {
+			const answer = z
+				.object({
+					total: z.number(),
+					truncated: z.boolean(),
+					projects: z.array(z.object({ project: z.string() })),
+				})
+				.parse(await tool("project_budgets").run(ctxOf(ADMIN), {}));
+			expect(answer.total).toBe(62);
+			expect(answer.truncated).toBe(true);
+			expect(answer.projects.length).toBeGreaterThan(20);
+			expect(answer.projects.length).toBeLessThan(62);
+		} finally {
+			await db.delete(project).where(like(project.name, "Many %"));
+		}
 	});
 });
 

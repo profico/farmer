@@ -306,7 +306,12 @@ export const personCardService = {
 		return {
 			from,
 			to,
-			away: away.sort((a, b) => a.from.localeCompare(b.from)),
+			// The rows come in the order of the type, so a tie needs its own rule or
+			// the order tells a member the type that was blanked.
+			away: away.sort(
+				(a, b) =>
+					a.from.localeCompare(b.from) || a.userId.localeCompare(b.userId),
+			),
 		};
 	},
 };

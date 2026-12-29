@@ -669,29 +669,51 @@ const capRows = <T>(rows: readonly T[], max = MAX_LIST_ROWS) => ({
 	truncated: rows.length > max,
 });
 
-/** A budget as the model reads it. Hours are decimal. */
-const budgetFigures = (
-	access: Access,
-	row: { id: string; budgetByPerson: boolean; budgetAmount: string | null },
-	usage: BudgetUsage,
-) => {
-	const own = row.budgetByPerson && !access.canManageProject(row.id);
-	return {
-		scope: own ? "own" : "project",
-		byShare: row.budgetByPerson,
-		cadence: usage.cadence,
-		// An all-time window starts in year 1.
-		from: usage.cadence === "total" ? null : usage.window.from,
-		to: usage.cadence === "total" ? null : usage.window.to,
-		budgetHours: usage.budgetSeconds / 3600,
-		usedHours: usage.usedSeconds / 3600,
-		remainingHours: usage.remainingSeconds / 3600,
-		usedPct: Math.round((usage.usedSeconds / usage.budgetSeconds) * 100),
-		timePct: usage.pace?.timePct ?? null,
-		budgetAmount: row.budgetAmount,
-		moneyUsed: usage.moneyUsed,
-	};
+/** Below `MAX_TOOL_RESULT_CHARS`, with room for the fields around the rows. */
+const MAX_ROWS_CHARS = 10_000;
+
+/** The rows that the chat can hold. It cuts a longer object inside a row. */
+const rowsThatFit = <T>(rows: readonly T[]) => {
+	let size = 0;
+	const cut = rows.findIndex((row) => {
+		size += JSON.stringify(row).length + 1;
+		return size > MAX_ROWS_CHARS;
+	});
+	return capRows(rows, cut === -1 ? rows.length : cut);
 };
+
+/** A project's budget as the model reads it. Hours are decimal. */
+const budgetRow = (
+	access: Access,
+	row: {
+		id: string;
+		name: string;
+		budgetByPerson: boolean;
+		budgetAmount: string | null;
+	},
+	usage: BudgetUsage | null | undefined,
+) => ({
+	projectId: row.id,
+	project: row.name,
+	byShare: row.budgetByPerson,
+	scope:
+		row.budgetByPerson && !access.canManageProject(row.id) ? "own" : "project",
+	budget: usage
+		? {
+				cadence: usage.cadence,
+				// An all-time window starts in year 1.
+				from: usage.cadence === "total" ? null : usage.window.from,
+				to: usage.cadence === "total" ? null : usage.window.to,
+				budgetHours: usage.budgetSeconds / 3600,
+				usedHours: usage.usedSeconds / 3600,
+				remainingHours: usage.remainingSeconds / 3600,
+				usedPct: Math.round((usage.usedSeconds / usage.budgetSeconds) * 100),
+				timePct: usage.pace?.timePct ?? null,
+				budgetAmount: row.budgetAmount,
+				moneyUsed: usage.moneyUsed,
+			}
+		: null,
+});
 
 /** The stopwatch as the model reads it. `timerId` names the row, so a card
  *  that asks to discard one timer cannot discard another. Hours are decimal,
@@ -2901,7 +2923,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		kind: "read",
 		readsThirdPartyText: false,
 		description:
-			"The hours budget of the current user's projects and how much of it is used. Without a projectId it lists every active project that has a budget, the most used first; with one it reads that project, and budget is null when it has none. Hours are decimal, and remainingHours is negative when the project is over budget. from and to are the days that the budget counts now, null for a budget over all time. timePct is how much of that time has passed, so a usedPct above timePct means the hours go faster than the time. scope is project for the whole project, or own when the figures cover ONLY the current user's agreed share and tracked time: never report an own figure as the project's. byShare projects have a line for each person in project_shares. budgetAmount and moneyUsed are null unless the user is a PM of the project or an Admin.",
+			"The hours budget of the current user's projects and how much of it is used. Without a projectId it lists every active project that has a budget, the most used first, and truncated is true when more did not fit; with one it reads that project. budget null means that the project has no hours budget, but ONLY when byShare is false. When byShare is true, the project does have a budget, and null means that its hours are not known this month, because no share or no hour fund is set for the people in scope: say that. Hours are decimal, and remainingHours is negative when the project is over budget. from and to are the days that the budget counts now, null for a budget over all time. timePct is how much of that time has passed, so a usedPct above timePct means the hours go faster than the time. scope is project for the whole project, or own when the figures cover ONLY the current user's agreed share and tracked time: never report an own figure as the project's. byShare projects have a line for each person in project_shares. budgetAmount and moneyUsed are null unless the user is a PM of the project or an Admin.",
 		schema: z.object({ projectId: projectIdInput.optional() }),
 		run: async (ctx, args) => {
 			const { projectId } = z
@@ -2910,11 +2932,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 			if (projectId) {
 				const row = await projectsService.get(ctx, projectId);
 				const usage = await projectBudgetsService.usage(ctx, projectId);
-				return {
-					projectId,
-					project: row.name,
-					budget: usage && budgetFigures(await ctxAccess(ctx), row, usage),
-				};
+				return budgetRow(await ctxAccess(ctx), row, usage);
 			}
 			const active = (await projectsService.listMine(ctx)).filter(
 				(row) => row.status !== "archived",
@@ -2926,22 +2944,12 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 					active.map((row) => row.id),
 				),
 			]);
-			const byId = new Map(active.map((row) => [row.id, row]));
-			const all = usages
-				.flatMap((usage) => {
-					const row = byId.get(usage.projectId);
-					return row
-						? [
-								{
-									projectId: row.id,
-									project: row.name,
-									...budgetFigures(access, row, usage),
-								},
-							]
-						: [];
-				})
-				.sort((a, b) => b.usedPct - a.usedPct);
-			const { rows, truncated } = capRows(all);
+			const usageOf = new Map(usages.map((row) => [row.projectId, row]));
+			const all = active
+				.filter((row) => row.budgetByPerson || usageOf.has(row.id))
+				.map((row) => budgetRow(access, row, usageOf.get(row.id)))
+				.sort((a, b) => (b.budget?.usedPct ?? -1) - (a.budget?.usedPct ?? -1));
+			const { rows, truncated } = rowsThatFit(all);
 			return { total: all.length, truncated, projects: rows };
 		},
 	},
@@ -2949,7 +2957,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "project_shares",
 		kind: "read",
 		description:
-			"The agreed share of each person on ONE project for one month, and the time they tracked on it. Only for a project whose budget is split by share (byShare in project_budgets); for another project byShare is false and there are no people. A PM of the project or an Admin gets everyone, and anyone else gets only their own line (scope own). A person with no share set is left out. agreedHours is the share of the person's own target for the month, null when either is unknown. The soFar figures stop at today, and behindHours is how much is missing so far, null when nothing is. month is the first day of the month (yyyy-MM-01), this month by default.",
+			"The agreed share of each person on ONE project for one month, and the time they tracked on it. Only for a project whose budget is split by share (byShare in project_budgets); for another project byShare is false and there are no people. A PM of the project or an Admin gets everyone, and anyone else gets only their own line (scope own). A person with no share set is left out. agreedHours is the share of the person's own target for the month, null when either is unknown. The soFar figures stop at today, and behindHours is how much is missing so far. behindHours null means less than 15 minutes, but when agreedSoFarHours is null too, it is not known whether the person is behind. month is the first day of the month (yyyy-MM-01), this month by default.",
 		schema: projectSharesMonthInput,
 		run: async (ctx, args) => {
 			const { projectId, month } = projectSharesMonthInput.parse(args);
@@ -2957,22 +2965,26 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 				ctxAccess(ctx),
 				projectSharesService.lines(ctx, projectId, { month }),
 			]);
+			const people = (shares?.lines ?? []).map((line) => ({
+				userId: line.userId,
+				name: line.name,
+				sharePct: line.sharePct,
+				flexible: line.flexible,
+				agreedHours: nullableHours(line.agreedSeconds),
+				trackedHours: line.trackedSeconds / 3600,
+				agreedSoFarHours: nullableHours(line.agreedSoFarSeconds),
+				trackedSoFarHours: line.trackedSoFarSeconds / 3600,
+				behindHours: nullableHours(shareGapSeconds(line)),
+			}));
+			const { rows, truncated } = rowsThatFit(people);
 			return {
 				projectId,
 				byShare: shares !== null,
 				scope: access.canManageProject(projectId) ? "project" : "own",
 				month: shares?.month ?? null,
-				people: (shares?.lines ?? []).map((line) => ({
-					userId: line.userId,
-					name: line.name,
-					sharePct: line.sharePct,
-					flexible: line.flexible,
-					agreedHours: nullableHours(line.agreedSeconds),
-					trackedHours: line.trackedSeconds / 3600,
-					agreedSoFarHours: nullableHours(line.agreedSoFarSeconds),
-					trackedSoFarHours: line.trackedSoFarSeconds / 3600,
-					behindHours: nullableHours(shareGapSeconds(line)),
-				})),
+				total: people.length,
+				truncated,
+				people: rows,
 			};
 		},
 	},
@@ -2980,7 +2992,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "who_is_away",
 		kind: "read",
 		description:
-			"Who in the organization has time off, from today to at most 30 days ahead, as ranges of days. Pass from and to for a part of that, for example one day or next week. Every member may read the dates. type (Vacation, Sick Leave) is null unless the user may see that person's time off: say that the person is away, and do not guess why. A day counts when any time off is booked on it, also a part of the day. to stops at the 30 days, so a later return is not shown. Public holidays are not time off: use list_holidays. For past time off or the ids of absence entries, use list_absences. The email is null, except where another member shares the name.",
+			"Who in the organization has time off, from today to at most 30 days ahead, as ranges of days. Pass from and to for a part of that, for example one day or next week. Every member may read the dates. type (Vacation, Sick Leave) is null unless the user is that person, a lead of that person or an Admin: say that the person is away, and do not guess why. A day counts when any time off is booked on it, also a part of the day. A range starts at today at the earliest and ends at the 30 days at the latest, so a from of today does not say when the time off began, and a later return is not shown. truncated is true when more did not fit: ask for fewer days. Public holidays are not time off: use list_holidays. For past time off or the ids of absence entries, use list_absences. The email is null, except where another member shares the name.",
 		schema: z.object({
 			from: dayKeySchema.optional(),
 			to: dayKeySchema.optional(),
@@ -2998,20 +3010,22 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 			]);
 			const people = new Map(members.map((row) => [row.userId, row.user]));
 			const emailOf = emailWhereNameClashes(members.map((row) => row.user));
-			const { rows, truncated } = capRows(found.away);
+			const away = found.away.map(({ userId, ...range }) => {
+				const person = people.get(userId);
+				return {
+					userId,
+					name: person?.name ?? null,
+					email: person ? emailOf(person) : null,
+					...range,
+				};
+			});
+			const { rows, truncated } = rowsThatFit(away);
 			return {
 				from: found.from,
 				to: found.to,
+				total: away.length,
 				truncated,
-				away: rows.map(({ userId, ...range }) => {
-					const person = people.get(userId);
-					return {
-						userId,
-						name: person?.name ?? null,
-						email: person ? emailOf(person) : null,
-						...range,
-					};
-				}),
+				away: rows,
 			};
 		},
 	},
