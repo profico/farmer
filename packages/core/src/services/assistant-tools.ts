@@ -92,7 +92,6 @@ import {
 	unlinkCommitsInput,
 	unlinkPullRequestsInput,
 	userCommitsRangeInput,
-	userPullRequestsRangeInput,
 	yearReportInput,
 } from "../schema";
 import { dayKeySchema } from "../schema/day-key";
@@ -698,12 +697,15 @@ const rowsThatFit = <T>(all: readonly T[], offset: number) => {
 	return capRows(rest, cut === -1 ? rest.length : cut);
 };
 
-const listCommitsInput = userCommitsRangeInput.safeExtend({
-	offset: offsetInput,
-});
-const listPullRequestsInput = userPullRequestsRangeInput.safeExtend({
-	offset: offsetInput,
-});
+/** `day` narrows the result, not the scan. GitHub filters commits by the
+ *  committer date and the days use the author date, so a scan of one day misses
+ *  the commits of that day that were rebased later. */
+const githubDaysInput = userCommitsRangeInput
+	.safeExtend({ day: dayKeySchema.optional(), offset: offsetInput })
+	.refine((input) => input.offset === 0 || input.day !== undefined, {
+		message: "offset needs a day",
+		path: ["offset"],
+	});
 
 /** A commit subject can be a whole squash message. */
 const MAX_SUBJECT_CHARS = 200;
@@ -736,9 +738,10 @@ const inReadingOrder = <T>(rows: readonly EvidenceRow<T>[]) => {
  *  does not hide the others. */
 const evidenceDays = <T>(
 	days: readonly { dayKey: string; rows: readonly EvidenceRow<T>[] }[],
-	offset: number,
+	{ day: only, offset }: { day?: string; offset: number },
 ) => {
-	const sorted = [...days]
+	const sorted = days
+		.filter((day) => only === undefined || day.dayKey === only)
 		.sort((a, b) => (a.dayKey < b.dayKey ? -1 : 1))
 		.map((day) => ({
 			rest: inReadingOrder(day.rows).slice(offset),
@@ -1222,13 +1225,13 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "list_commits",
 		kind: "read",
 		description:
-			"The current user's GitHub commits between two dates (inclusive, max 31 days apart), across every repo linked to a project in this org, grouped by day and then by repo. Use this as evidence for what was worked on when reconstructing time. Every day with commits is in the result, with the total number of commits on it. When the list is too long, a day shows only its first commits and nextOffset is a number: to read the rest, call again with from and to set to that date and offset set to its nextOffset. A null nextOffset means that the day is complete. With no commits it returns emptyReason, which says whether GitHub is not connected, no repository is linked or GitHub returned nothing: tell the user that reason. It does not show which commits are already attached to an entry; for unlinking use list_attached_commits.",
-		schema: listCommitsInput,
+			"The current user's GitHub commits between two dates (inclusive, max 31 days apart), across every repo linked to a project in this org, grouped by day and then by repo. Use this as evidence for what was worked on when reconstructing time. Every day with commits is in the result, with the total number of commits on it. When the list is too long, a day shows only its first commits, or none, and nextOffset is a number: to read the rest, call again with the same from and to, day set to that date and offset set to its nextOffset. A null nextOffset means that nothing is left to read. With no commits it returns emptyReason, which says whether GitHub is not connected, no repository is linked or GitHub returned nothing: tell the user that reason. It does not show which commits are already attached to an entry; for unlinking use list_attached_commits.",
+		schema: githubDaysInput,
 		// A span rather than a day. Reconstructing a WEEK through a day-shaped read
 		// is seven round trips out of a turn's eight, so the interaction this
 		// feature exists for could run out of steps before writing anything.
 		run: async (ctx, args) => {
-			const { offset, ...input } = listCommitsInput.parse(args);
+			const { day: only, offset, ...input } = githubDaysInput.parse(args);
 			const days = await githubService.listUserCommitsByDay(ctx, input);
 			// A reason rather than a throw when GitHub isn't connected: the model
 			// tries to work around an error.
@@ -1258,7 +1261,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 						},
 					})),
 				})),
-				offset,
+				{ day: only, offset },
 			);
 		},
 	},
@@ -1266,10 +1269,10 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 		name: "list_pull_requests",
 		kind: "read",
 		description:
-			"The current user's pull request activity between two dates (inclusive, max 31 days apart): pull requests they opened, merged or closed, and reviews they submitted, across the repos linked to projects they are on, grouped by day and then by repo. Evidence for what was worked on, alongside list_commits. total counts the events of the day. A long list is cut, and nextOffset and offset read the rest, as in list_commits. With no activity it returns emptyReason, as list_commits does.",
-		schema: listPullRequestsInput,
+			"The current user's pull request activity between two dates (inclusive, max 31 days apart): pull requests they opened, merged or closed, and reviews they submitted, across the repos linked to projects they are on, grouped by day and then by repo. Evidence for what was worked on, alongside list_commits. total counts the events of the day. A long list is cut, and day and offset read the rest, as in list_commits. With no activity it returns emptyReason, as list_commits does.",
+		schema: githubDaysInput,
 		run: async (ctx, args) => {
-			const { offset, ...input } = listPullRequestsInput.parse(args);
+			const { day: only, offset, ...input } = githubDaysInput.parse(args);
 			const days = await githubService.listUserPullRequestActivityByDay(
 				ctx,
 				input,
@@ -1300,7 +1303,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 						},
 					})),
 				})),
-				offset,
+				{ day: only, offset },
 			);
 		},
 	},

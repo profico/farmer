@@ -658,12 +658,13 @@ describe("a long list_commits or list_pull_requests", () => {
 	);
 	const read = async (
 		name: string,
-		args: { from: string; to: string; offset?: number },
+		args: { from: string; to: string; day?: string; offset?: number },
 	) => dayList.parse(await tool(name).run(ctxOf(MEMBER), args));
 	const itemsOf = (day: z.infer<typeof dayList>[number]) =>
 		day.repos.flatMap((repo) => repo.items);
 
-	/** `perDay` commits and opened pull requests on each date, newest first. */
+	/** `perDay` commits and opened pull requests on each date, newest first. The
+	 *  commits were all rebased on 20 September, and GitHub filters by that date. */
 	const busyGithub = (dates: string[], perDay: number, subject: string) => {
 		const events = dates.flatMap((date, day) =>
 			Array.from({ length: perDay }, (_, i) => ({
@@ -678,9 +679,9 @@ describe("a long list_commits or list_pull_requests", () => {
 			getAuthenticatedUser: async () => ({ id: 1, login: "tester" }),
 			listCommits: async (_token, _owner, repo, { since, until }) =>
 				events
-					.filter(({ time }) => {
-						const at = new Date(time);
-						return repo === "mine" && at >= since && at < until;
+					.filter(() => {
+						const rebasedAt = new Date("2026-09-20T12:00:00Z");
+						return repo === "mine" && rebasedAt >= since && rebasedAt < until;
 					})
 					.map(({ id, time }) => ({
 						sha: String(id).padStart(40, "0"),
@@ -730,10 +731,9 @@ describe("a long list_commits or list_pull_requests", () => {
 			const seen = itemsOf(first);
 			let offset = first.nextOffset;
 			while (offset !== null) {
-				const day = at(
-					await read(name, { from: first.date, to: first.date, offset }),
-					0,
-				);
+				const page = await read(name, { ...range, day: first.date, offset });
+				expect(page).toHaveLength(1);
+				const day = at(page, 0);
 				expect(itemsOf(day).length).toBeGreaterThan(0);
 				seen.push(...itemsOf(day));
 				offset = day.nextOffset;
@@ -751,6 +751,12 @@ describe("a long list_commits or list_pull_requests", () => {
 				projectId: mineProjectId,
 			});
 			expect(itemsOf(day)).toHaveLength(3);
+		});
+
+		test(`${name}: an offset without a day is refused`, async () => {
+			await expect(read(name, { ...range, offset: 5 })).rejects.toThrow(
+				"offset needs a day",
+			);
 		});
 	}
 
